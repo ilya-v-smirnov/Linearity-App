@@ -667,7 +667,7 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
             get_plots(result(), xtitle = args$xtitle, ytitle = args$ytitle, lang = lang)
         })
 
-        # Warnings of the samples depend on the grouping chosen in the result summary
+        # Warnings of the samples are shown in the result summary
         notes <- shiny::reactive({
             message_text(Filter(function(m) !m$key %in% sample_warning_keys(), result()$notes), lang)
         })

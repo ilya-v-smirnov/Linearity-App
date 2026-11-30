@@ -24,7 +24,8 @@ mod_report_server(
 \item{curve}{List of reactives returned by \code{\link[=mod_curve_server]{mod_curve_server()}}.}
 
 \item{summary}{List of reactives returned by \code{\link[=mod_summary_server]{mod_summary_server()}}: the
-aggregated table and the assessment of the samples.}
+table of the technical replicates, the tables of the dilutions and the
+assessment of the samples.}
 
 \item{rounding}{Reactive from \code{\link[=mod_rounding_server]{mod_rounding_server()}}: the rounding of the
 concentrations in the tables of the report (see \code{\link[=round_result]{round_result()}}).}

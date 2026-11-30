@@ -12,7 +12,7 @@ quality_summary(result, lang = "en", sample_warnings = NULL)
 \item{lang}{Language code.}
 
 \item{sample_warnings}{Warnings of the samples (list of messages, see
-\code{\link[=assess_samples]{assess_samples()}}) that replace those of the default grouping; \code{NULL}
+\code{\link[=assess_samples]{assess_samples()}}) that replace those of \code{\link[=calculate]{calculate()}}; \code{NULL}
 keeps the warnings of \code{\link[=calculate]{calculate()}}.}
 }
 \value{

@@ -88,7 +88,8 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
                           sub('quality.section_curve', quality$tables$curve),
                           sub('quality.section_qc', quality$tables$qc),
                           sub('quality.section_samples', quality$tables$samples),
-                          sub('quality.section_dilution', quality$tables$dilution))
+                          sub('quality.section_dilution', quality$tables$dilution),
+                          sub('summary.dilution_detail', quality$tables$dilution_detail))
     }
 
     c(head,

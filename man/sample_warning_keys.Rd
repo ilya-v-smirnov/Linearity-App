@@ -10,7 +10,7 @@ sample_warning_keys()
 Character vector of dictionary keys.
 }
 \description{
-Warnings that depend on the grouping of the replicates; the app shows them
-in the result summary, where the grouping is chosen.
+Warnings about the replicates and the dilutions of the samples; the app
+shows them in the result summary.
 }
 \keyword{internal}

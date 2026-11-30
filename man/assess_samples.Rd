@@ -18,21 +18,29 @@ assess_samples(
 
 \item{criteria}{See \code{\link[=qc_criteria]{qc_criteria()}}.}
 
-\item{group_vars}{Columns defining a replicate group; \code{NULL} for the
-default grouping (see \code{\link[=replicate_groups]{replicate_groups()}}).}
+\item{group_vars}{Columns defining a row of the summary; \code{NULL} for one row
+per technical replicate set (see \code{\link[=replicate_groups]{replicate_groups()}}).}
 }
 \value{
-A list with \code{samples} (see \code{\link[=summarise_samples]{summarise_samples()}}, with the
-\code{"Dilution non-linear"} flag added), \code{dilution} (see
+A list with \code{samples} (see \code{\link[=summarise_samples]{summarise_samples()}}), \code{dilution} (see
 \code{\link[=dilution_linearity]{dilution_linearity()}}), \code{dilution_na} (see \code{\link[=dilution_not_assessable]{dilution_not_assessable()}}),
 \code{included} (see \code{\link[=included_wells]{included_wells()}}, in the order of \code{result}) and
 \code{warnings} (list of messages).
 }
 \description{
-Precision of the replicates and dilution linearity of the samples. The
-rows of the result summary are the groups of \code{group_vars}; the precision is
-assessed within a row and a dilution (see \code{\link[=group_precision]{group_precision()}}), and with
-\code{group_vars} given, the dilutions are compared within the groups of
-\code{group_vars} without \code{dilution}. Only the wells of the sample result enter
-them (see \code{\link[=included_wells]{included_wells()}}).
+Three operations on different sets of wells:
+\itemize{
+\item the precision of the replicates within a technical set: a sample at one
+dilution with one well code (see \code{\link[=technical_sets]{technical_sets()}}, \code{\link[=group_precision]{group_precision()}});
+\item the agreement between the dilutions of a sample (see
+\code{\link[=sample_key_columns]{sample_key_columns()}}, \code{\link[=dilution_linearity]{dilution_linearity()}});
+\item the descriptive statistics of the rows of the result summary, the groups
+of \code{group_vars}, with the worst precision and agreement of their sets and
+samples (see \code{\link[=summarise_samples]{summarise_samples()}}).
+}
+}
+\details{
+The grouping arranges the summary only: the first two, the wells used in
+the result and the warnings do not depend on it. Only the wells of the
+sample result enter them (see \code{\link[=included_wells]{included_wells()}}).
 }

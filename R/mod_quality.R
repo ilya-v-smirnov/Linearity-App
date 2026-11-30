@@ -67,33 +67,53 @@ pct_limit <- function(x, limit, center = 0) {
 #' with translated column names, for the app and the report.
 #'
 #' @param quality The `quality` element of [calculate()], or a list with the
-#'   same elements (e.g. `samples` and `dilution` from [assess_samples()]).
+#'   same elements (e.g. `samples`, `dilution` and `dilution_na` from
+#'   [assess_samples()] or [assess_estimates()]).
 #' @param lang Language code.
 #' @param highlight If `TRUE`, the values failing the acceptance criteria are
 #'   wrapped in `<span class="crit-fail">` and the texts from the data are
 #'   escaped, for tables rendered as HTML: the bias, CV and verdict of the
-#'   standards, the deviation from the mean, the CV between dilutions and the
-#'   verdict of the dilutions (limits from `quality$criteria`, by default
-#'   those of [qc_criteria()]).
+#'   standards, the CV and precision of the technical replicates, the
+#'   deviation from the mean, the CV between dilutions and the verdict of the
+#'   dilutions (limits from `quality$criteria`, by default those of
+#'   [qc_criteria()]).
+#' @param rounding Rounding of the concentrations of the samples and the
+#'   dilutions: a list with `fun` and `par` (see [mod_rounding_server()]);
+#'   `NULL` for three significant digits.
 #'
 #' @return A named list of data.frames (`standards`, `wells`,
-#'   `wells_deviating`, `qc`, `samples`, `dilution`, `curve`); absent parts
-#'   are `NULL`. The standards are sorted by decreasing concentration.
+#'   `wells_deviating`, `qc`, `samples`, `dilution`, `dilution_detail`,
+#'   `curve`); absent parts are `NULL`. `dilution` has one row per sample (the
+#'   dilutions compared, the mean over them, the CV between them and the
+#'   verdict with the criterion failed) and `dilution_detail` one row per
+#'   sample and dilution (the mean of the replicates, the mean over the
+#'   dilutions and the deviation from it). The standards are sorted by decreasing concentration.
 #'   `wells` has the wells of every standard level against the plan (planned,
 #'   fitted, back-calculated and the lost wells with their reasons) and
 #'   `wells_deviating` only its levels with fewer back-calculated wells than
 #'   planned; both are `NULL` when no level deviates from the plan.
 #' @export
-quality_tables <- function(quality, lang = 'en', highlight = FALSE) {
+quality_tables <- function(quality, lang = 'en', highlight = FALSE, rounding = NULL) {
     t <- function(key) tr(key, lang)
     num <- function(x, digits = 3) ifelse(is.na(x), '', as.character(signif(x, digits)))
+    conc <- function(x) {
+        if (is.null(rounding)) return(num(x))
+        ifelse(is.na(x), '', as.character(rounding$fun(x, rounding$par)))
+    }
     pct <- function(x) ifelse(is.na(x), '', sprintf('%.1f', x))
     mark <- function(x) ifelse(x, t('quality.pass'), t('quality.fail'))
     name <- function(df, keys) stats::setNames(df, vapply(keys, t, ''))
     # Identification columns keep their order; known ones are translated
     id_keys <- function(cols) {
-        known <- c(id = 'col.id', sample.name = 'col.sample', dilution = 'col.dilution', sample.date = 'col.date')
+        known <- c(id = 'col.id', sample.name = 'col.sample', dilution = 'col.df', sample.date = 'col.date')
         ifelse(cols %in% names(known), known[cols], cols)
+    }
+    # Identification columns empty in every row (e.g. no dates) are left out
+    filled <- function(cols, ...) {
+        tables <- Filter(Negate(is.null), list(...))
+        cols[vapply(cols, function(col) {
+            any(vapply(tables, function(x) any(!is.na(x[[col]]) & nzchar(as.character(x[[col]]))), logical(1)))
+        }, logical(1))]
     }
     # Tables rendered as HTML: the texts from the data are escaped
     as_text <- function(df) {
@@ -153,32 +173,73 @@ quality_tables <- function(quality, lang = 'en', highlight = FALSE) {
                      'col.limit', 'col.pass'))
     }
 
+    # Technical replicates: one row per sample at one dilution, their precision against the limit
     samples <- NULL
     if (!is.null(quality$samples)) {
         s <- quality$samples
-        id_cols <- setdiff(names(s), c('n', 'n.quantified', 'n.included', 'mean', 'sd', 'cv', 'min', 'max', 'cv.limit',
-                                       'cv.status', 'flag'))
-        samples <- data.frame(as_text(s[id_cols]),
-                              n = s$n, n.quantified = s$n.quantified, mean = num(s$mean), sd = num(s$sd),
-                              cv = pct_limit(s$cv, s$cv.limit), flag = translate_flags(s$flag, lang))
-        samples <- name(samples, c(id_keys(id_cols), 'col.count', 'col.n_quant', 'col.mean', 'col.sd', 'col.cv',
-                                   'col.flag'))
+        id_cols <- filled(setdiff(names(s), sample_value_columns()), s)
+        cv_failed <- s$cv.status == 'high_cv'
+        status <- unname(c(ok = t('flag.ok'), high_cv = t('flag.high_cv'),
+                           not_assessable = t('value.not_assessable'))[s$cv.status])
+        # The exploratory values (see assess_estimates()) count the wells with a value and give their origin
+        estimates <- !is.null(s$sources)
+        samples <- data.frame(as_text(s[id_cols]), s$n, s$n.quantified, conc(s$mean), conc(s$sd),
+                              fail(pct_limit(s$cv, s$cv.limit), cv_failed), sprintf('%g', s$cv.limit),
+                              fail(status, cv_failed))
+        keys <- c(id_keys(id_cols), 'col.count', if (estimates) 'col.n_value' else 'col.n_quant', 'col.mean',
+                  'col.sd', 'col.cv', 'col.cv_limit', 'col.precision')
+        if (estimates) {
+            samples$sources <- if (highlight) html_escape(s$sources) else s$sources
+            keys <- c(keys, 'col.sources')
+        }
+        samples <- name(samples, keys)
     }
 
+    # Dilutions, one row per sample: the mean over its dilutions, the CV between them and the verdict,
+    # which names the criterion failed (the CV, or the deviation of a dilution shown in the details);
+    # then the samples of which fewer than two dilutions have values
     dilution <- NULL
-    if (!is.null(quality$dilution)) {
-        d <- quality$dilution
-        id_cols <- setdiff(names(d), dilution_value_columns())
-        counts <- function(col) if (col %in% names(d)) d[[col]] else rep(NA_integer_, nrow(d))
-        dilution <- name(data.frame(as_text(d[id_cols]), as.character(d$dilution),
-                                    counts('n'), counts('n.quantified'), num(d$mean),
-                                    fail(pct_limit(d$deviation, criteria$dilution_bias),
-                                         exceeds_limit(d$deviation, criteria$dilution_bias)),
-                                    fail(pct_limit(d$cv, criteria$dilution_cv),
-                                         exceeds_limit(d$cv, criteria$dilution_cv)),
-                                    fail(mark(d$pass), !d$pass)),
-                         c(id_keys(id_cols), 'col.dilution', 'col.count', 'col.n_quant', 'col.mean', 'col.deviation',
-                           'col.cv_dil', 'col.pass'))
+    dilution_detail <- NULL
+    d <- quality$dilution
+    lost <- quality$dilution_na
+    if (!is.null(d) || !is.null(lost)) {
+        key_cols <- if (!is.null(d)) setdiff(names(d), dilution_value_columns()) else names(lost)
+        id_cols <- filled(key_cols, d, lost)
+        rows <- NULL
+        if (!is.null(d)) {
+            key <- row_keys(d, key_cols)
+            first <- !duplicated(key)
+            per_sample <- function(f) {
+                vapply(unique(key), function(k) f(d[key == k, , drop = FALSE]), FUN.VALUE = f(d[1, ]), USE.NAMES = FALSE)
+            }
+            dev_failed <- per_sample(function(x) any(exceeds_limit(x$deviation, criteria$dilution_bias)))
+            cv_failed <- exceeds_limit(d$cv[first], criteria$dilution_cv)
+            verdict <- ifelse(d$pass[first], t('quality.pass'),
+                              ifelse(cv_failed & dev_failed, t('quality.dilution_fail_both'),
+                                     ifelse(cv_failed, t('quality.dilution_fail_cv'),
+                                            t('quality.dilution_fail_deviation'))))
+            rows <- data.frame(as_text(d[first, id_cols, drop = FALSE]),
+                               per_sample(function(x) paste(x$dilution, collapse = ', ')),
+                               conc(d$overall[first]),
+                               fail(pct_limit(d$cv[first], criteria$dilution_cv), cv_failed),
+                               fail(verdict, !d$pass[first]))
+            counts <- function(col) if (col %in% names(d)) as.character(d[[col]]) else rep('', nrow(d))
+            dilution_detail <- name(data.frame(as_text(d[id_cols]), as.character(d$dilution),
+                                               counts('n'), counts('n.quantified'), conc(d$mean), conc(d$overall),
+                                               fail(pct_limit(d$deviation, criteria$dilution_bias),
+                                                    exceeds_limit(d$deviation, criteria$dilution_bias))),
+                                    c(id_keys(id_cols), 'col.df', 'col.count', 'col.n_quant', 'col.mean_replicates',
+                                      'col.mean_dilutions', 'col.deviation_short'))
+            rownames(dilution_detail) <- NULL
+        }
+        if (!is.null(lost) && all(id_cols %in% names(lost))) {
+            empty <- rep('', nrow(lost))
+            unassessed <- data.frame(as_text(lost[id_cols]), empty, empty, empty,
+                                     rep(t('value.not_assessable'), nrow(lost)))
+            rows <- if (is.null(rows)) unassessed else rbind(stats::setNames(rows, names(unassessed)), unassessed)
+        }
+        dilution <- name(rows, c(id_keys(id_cols), 'col.df', 'col.mean_dilutions', 'col.cv_between', 'col.pass'))
+        rownames(dilution) <- NULL
     }
 
     curve <- NULL
@@ -191,7 +252,7 @@ quality_tables <- function(quality, lang = 'en', highlight = FALSE) {
     }
 
     list(standards = standards, wells = wells, wells_deviating = wells_deviating, qc = qc, samples = samples,
-         dilution = dilution, curve = curve)
+         dilution = dilution, dilution_detail = dilution_detail, curve = curve)
 }
 
 
@@ -257,7 +318,7 @@ standard_status <- function(status, lang = 'en', bias_failed = NULL, cv_failed =
 #' @param result Output of [calculate()].
 #' @param lang Language code.
 #' @param sample_warnings Warnings of the samples (list of messages, see
-#'   [assess_samples()]) that replace those of the default grouping; `NULL`
+#'   [assess_samples()]) that replace those of [calculate()]; `NULL`
 #'   keeps the warnings of [calculate()].
 #'
 #' @return A list with `title`, `range`, `levels`, `reasons` and `warnings`

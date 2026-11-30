@@ -146,25 +146,29 @@ test_that('results module translates flags and downloads tables', {
     })
 })
 
-test_that('summary module groups by sample by default, offers quick choices and exports', {
+test_that('summary module shows the technical replicates of the samples and exports them', {
     shiny::testServer(LinearityApp:::mod_summary_server,
                       args = list(lang = 'en', curve = fake_curve(), rounding = rounding_3()), {
-        # before the browser answers, the samples are the groups
+        # one row per sample at one dilution, with its precision against the limit
         out <- session$returned$table()
-        expect_equal(names(out)[1:2], c('sample', 'date'))
-        expect_true(all(c('In.N', 'Mean', 'SD', 'CV', 'RS', 'Prec', 'Lin') %in% names(out)))
-        expect_false('flag' %in% names(out))
-        # the mean next to the minimum and the maximum, then the spread
-        expect_equal(names(out)[names(out) %in% c('Mean', 'Min', 'Max', 'SD', 'CV')],
-                     c('Mean', 'Min', 'Max', 'SD', 'CV'))
-        expect_equal(sum(as.integer(sub('.*/', '', out$In.N))), 12)
-        expect_equal(out$sample, c('M0', 'M0', 'M1', 'M1', 'M2', 'M2'))
-        expect_match(output$preview$html, '12 wells', fixed = TRUE)
-
-        session$setInputs(group_vars = c('sample.name', 'sample.date'))
+        expect_equal(names(out), c('Sample', 'Date', 'DF', 'n', 'Quantified', 'Mean', 'SD', 'CV, %',
+                                   'CV limit, %', 'Precision'))
+        # only the sets with a well within the range: M0 (OD <= blank) and M2 (< LLOQ) are left out
+        expect_equal(out$Sample, c('M1', 'M1'))
+        expect_true(all(out$Quantified > 0))
+        expect_match(output$final$html, 'Technical replicates', fixed = TRUE)
+        expect_match(output$final$html, 'Not shown: 4 replicate set(s) without wells within the accepted range (M0, M2)',
+                     fixed = TRUE)
+        expect_match(output$final_replicates, 'M1', fixed = TRUE)
+        expect_false(grepl('M0', output$final_replicates, fixed = TRUE))
+        # the assessment keeps every set
         expect_equal(nrow(session$returned$assessment()$samples), 6)
+        # every sample at one dilution: no table of the dilutions
+        expect_false(grepl('final_dilution', output$final$html, fixed = TRUE))
+        # no quality controls on this plate
+        expect_null(output$qc)
 
-        # the infographics show the groups
+        # the infographics show the replicate sets
         expect_match(output$infographics$html, 'stat-tile', fixed = TRUE)
         expect_match(output$infographics$html, 'groups_plot', fixed = TRUE)
         expect_match(output$groups_plot$src, '^data:image/png')
@@ -174,19 +178,81 @@ test_that('summary module groups by sample by default, offers quick choices and 
             expect_match(output$infographics$html, html_escape(tr(key, 'en')), fixed = TRUE)
         }
 
-        session$setInputs(group_vars = c('sample.name', 'sample.date', 'dilution'), stats = c('n', 'mean'))
-        out <- session$returned$table()
-        expect_equal(names(out), c('sample', 'date', 'DF', 'N', 'Mean'))
-        expect_equal(names(readxl::read_excel(output$download)), names(out))
-
-        session$setInputs(group_vars = character(0))
-        expect_null(session$returned$table())
-        expect_match(output$empty$html, 'Choose at least one column', fixed = TRUE)
-        expect_match(output$infographics$html, 'Choose at least one column', fixed = TRUE)
+        # without values beyond the sample result there is no exploratory tab
+        expect_null(estimates())
+        path <- output$download
+        expect_equal(readxl::excel_sheets(path), 'Replicates (C)')
+        expect_equal(names(readxl::read_excel(path, sheet = 'Replicates (C)')), names(out))
     })
-    expect_equal(LinearityApp:::grouping_columns(data.frame(well = 1, id = 1, sample.name = 1, group = 1,
-                                                            dilution = 1, OD = 1, conc = 1, flag = 1)),
-                 c('id', 'sample.name', 'group', 'dilution'))
+})
+
+test_that('summary module adds the exploratory values when the wells have values beyond the result', {
+    curve <- fake_curve()
+    r <- calculate(load_sample('griess'), 'LRM', extrapolate = c('below', 'above'))
+    curve$result <- shiny::reactive(r)
+    shiny::testServer(LinearityApp:::mod_summary_server,
+                      args = list(lang = 'en', curve = curve, rounding = rounding_3()), {
+        e <- estimates()
+        expect_false(is.null(e))
+        expect_equal(e$samples$sources[e$samples$sample.name == 'M2'], c('2 Extrap', '2 Extrap'))
+        # the sample result keeps only the interpolated wells
+        expect_equal(sum(session$returned$table()$Quantified), 4)
+        expect_match(output$estimates$html, 'Technical replicates', fixed = TRUE)
+        expect_match(output$estimates_replicates, 'Extrap', fixed = TRUE)
+        # the sets without any value (M0) are left out here too
+        expect_false(grepl('M0', output$estimates_replicates, fixed = TRUE))
+        expect_match(output$estimates$html, 'Not shown: 2 replicate set(s) without a value (M0)', fixed = TRUE)
+        path <- output$download
+        expect_equal(readxl::excel_sheets(path), c('Replicates (C)', 'Replicates (C.est)'))
+        expect_equal(readxl::read_excel(path, sheet = 'Replicates (C.est)')$Sample, c('M1', 'M2', 'M1', 'M2'))
+    })
+})
+
+test_that('summary module shows the deviations of the dilutions collapsed under their agreement', {
+    curve <- fake_curve()
+    r <- calculate(load_sample('bca'), 'QRM')
+    curve$result <- shiny::reactive(r)
+    shiny::testServer(LinearityApp:::mod_summary_server,
+                      args = list(lang = 'en', curve = curve, rounding = rounding_3()), {
+        html <- output$final$html
+        expect_match(html, 'Agreement between sample dilutions', fixed = TRUE)
+        # the deviations follow in a block collapsed by default
+        expect_match(html, '<details class="std-points">', fixed = TRUE)
+        expect_match(html, 'Deviations of dilutions', fixed = TRUE)
+        expect_match(output$final_dilution, 'CV.between', fixed = TRUE)
+        expect_false(grepl('Deviation', output$final_dilution, fixed = TRUE))
+        expect_match(output$final_dilution_detail, 'Mean of replicates', fixed = TRUE)
+        tabs <- session$returned$tables()
+        expect_equal(nrow(tabs$dilution), 4)
+        expect_equal(nrow(tabs$dilution_detail), 8)
+        expect_equal(readxl::excel_sheets(output$download),
+                     c('Replicates (C)', 'Dilutions (C)', 'Dilution deviations (C)'))
+    })
+})
+
+test_that('a sample without values is not listed among the dilutions that cannot be compared', {
+    # A: one dilution in range, the other below it; B: no well in range at any dilution
+    samples <- data.frame(name = c('A', 'A', 'B', 'B'), dilution = c(2, 4, 2, 4), od = c(0.2, 0.001, 0.001, 0.001))
+    data <- check_assay(normalize_table(rbind(
+        data.frame(type = 'standard', sample.name = NA, dilution = NA, conc = rep(c(1, 2, 4, 8, 16, 32, 64), 2),
+                   OD = rep(0.02 * c(1, 2, 4, 8, 16, 32, 64), 2) + 0.05),
+        data.frame(type = 'blank', sample.name = NA, dilution = NA, conc = NA, OD = c(0.05, 0.05)),
+        data.frame(type = 'sample', sample.name = samples$name, dilution = samples$dilution, conc = NA,
+                   OD = samples$od + 0.05))))
+    r <- calculate(data, 'LRM', linear = TRUE)
+    a <- assess_samples(r$result, r$calibration_range, r$quality$criteria)
+    expect_equal(sort(a$dilution_na$sample.name), c('A', 'B'))
+    tabs <- LinearityApp:::sample_tables(a, r$quality$criteria, 'en')
+    expect_equal(tabs$replicates$Sample, 'A')
+    expect_equal(tabs$dilution$Sample, 'A')
+    expect_equal(tabs$dilution$Accepted, 'Not assessable')
+    expect_equal(tabs$hidden, list(n = 3L, samples = c('A', 'B')))
+    # no set with a value: no tables, the sets are counted
+    none <- LinearityApp:::sample_tables(assess_samples(r$result[r$result$sample.name == 'B', ]),
+                                         r$quality$criteria, 'en')
+    expect_null(none$replicates)
+    expect_null(none$dilution)
+    expect_equal(none$hidden$n, 2L)
 })
 
 test_that('download modules write files', {

@@ -21,19 +21,23 @@ mod_summary_server(id, lang, curve, rounding)
 }
 \value{
 \code{mod_summary_server()} returns a list of reactives: \code{table} (the
-aggregated table shown, with the short column names, see
-\code{\link[=column_abbreviations]{column_abbreviations()}}), \code{assessment} (see \code{\link[=assess_samples]{assess_samples()}}),
-\code{included} (the wells used in the sample result, see \code{\link[=included_wells]{included_wells()}})
+table of the technical replicates of the sample result, see
+\code{\link[=quality_tables]{quality_tables()}}), \code{tables} (the tables of the sample result as
+exported, see \code{\link[=sample_tables]{sample_tables()}}), \code{assessment} (see \code{\link[=assess_samples]{assess_samples()}})
 and \code{warnings} (translated warnings of the samples).
 }
 \description{
-The sidebar holds the grouping columns (with the number of distinct values
-of each column, quick choices and a preview of the number of rows), the
-statistics to show, the acceptance criteria of the samples and the
-download. The grouping defines the replicates: the precision of each group
-and the dilution linearity of the samples are assessed with it (see
-\code{\link[=assess_samples]{assess_samples()}}). The main area has two tabs: the aggregated table with
-the dilution linearity and the quality controls, and the infographics of
-the samples.
+The sidebar holds the acceptance criteria of the samples and the download.
+The main area has up to three tabs:
+\itemize{
+\item the samples (\code{conc}, the sample result): the technical replicates (one
+row per sample at one dilution, their precision against the limit), the
+dilution linearity (when a sample is measured at two or more dilutions)
+and the quality controls (see \code{\link[=assess_samples]{assess_samples()}});
+\item the exploratory values (\code{conc.est}), with the same two tables, shown only
+when a well has a value beyond the sample result (see
+\code{\link[=assess_estimates]{assess_estimates()}});
+\item the infographics of the samples.
+}
 }
 \keyword{internal}

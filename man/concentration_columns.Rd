@@ -12,6 +12,6 @@ Character vector.
 \description{
 Columns shown in e-notation when their values are very small or very large
 (see \code{\link[=results_datatable]{results_datatable()}}): the concentrations of the Results step and the
-QC, and the statistics of the result summary.
+QC.
 }
 \keyword{internal}

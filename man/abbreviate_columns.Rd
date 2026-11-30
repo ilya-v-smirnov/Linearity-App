@@ -7,8 +7,7 @@
 abbreviate_columns(table)
 }
 \arguments{
-\item{table}{A table with the column names of \code{\link[=calculate]{calculate()}} or
-\code{\link[=summary_table]{summary_table()}}.}
+\item{table}{A table with the column names of \code{\link[=calculate]{calculate()}}.}
 }
 \value{
 The table with the names of \code{\link[=short_columns]{short_columns()}}; \code{NULL} for \code{NULL}.

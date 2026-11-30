@@ -99,9 +99,7 @@ localize_result <- function(result, lang = 'en') {
 column_abbreviations <- function() {
     c(sample.name = 'sample', sample.date = 'date', dilution = 'DF', OD.corrected = 'OD.net', conc = 'C',
       conc.est = 'C.est', conc.lower = 'C.low', conc.upper = 'C.up', flag = 'RS', value.source = 'VS',
-      included = 'Inc',
-      nominal = 'Nom', recovery = 'Rec', n = 'N', n.quantified = 'N.in', mean = 'Mean', min = 'Min', max = 'Max',
-      sd = 'SD', cv = 'CV', range = 'RS', precision = 'Prec', linearity = 'Lin')
+      included = 'Inc', nominal = 'Nom', recovery = 'Rec')
 }
 
 
@@ -128,8 +126,7 @@ short_columns <- function(columns) {
 
 #' Shorten the Column Names of a Table
 #'
-#' @param table A table with the column names of [calculate()] or
-#'   [summary_table()].
+#' @param table A table with the column names of [calculate()].
 #'
 #' @return The table with the names of [short_columns()]; `NULL` for `NULL`.
 #' @keywords internal
@@ -140,27 +137,10 @@ abbreviate_columns <- function(table) {
 }
 
 
-#' Join the Well Counts of the Summary
-#'
-#' @param table Output of [summary_table()].
-#'
-#' @return The table with `n.quantified` and `n` joined into `In.N` (`"1/2"`)
-#'   at the place of `n`; unchanged unless it has both.
-#' @keywords internal
-merge_well_counts <- function(table) {
-    if (is.null(table) || !all(c('n', 'n.quantified') %in% names(table))) return(table)
-    at <- match('n', names(table))
-    table[[at]] <- paste0(table$n.quantified, '/', table$n)
-    names(table)[at] <- 'In.N'
-    table$n.quantified <- NULL
-    table
-}
-
-
 #' Legend of the Short Column Names
 #'
-#' Only the short names present in a table are explained; `sample`, `date`,
-#' `Mean`, `Min` and `Max` need no explanation.
+#' Only the short names present in a table are explained; `sample` and
+#' `date` need no explanation.
 #'
 #' @param columns Column names of the table(s).
 #' @param lang Language code.
@@ -174,7 +154,7 @@ NULL
 
 #' @rdname abbreviations
 abbreviations_table <- function(columns, lang = 'en') {
-    known <- setdiff(c(column_abbreviations(), 'In.N'), c('sample', 'date', 'Mean', 'Min', 'Max'))
+    known <- setdiff(column_abbreviations(), c('sample', 'date'))
     shown <- unique(columns[columns %in% known])
     if (length(shown) == 0) return(NULL)
     out <- data.frame(shown, vapply(paste0('abbr.term_', gsub('.', '_', shown, fixed = TRUE)), tr, '', lang = lang,

@@ -371,52 +371,119 @@ calibration_acceptance <- function(standards, criteria = qc_criteria()) {
 }
 
 
-#' Replicate Groups of Samples
+#' Columns of a Well That Are Not Attributes of the Sample
 #'
-#' Wells with the same values of `group_vars` are replicates. Without
-#' grouping columns, wells with the same `id` (plate format), or with the same
-#' `sample.name`, `dilution` and `sample.date` (table format), are replicates.
+#' The well itself, its role, code, dilution and replicate number, and the
+#' values measured or calculated for it.
+#'
+#' @return Character vector.
+#' @keywords internal
+well_value_columns <- function() {
+    c('well', 'type', 'id', 'dilution', 'rep', 'OD', 'OD.corrected', 'OD.le.blank', 'conc', 'conc.est',
+      'conc.lower', 'conc.upper', 'flag', 'value.source', 'included')
+}
+
+
+#' Columns Identifying a Sample and Its Replicate Sets
+#'
+#' A sample is identified by its name, date and every additional column of the
+#' data (e.g. a plate or a preparation). A technical replicate set is a sample
+#' at one dilution with one well code (`id`, plate format): its wells are the
+#' replicates, whatever grouping the result summary shows.
+#'
+#' @param result Well-level sample results.
+#'
+#' @return `sample_key_columns()`, `technical_columns()`: character vectors.
+#'   `sample_keys()`, `technical_sets()`: labels, one per well (`NULL` from
+#'   `sample_keys()` without columns identifying a sample).
+#' @name replicate_keys
+#' @keywords internal
+NULL
+
+#' @rdname replicate_keys
+sample_key_columns <- function(result) setdiff(names(result), well_value_columns())
+
+#' @rdname replicate_keys
+technical_columns <- function(result) {
+    code <- if ('id' %in% names(result) && !anyNA(result$id)) 'id'
+    c(code, sample_key_columns(result), intersect('dilution', names(result)))
+}
+
+#' @rdname replicate_keys
+sample_keys <- function(result) {
+    cols <- sample_key_columns(result)
+    if (length(cols) == 0) NULL else row_keys(result, cols)
+}
+
+#' @rdname replicate_keys
+technical_sets <- function(result) row_keys(result, technical_columns(result))
+
+
+#' Keys of Rows
+#'
+#' @param x A data.frame.
+#' @param cols Columns of the key.
+#'
+#' @return Character vector, one label per row.
+#' @keywords internal
+row_keys <- function(x, cols) {
+    if (length(cols) == 0) return(rep('', nrow(x)))
+    do.call(paste, c(lapply(x[cols], as.character), sep = ' | '))
+}
+
+
+#' Rows of the Result Summary
+#'
+#' Wells with the same values of `group_vars` form a row. Without grouping
+#' columns, a row is a technical replicate set (see [technical_sets()]).
 #'
 #' @param result Well-level results.
-#' @param group_vars Grouping columns, or `NULL` for the default grouping.
+#' @param group_vars Grouping columns, or `NULL` for the technical sets.
 #'
 #' @return Character vector of group labels.
 #' @keywords internal
 replicate_groups <- function(result, group_vars = NULL) {
-    if (length(group_vars) == 0) {
-        if ('id' %in% names(result) && !anyNA(result$id)) return(as.character(result$id))
-        group_vars <- intersect(c('sample.name', 'dilution', 'sample.date'), names(result))
-    }
-    do.call(paste, c(lapply(result[group_vars], as.character), sep = ' | '))
+    if (length(group_vars) == 0) group_vars <- technical_columns(result)
+    row_keys(result, group_vars)
 }
 
 
-#' Sets of True Replicates
+#' Replicate Sets Split by Additional Columns
 #'
-#' A row of the summary may hold several dilutions of a sample: wells at
-#' different dilutions are not replicates of each other, so the precision is
-#' assessed within the row and the dilution.
+#' Wells of a sample at one dilution (same name and date) whose code or
+#' additional columns differ belong to separate replicate sets: they are not
+#' replicates of each other. Usually a preparation or a plate; a column that
+#' changes from well to well (e.g. a comment) splits the replicates too.
 #'
-#' @inheritParams replicate_groups
+#' @inheritParams replicate_keys
 #'
-#' @return Character vector of set labels.
+#' @return A list with `n` (samples at a dilution split into several sets) and
+#'   `columns` (the columns that split them), or `NULL` for none.
 #' @keywords internal
-replicate_sets <- function(result, group_vars = NULL) {
-    if (length(group_vars) == 0) return(replicate_groups(result))
-    replicate_groups(result, union(group_vars, intersect('dilution', names(result))))
+technical_split <- function(result) {
+    core <- intersect(c('sample.name', 'sample.date', 'dilution'), names(result))
+    extra <- setdiff(technical_columns(result), core)
+    if (length(core) == 0 || length(extra) == 0 || nrow(result) == 0) return(NULL)
+    core_key <- row_keys(result, core)
+    varies <- extra[vapply(extra, function(col) {
+        any(tapply(as.character(result[[col]]), core_key, function(x) length(unique(x)) > 1))
+    }, logical(1))]
+    if (length(varies) == 0) return(NULL)
+    split_sets <- tapply(technical_sets(result), core_key, function(x) length(unique(x)) > 1)
+    list(n = sum(split_sets), columns = varies)
 }
 
 
 #' Wells Planned and Usable in Each Replicate Set
 #'
-#' @inheritParams replicate_groups
+#' @inheritParams replicate_keys
 #'
-#' @return A data.frame, one row per well: `set` (see [replicate_sets()]),
+#' @return A data.frame, one row per well: `set` (see [technical_sets()]),
 #'   `usable` (a value within the accepted range), `n.set` (wells planned in
 #'   the set) and `n.usable` (usable wells of the set).
 #' @keywords internal
-replicate_counts <- function(result, group_vars = NULL) {
-    set <- replicate_sets(result, group_vars)
+replicate_counts <- function(result) {
+    set <- technical_sets(result)
     usable <- !is.na(result$conc)
     data.frame(set = set, usable = usable,
                n.set = stats::ave(rep(1, length(set)), set, FUN = length),
@@ -427,19 +494,19 @@ replicate_counts <- function(result, group_vars = NULL) {
 #' Wells Used in the Sample Result
 #'
 #' A well is used when it has a value within the accepted range (`conc`). With
-#' the rule `"withhold"` (see [qc_criteria()]), a set planned in two or more
-#' wells that keeps a single usable well gives no result. Only the plan
-#' counts: a well planned as single is used.
+#' the rule `"withhold"` (see [qc_criteria()]), a technical replicate set (see
+#' [technical_sets()]) planned in two or more wells that keeps a single usable
+#' well gives no result. Only the plan counts: a well planned as single is
+#' used. The grouping of the result summary does not change it.
 #'
 #' @param result Well-level sample results.
 #' @param criteria See [qc_criteria()].
-#' @param group_vars Columns defining the rows of the summary, or `NULL`.
 #'
 #' @return Logical vector, one element per well, in the order of `result`.
 #' @keywords internal
-included_wells <- function(result, criteria = qc_criteria(), group_vars = NULL) {
+included_wells <- function(result, criteria = qc_criteria()) {
     if (nrow(result) == 0) return(logical(0))
-    counts <- replicate_counts(result, group_vars)
+    counts <- replicate_counts(result)
     used <- counts$usable
     if (identical(criteria$single_replicate, 'withhold')) used[counts$n.set >= 2 & counts$n.usable == 1] <- FALSE
     used
@@ -448,14 +515,14 @@ included_wells <- function(result, criteria = qc_criteria(), group_vars = NULL) 
 
 #' Precision of a Row of the Summary
 #'
-#' The CV is computed within each replicate set of the row. The row shows its
-#' worst set: `"high_cv"` if a set exceeds its limit, otherwise
+#' The CV is computed within each technical replicate set of the row. The row
+#' shows its worst set: `"high_cv"` if a set exceeds its limit, otherwise
 #' `"not_assessable"` if a set has fewer than two used wells, otherwise
 #' `"ok"`. Sets without used wells do not contribute to the result of the row
 #' and are not considered.
 #'
 #' @param conc,dilution Concentrations and dilutions of the wells used.
-#' @param set Replicate sets of these wells (see [replicate_sets()]).
+#' @param set Replicate sets of these wells (see [technical_sets()]).
 #' @param range Quantification range, or `NULL`.
 #' @param criteria See [qc_criteria()].
 #'
@@ -481,49 +548,69 @@ group_precision <- function(conc, dilution, set, range = NULL, criteria = qc_cri
 
 #' Summary of Sample Replicates
 #'
-#' The statistics use only the wells of the sample result (see
+#' The rows are the groups of `group_vars`, which only arrange the summary:
+#' the replicates are always the technical sets (see [technical_sets()]) and
+#' the dilutions are compared within a sample (see [assess_samples()]). The
+#' statistics use only the wells of the sample result (see
 #' [included_wells()]); exploratory values do not enter them.
 #'
 #' @param result Well-level sample results from [calculate()].
 #' @param range Quantification range; `NULL` uses the limit inside the range
 #'   (`sample_cv`) for every group.
 #' @param criteria See [qc_criteria()].
-#' @param group_vars Columns defining a replicate group (see
-#'   [replicate_groups()]); `NULL` for the default grouping.
+#' @param group_vars Columns defining a row (see [replicate_groups()]); `NULL`
+#'   for one row per technical replicate set.
+#' @param linearity Agreement between the dilutions of the sample of each well
+#'   (see [well_linearity()]), in the order of `result`; `NULL` for none.
 #'
-#' @return A data.frame with one row per replicate group (in the order of the
-#'   wells; with `group_vars`, ordered by the columns, each in the order of
-#'   its first appearance): identification columns (`group_vars`, or `id`, `sample.name`,
-#'   `dilution`, `sample.date` for the default grouping), `n`, `n.quantified`
-#'   (wells with a value within the accepted range), `n.included` (wells used
-#'   in the result), `mean`, `sd`, `min`, `max` of the wells used, `cv` (%),
-#'   `cv.limit`, `cv.status` (see [group_precision()]) and `flag` (codes from
-#'   [FLAGS] separated by `"; "`); `NULL` without wells.
+#' @return A data.frame with one row per group (in the order of the wells;
+#'   with `group_vars`, ordered by the columns, each in the order of its first
+#'   appearance): identification columns (`group_vars`, or those of
+#'   [technical_columns()]), the descriptive statistics `n.samples` (samples
+#'   with wells in the row, see [sample_keys()]), `n`, `n.quantified` (wells
+#'   with a value within the accepted range), `n.included` (wells used in the
+#'   result), `mean`, `sd`, `min`, `max` of the wells used; the replicate
+#'   precision `cv` (%), `cv.limit`, `cv.status` (see [group_precision()]);
+#'   the agreement between dilutions `cv.dilution` (% between the dilutions,
+#'   the highest of the samples of the row), `cv.dilution.limit` and
+#'   `linearity.status` (`"nonlinear"`, `"not_assessable"`, `"linear"`, the
+#'   worst of the samples of the row, or `NA` for samples at one dilution); and
+#'   `flag` (codes from [FLAGS] separated by `"; "`). `NULL` without wells.
 #' @keywords internal
-summarise_samples <- function(result, range = NULL, criteria = qc_criteria(), group_vars = NULL) {
+summarise_samples <- function(result, range = NULL, criteria = qc_criteria(), group_vars = NULL,
+                              linearity = NULL) {
     if (is.null(result) || nrow(result) == 0) return(NULL)
+    if (is.null(linearity)) linearity <- data.frame(status = rep(NA_character_, nrow(result)), cv = NA_real_)
     if (length(group_vars) > 0) {
         # Groups ordered column by column, each column in the order of its first appearance
         ranks <- lapply(group_vars, function(v) {
             x <- as.character(result[[v]])
             match(x, unique(x))
         })
-        result <- result[do.call(order, ranks), , drop = FALSE]
+        sorted <- do.call(order, ranks)
+        result <- result[sorted, , drop = FALSE]
+        linearity <- linearity[sorted, , drop = FALSE]
     }
     group <- replicate_groups(result, group_vars)
-    id_cols <- if (length(group_vars) > 0) group_vars else
-        intersect(c('id', 'sample.name', 'dilution', 'sample.date'), names(result))
+    id_cols <- if (length(group_vars) > 0) group_vars else technical_columns(result)
     dilution <- if ('dilution' %in% names(result)) result$dilution else rep(1, nrow(result))
     flag <- if ('flag' %in% names(result)) result$flag else rep(FLAGS$ok, nrow(result))
-    included <- included_wells(result, criteria, group_vars)
-    sets <- replicate_sets(result, group_vars)
+    included <- included_wells(result, criteria)
+    sets <- technical_sets(result)
+    samples <- sample_keys(result)
     rows <- lapply(split(seq_len(nrow(result)), factor(group, levels = unique(group))), function(i) {
         used <- i[included[i]]
         conc <- result$conc[used]
         precision <- group_precision(conc, dilution[used], sets[used], range, criteria)
+        status <- linearity$status[i]
+        lin_status <- c('nonlinear', 'not_assessable', 'linear')
+        lin_status <- lin_status[lin_status %in% status][1]
+        lin_cv <- linearity$cv[i]
         flags <- unique(flag[i][!is.na(flag[i]) & flag[i] != FLAGS$ok])
         if (precision$status == 'high_cv') flags <- c(FLAGS$high_cv, flags)
+        if (identical(lin_status, 'nonlinear')) flags <- c(FLAGS$nonlinear, flags)
         out <- result[i[1], id_cols, drop = FALSE]
+        out$n.samples <- if (is.null(samples)) NA_integer_ else length(unique(samples[i]))
         out$n <- length(i)
         out$n.quantified <- sum(!is.na(result$conc[i]))
         out$n.included <- length(used)
@@ -534,6 +621,9 @@ summarise_samples <- function(result, range = NULL, criteria = qc_criteria(), gr
         out$max <- if (length(conc) > 0) max(conc) else NA_real_
         out$cv.limit <- precision$limit
         out$cv.status <- precision$status
+        out$cv.dilution <- if (all(is.na(lin_cv))) NA_real_ else max(lin_cv, na.rm = TRUE)
+        out$cv.dilution.limit <- criteria$dilution_cv
+        out$linearity.status <- lin_status
         out$flag <- if (length(flags) == 0) FLAGS$ok else paste(flags, collapse = '; ')
         out
     })
@@ -543,13 +633,25 @@ summarise_samples <- function(result, range = NULL, criteria = qc_criteria(), gr
 }
 
 
+#' Value Columns of the Summary of Samples
+#'
+#' The columns of [summarise_samples()] that are not the grouping columns.
+#'
+#' @return Character vector.
+#' @keywords internal
+sample_value_columns <- function() {
+    c('n.samples', 'n', 'n.quantified', 'n.included', 'mean', 'sd', 'cv', 'min', 'max', 'cv.limit', 'cv.status',
+      'cv.dilution', 'cv.dilution.limit', 'linearity.status', 'flag', 'sources')
+}
+
+
 #' Value Columns of the Dilution Linearity
 #'
 #' The columns of [dilution_linearity()] that are not the keys of a sample.
 #'
 #' @return Character vector.
 #' @keywords internal
-dilution_value_columns <- function() c('dilution', 'n', 'n.quantified', 'mean', 'deviation', 'cv', 'pass')
+dilution_value_columns <- function() c('dilution', 'n', 'n.quantified', 'mean', 'overall', 'deviation', 'cv', 'pass')
 
 
 #' Dilution Linearity
@@ -565,14 +667,16 @@ dilution_value_columns <- function() c('dilution', 'n', 'n.quantified', 'mean', 
 #'
 #' @return A data.frame with the `key_cols`, `dilution`, `n` and
 #'   `n.quantified` (wells of the sample at the dilution, summed over the
-#'   rows of `samples`), `mean`, `deviation` (%), `cv` (% across dilutions)
-#'   and `pass`; `NULL` if no sample has several dilutions.
+#'   rows of `samples`), `mean` (at the dilution), `overall` (the mean over
+#'   the dilutions of the sample), `deviation` (% of `mean` from `overall`),
+#'   `cv` (% across dilutions) and `pass`; `NULL` if no sample has several
+#'   dilutions.
 #' @export
 dilution_linearity <- function(samples, criteria = qc_criteria(), key_cols = NULL) {
     if (is.null(samples) || !'dilution' %in% names(samples)) return(NULL)
     if (is.null(key_cols)) key_cols <- intersect(c('sample.name', 'sample.date'), names(samples))
     if (length(key_cols) == 0 || !all(key_cols %in% names(samples))) return(NULL)
-    key <- do.call(paste, c(lapply(samples[key_cols], as.character), sep = ' | '))
+    key <- row_keys(samples, key_cols)
     rows <- lapply(unique(key), function(k) {
         all_rows <- samples[key == k, , drop = FALSE]
         s <- all_rows[!is.na(all_rows$mean), , drop = FALSE]
@@ -591,6 +695,7 @@ dilution_linearity <- function(samples, criteria = qc_criteria(), key_cols = NUL
         out$n <- count('n')
         out$n.quantified <- count('n.quantified')
         out$mean <- by_dil$x
+        out$overall <- overall
         out$deviation <- dev
         out$cv <- cv
         out$pass <- all(within_limit(dev, criteria$dilution_bias)) && !exceeds_limit(cv, criteria$dilution_cv)
@@ -608,14 +713,14 @@ dilution_linearity <- function(samples, criteria = qc_criteria(), key_cols = NUL
 #' Samples measured at two or more dilutions of which fewer than two have
 #' wells used in the result.
 #'
-#' @param samples Rows of the summary by sample and dilution.
+#' @param samples Technical replicate sets (see [summarise_samples()]).
 #' @param dilution Output of [dilution_linearity()], or `NULL`.
 #' @param key_cols Columns identifying a sample.
 #'
 #' @return A data.frame with the `key_cols`, or `NULL` for none.
 #' @keywords internal
 dilution_not_assessable <- function(samples, dilution, key_cols) {
-    key <- function(x) do.call(paste, c(lapply(x[key_cols], as.character), sep = ' | '))
+    key <- function(x) row_keys(x, key_cols)
     keys <- key(samples)
     n_dilutions <- tapply(samples$dilution, keys, function(x) length(unique(x)))
     several <- names(n_dilutions)[n_dilutions >= 2]
@@ -627,82 +732,159 @@ dilution_not_assessable <- function(samples, dilution, key_cols) {
 }
 
 
+#' Agreement Between Dilutions for Each Well
+#'
+#' @param result Well-level sample results.
+#' @param dilution Output of [dilution_linearity()], or `NULL`.
+#' @param dilution_na Output of [dilution_not_assessable()], or `NULL`.
+#' @param key_cols Columns identifying a sample (see [sample_key_columns()]).
+#'
+#' @return A data.frame, one row per well of `result`: `status` of its sample
+#'   (`"linear"`, `"nonlinear"`, `"not_assessable"`, or `NA` for a sample at
+#'   one dilution) and `cv` (% between the dilutions of the sample).
+#' @keywords internal
+well_linearity <- function(result, dilution = NULL, dilution_na = NULL, key_cols = character(0)) {
+    status <- rep(NA_character_, nrow(result))
+    cv <- rep(NA_real_, nrow(result))
+    if (length(key_cols) > 0) {
+        keys <- row_keys(result, key_cols)
+        if (!is.null(dilution)) {
+            hit <- match(keys, row_keys(dilution, key_cols))
+            found <- !is.na(hit)
+            status[found] <- ifelse(dilution$pass[hit[found]], 'linear', 'nonlinear')
+            cv[found] <- dilution$cv[hit[found]]
+        }
+        if (!is.null(dilution_na)) status[keys %in% row_keys(dilution_na, key_cols)] <- 'not_assessable'
+    }
+    data.frame(status = status, cv = cv)
+}
+
+
 #' Quality Assessment of Samples
 #'
-#' Precision of the replicates and dilution linearity of the samples. The
-#' rows of the result summary are the groups of `group_vars`; the precision is
-#' assessed within a row and a dilution (see [group_precision()]), and with
-#' `group_vars` given, the dilutions are compared within the groups of
-#' `group_vars` without `dilution`. Only the wells of the sample result enter
-#' them (see [included_wells()]).
+#' Three operations on different sets of wells:
+#' * the precision of the replicates within a technical set: a sample at one
+#'   dilution with one well code (see [technical_sets()], [group_precision()]);
+#' * the agreement between the dilutions of a sample (see
+#'   [sample_key_columns()], [dilution_linearity()]);
+#' * the descriptive statistics of the rows of the result summary, the groups
+#'   of `group_vars`, with the worst precision and agreement of their sets and
+#'   samples (see [summarise_samples()]).
+#'
+#' The grouping arranges the summary only: the first two, the wells used in
+#' the result and the warnings do not depend on it. Only the wells of the
+#' sample result enter them (see [included_wells()]).
 #'
 #' @param result Well-level sample results from [calculate()].
 #' @param range Quantification range.
 #' @param criteria See [qc_criteria()].
-#' @param group_vars Columns defining a replicate group; `NULL` for the
-#'   default grouping (see [replicate_groups()]).
+#' @param group_vars Columns defining a row of the summary; `NULL` for one row
+#'   per technical replicate set (see [replicate_groups()]).
 #'
-#' @return A list with `samples` (see [summarise_samples()], with the
-#'   `"Dilution non-linear"` flag added), `dilution` (see
+#' @return A list with `samples` (see [summarise_samples()]), `dilution` (see
 #'   [dilution_linearity()]), `dilution_na` (see [dilution_not_assessable()]),
 #'   `included` (see [included_wells()], in the order of `result`) and
 #'   `warnings` (list of messages).
 #' @export
 assess_samples <- function(result, range = NULL, criteria = qc_criteria(), group_vars = NULL) {
-    samples <- summarise_samples(result, range, criteria, group_vars)
+    if (is.null(result) || nrow(result) == 0) {
+        return(list(samples = NULL, dilution = NULL, dilution_na = NULL, included = logical(0), warnings = list()))
+    }
+    # The technical replicate sets: their precision, and the means compared between dilutions
+    sets <- summarise_samples(result, range, criteria)
+    key_cols <- sample_key_columns(result)
     dilution <- NULL
     dilution_na <- NULL
-    if (!is.null(samples) && 'dilution' %in% names(result)) {
-        if (length(group_vars) == 0) {
-            key_cols <- intersect(c('sample.name', 'sample.date'), names(samples))
-            by_dilution <- samples
-        } else {
-            key_cols <- setdiff(group_vars, 'dilution')
-            by_dilution <- if ('dilution' %in% group_vars) samples else
-                summarise_samples(result, range, criteria, c(key_cols, 'dilution'))
-        }
-        if (length(key_cols) > 0) {
-            dilution <- dilution_linearity(by_dilution, criteria, key_cols)
-            dilution_na <- dilution_not_assessable(by_dilution, dilution, key_cols)
-        }
-        if (!is.null(dilution) && any(!dilution$pass)) {
-            key <- function(x) do.call(paste, c(lapply(x[key_cols], as.character), sep = ' | '))
-            hit <- key(samples) %in% key(dilution[!dilution$pass, , drop = FALSE])
-            samples$flag[hit] <- ifelse(samples$flag[hit] == FLAGS$ok, FLAGS$nonlinear,
-                                        paste(FLAGS$nonlinear, samples$flag[hit], sep = '; '))
-        }
+    if ('dilution' %in% names(result) && length(key_cols) > 0) {
+        dilution <- dilution_linearity(sets, criteria, key_cols)
+        dilution_na <- dilution_not_assessable(sets, dilution, key_cols)
     }
+    linearity <- well_linearity(result, dilution, dilution_na, key_cols)
+    samples <- summarise_samples(result, range, criteria, group_vars, linearity)
 
     warnings <- list()
-    n_cv <- if (is.null(samples)) 0 else sum(grepl(FLAGS$high_cv, samples$flag, fixed = TRUE))
+    n_cv <- sum(sets$cv.status == 'high_cv')
     if (n_cv > 0) warnings <- c(warnings, list(lin_message('quality.warn_cv', n = n_cv)))
     if (!is.null(dilution) && any(!dilution$pass)) {
-        cols <- setdiff(names(dilution), dilution_value_columns())
-        n_bad <- nrow(unique(dilution[!dilution$pass, cols, drop = FALSE]))
+        n_bad <- nrow(unique(dilution[!dilution$pass, key_cols, drop = FALSE]))
         warnings <- c(warnings, list(lin_message('quality.warn_dilution', n = n_bad)))
     }
-    included <- if (is.null(samples)) logical(0) else included_wells(result, criteria, group_vars)
-    if (!is.null(samples)) {
-        counts <- replicate_counts(result, group_vars)
-        n_single <- length(unique(counts$set[counts$n.set >= 2 & counts$n.usable == 1]))
-        if (n_single > 0) {
-            key <- if (identical(criteria$single_replicate, 'withhold')) 'quality.warn_withheld' else 'quality.warn_single'
-            warnings <- c(warnings, list(lin_message(key, n = n_single)))
-        }
+    counts <- replicate_counts(result)
+    n_single <- length(unique(counts$set[counts$n.set >= 2 & counts$n.usable == 1]))
+    if (n_single > 0) {
+        key <- if (identical(criteria$single_replicate, 'withhold')) 'quality.warn_withheld' else 'quality.warn_single'
+        warnings <- c(warnings, list(lin_message(key, n = n_single)))
     }
-    list(samples = samples, dilution = dilution, dilution_na = dilution_na, included = included, warnings = warnings)
+    split <- technical_split(result)
+    if (!is.null(split)) {
+        warnings <- c(warnings, list(lin_message('quality.warn_split', n = split$n,
+                                                 columns = paste(split$columns, collapse = ', '))))
+    }
+    list(samples = samples, dilution = dilution, dilution_na = dilution_na, included = included_wells(result, criteria),
+         warnings = warnings)
+}
+
+
+#' Exploratory Values Beyond the Sample Result
+#'
+#' @param result Well-level sample results.
+#'
+#' @return `TRUE` when a well has a value in `conc.est` and none in `conc`
+#'   (an extrapolated value, an assigned zero or a value of a calibration not
+#'   accepted, see [well_values()]).
+#' @keywords internal
+has_estimates <- function(result) {
+    !is.null(result) && all(c('conc', 'conc.est') %in% names(result)) &&
+        any(!is.na(result$conc.est) & is.na(result$conc))
+}
+
+
+#' Quality Assessment of the Exploratory Values
+#'
+#' The assessment of [assess_samples()] on every value of the wells
+#' (`conc.est`) instead of the sample result: the precision of the technical
+#' replicates and the agreement between dilutions, with the limits of the
+#' method for reference. Every value enters it (the rule `"withhold"` does
+#' not apply), and it gives no warnings: the values are not reported.
+#'
+#' @inheritParams assess_samples
+#'
+#' @return As [assess_samples()], with `samples` (one row per technical
+#'   replicate set) having the column `sources`: the number of wells of each
+#'   origin of the values (e.g. `"2 Interp + 1 Extrap"`, see
+#'   [value_source_labels()]). `NULL` without exploratory values (see
+#'   [has_estimates()]).
+#' @export
+assess_estimates <- function(result, range = NULL, criteria = qc_criteria()) {
+    if (!has_estimates(result)) return(NULL)
+    values <- result
+    values$conc <- result$conc.est
+    criteria$single_replicate <- 'report'
+    out <- assess_samples(values, range, criteria)
+    if (!is.null(out$samples) && 'value.source' %in% names(result)) {
+        labels <- value_source_labels()
+        sets <- technical_sets(result)
+        source <- unname(labels[result$value.source])
+        out$samples$sources <- vapply(unique(sets), function(s) {
+            counts <- table(factor(source[sets == s], levels = unname(labels)))
+            counts <- counts[counts > 0]
+            paste(counts, names(counts), collapse = ' + ')
+        }, '')
+    }
+    out$warnings <- list()
+    out
 }
 
 
 #' Message Keys of the Sample Assessment
 #'
-#' Warnings that depend on the grouping of the replicates; the app shows them
-#' in the result summary, where the grouping is chosen.
+#' Warnings about the replicates and the dilutions of the samples; the app
+#' shows them in the result summary.
 #'
 #' @return Character vector of dictionary keys.
 #' @keywords internal
 sample_warning_keys <- function() {
-    c('quality.warn_cv', 'quality.warn_dilution', 'quality.warn_single', 'quality.warn_withheld')
+    c('quality.warn_cv', 'quality.warn_dilution', 'quality.warn_single', 'quality.warn_withheld', 'quality.warn_split')
 }
 
 
@@ -757,7 +939,7 @@ assess_qc <- function(qc, range, criteria = qc_criteria()) {
 #'   measured and would mislead).
 #'
 #' @return A list with `standards`, `calibration`, `samples`, `dilution`,
-#'   `qc`, `curve` (R2, residual SE, lack-of-fit p) , `accepted` (logical),
+#'   `dilution_na` (see [assess_samples()]), `qc`, `curve` (R2, residual SE, lack-of-fit p) , `accepted` (logical),
 #'   `background` (the status) and `reasons` (list of `lin_message`
 #'   explaining a rejection or warnings).
 #' @keywords internal
@@ -792,6 +974,6 @@ assess_run <- function(fit, standards, calibration, result, qc, range, lack_of_f
     if (identical(background, 'unavailable')) warnings <- list()
 
     list(standards = standards, calibration = calibration, samples = samples, dilution = dilution,
-         qc = qc_assessment, curve = curve, accepted = accepted, background = background, reasons = reasons,
+         dilution_na = sample_assessment$dilution_na, qc = qc_assessment, curve = curve, accepted = accepted, background = background, reasons = reasons,
          warnings = warnings, criteria = criteria)
 }

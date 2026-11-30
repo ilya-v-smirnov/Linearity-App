@@ -13,9 +13,6 @@
 #'   `"row"`): the initial order of the wells.
 #' @param rounding Reactive from [mod_rounding_server()]: the rounding of the
 #'   concentrations shown and exported (see [round_result()]).
-#' @param included Reactive with the wells used in the sample result under the
-#'   grouping of the result summary (see [included_wells()]), or `NULL` for
-#'   the default replicate groups.
 #'
 #' @return `mod_results_server()` returns a reactive with the translated result
 #'   table, with the short column names (see [column_abbreviations()]).
@@ -60,12 +57,12 @@ order_result <- function(result, by = 'column') {
 #'
 #' Columns shown in e-notation when their values are very small or very large
 #' (see [results_datatable()]): the concentrations of the Results step and the
-#' QC, and the statistics of the result summary.
+#' QC.
 #'
 #' @return Character vector.
 #' @keywords internal
 concentration_columns <- function() {
-    full <- c('conc', 'conc.est', 'conc.lower', 'conc.upper', 'nominal', 'mean', 'min', 'max', 'sd')
+    full <- c('conc', 'conc.est', 'conc.lower', 'conc.upper', 'nominal')
     c(full, unname(column_abbreviations()[full]))
 }
 
@@ -119,12 +116,6 @@ results_datatable <- function(table, lang, page_length = 25) {
                         color = DT::styleEqual(values, colours))
     }
     for (column in c('flag', 'RS')) widget <- style(widget, column, translate_flags(flags, lang), colours)
-    # Checks of the groups of the result summary (see summary_checks())
-    not_assessable <- tr('value.not_assessable', lang)
-    widget <- style(widget, 'Prec', c(tr('flag.ok', lang), tr('flag.high_cv', lang), not_assessable),
-                    c('#1b5e20', '#c62828', '#757575'))
-    widget <- style(widget, 'Lin', c(tr('samples.legend_linear', lang), tr('samples.legend_nonlinear', lang),
-                                     not_assessable), c('#1b5e20', '#c62828', '#757575'))
     widget
 }
 
@@ -224,7 +215,7 @@ mod_results_ui <- function(id, lang) {
 
 #' @rdname mod_results
 mod_results_server <- function(id, lang, curve, by = shiny::reactive('column'),
-                               rounding = shiny::reactive(list(fun = signif, par = 3)), included = NULL) {
+                               rounding = shiny::reactive(list(fun = signif, par = 3))) {
     shiny::moduleServer(id, function(input, output, session) {
         ns <- session$ns
 
@@ -233,14 +224,7 @@ mod_results_server <- function(id, lang, curve, by = shiny::reactive('column'),
             r <- rounding()
             abbreviate_columns(order_result(localize_result(round_result(tab, r$fun, r$par, bias_limit), lang), by()))
         }
-        # The wells used in the result follow the grouping of the summary
-        wells <- shiny::reactive({
-            res <- curve$result()$result
-            used <- if (!is.null(included)) included()
-            if (length(used) == nrow(res)) res$included <- used
-            res
-        })
-        full <- shiny::reactive(shown(wells()))
+        full <- shiny::reactive(shown(curve$result()$result))
         qc <- shiny::reactive(shown(curve$result()$qc, curve$result()$quality$qc$wells$bias.limit))
 
         # Column choices follow the data; the user's choice is kept, new columns are shown

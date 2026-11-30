@@ -4,25 +4,35 @@
 \alias{quality_tables}
 \title{Quality Tables for Display}
 \usage{
-quality_tables(quality, lang = "en", highlight = FALSE)
+quality_tables(quality, lang = "en", highlight = FALSE, rounding = NULL)
 }
 \arguments{
 \item{quality}{The \code{quality} element of \code{\link[=calculate]{calculate()}}, or a list with the
-same elements (e.g. \code{samples} and \code{dilution} from \code{\link[=assess_samples]{assess_samples()}}).}
+same elements (e.g. \code{samples}, \code{dilution} and \code{dilution_na} from
+\code{\link[=assess_samples]{assess_samples()}} or \code{\link[=assess_estimates]{assess_estimates()}}).}
 
 \item{lang}{Language code.}
 
 \item{highlight}{If \code{TRUE}, the values failing the acceptance criteria are
 wrapped in \verb{<span class="crit-fail">} and the texts from the data are
 escaped, for tables rendered as HTML: the bias, CV and verdict of the
-standards, the deviation from the mean, the CV between dilutions and the
-verdict of the dilutions (limits from \code{quality$criteria}, by default
-those of \code{\link[=qc_criteria]{qc_criteria()}}).}
+standards, the CV and precision of the technical replicates, the
+deviation from the mean, the CV between dilutions and the verdict of the
+dilutions (limits from \code{quality$criteria}, by default those of
+\code{\link[=qc_criteria]{qc_criteria()}}).}
+
+\item{rounding}{Rounding of the concentrations of the samples and the
+dilutions: a list with \code{fun} and \code{par} (see \code{\link[=mod_rounding_server]{mod_rounding_server()}});
+\code{NULL} for three significant digits.}
 }
 \value{
 A named list of data.frames (\code{standards}, \code{wells},
-\code{wells_deviating}, \code{qc}, \code{samples}, \code{dilution}, \code{curve}); absent parts
-are \code{NULL}. The standards are sorted by decreasing concentration.
+\code{wells_deviating}, \code{qc}, \code{samples}, \code{dilution}, \code{dilution_detail},
+\code{curve}); absent parts are \code{NULL}. \code{dilution} has one row per sample (the
+dilutions compared, the mean over them, the CV between them and the
+verdict with the criterion failed) and \code{dilution_detail} one row per
+sample and dilution (the mean of the replicates, the mean over the
+dilutions and the deviation from it). The standards are sorted by decreasing concentration.
 \code{wells} has the wells of every standard level against the plan (planned,
 fitted, back-calculated and the lost wells with their reasons) and
 \code{wells_deviating} only its levels with fewer back-calculated wells than

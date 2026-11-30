@@ -57,9 +57,9 @@ test_that('short and detailed reports have different sections', {
     headings <- function(blocks) {
         vapply(Filter(function(b) b$type %in% c('heading', 'subheading'), blocks), `[[`, '', 'text')
     }
-    expect_equal(headings(short), c('Standard curve', 'Result', 'Means'))
+    expect_equal(headings(short), c('Standard curve', 'Result', 'Technical replicates'))
     expect_true(all(c('Analysis parameters', 'Standard curve', 'Comparison of models', 'Quality of the run',
-                      'Standards (level means)', 'Dilution linearity', 'Result', 'Means', 'Warnings') %in% headings(detailed)))
+                      'Standards (level means)', 'Dilution linearity', 'Result', 'Technical replicates', 'Warnings') %in% headings(detailed)))
     # the empty exclusions table is left out
     expect_false('Excluded standard points' %in% headings(detailed))
     expect_equal(sum(vapply(short, function(b) b$type == 'plot', TRUE)), 1)
@@ -67,7 +67,7 @@ test_that('short and detailed reports have different sections', {
     path <- tempfile(fileext = '.docx')
     LinearityApp:::write_report(short, path, get_plots(calculate(load_sample('bca'), 'QRM')))
     text <- officer::docx_summary(officer::read_docx(path))$text
-    expect_true('Means' %in% text)
+    expect_true('Technical replicates' %in% text)
     expect_false('Quality of the run' %in% text)
     # the title keeps its lines
     expect_true(any(grepl('Plate 1', text, fixed = TRUE) & grepl('Operator', text, fixed = TRUE)))

@@ -2,21 +2,20 @@
 % Please edit documentation in R/quality.R
 \name{replicate_groups}
 \alias{replicate_groups}
-\title{Replicate Groups of Samples}
+\title{Rows of the Result Summary}
 \usage{
 replicate_groups(result, group_vars = NULL)
 }
 \arguments{
 \item{result}{Well-level results.}
 
-\item{group_vars}{Grouping columns, or \code{NULL} for the default grouping.}
+\item{group_vars}{Grouping columns, or \code{NULL} for the technical sets.}
 }
 \value{
 Character vector of group labels.
 }
 \description{
-Wells with the same values of \code{group_vars} are replicates. Without
-grouping columns, wells with the same \code{id} (plate format), or with the same
-\code{sample.name}, \code{dilution} and \code{sample.date} (table format), are replicates.
+Wells with the same values of \code{group_vars} form a row. Without grouping
+columns, a row is a technical replicate set (see \code{\link[=technical_sets]{technical_sets()}}).
 }
 \keyword{internal}

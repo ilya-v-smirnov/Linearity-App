@@ -4,15 +4,13 @@
 \alias{replicate_counts}
 \title{Wells Planned and Usable in Each Replicate Set}
 \usage{
-replicate_counts(result, group_vars = NULL)
+replicate_counts(result)
 }
 \arguments{
-\item{result}{Well-level results.}
-
-\item{group_vars}{Grouping columns, or \code{NULL} for the default grouping.}
+\item{result}{Well-level sample results.}
 }
 \value{
-A data.frame, one row per well: \code{set} (see \code{\link[=replicate_sets]{replicate_sets()}}),
+A data.frame, one row per well: \code{set} (see \code{\link[=technical_sets]{technical_sets()}}),
 \code{usable} (a value within the accepted range), \code{n.set} (wells planned in
 the set) and \code{n.usable} (usable wells of the set).
 }

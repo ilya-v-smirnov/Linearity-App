@@ -8,7 +8,8 @@ summarise_samples(
   result,
   range = NULL,
   criteria = qc_criteria(),
-  group_vars = NULL
+  group_vars = NULL,
+  linearity = NULL
 )
 }
 \arguments{
@@ -19,21 +20,32 @@ summarise_samples(
 
 \item{criteria}{See \code{\link[=qc_criteria]{qc_criteria()}}.}
 
-\item{group_vars}{Columns defining a replicate group (see
-\code{\link[=replicate_groups]{replicate_groups()}}); \code{NULL} for the default grouping.}
+\item{group_vars}{Columns defining a row (see \code{\link[=replicate_groups]{replicate_groups()}}); \code{NULL}
+for one row per technical replicate set.}
+
+\item{linearity}{Agreement between the dilutions of the sample of each well
+(see \code{\link[=well_linearity]{well_linearity()}}), in the order of \code{result}; \code{NULL} for none.}
 }
 \value{
-A data.frame with one row per replicate group (in the order of the
-wells; with \code{group_vars}, ordered by the columns, each in the order of
-its first appearance): identification columns (\code{group_vars}, or \code{id}, \code{sample.name},
-\code{dilution}, \code{sample.date} for the default grouping), \code{n}, \code{n.quantified}
-(wells with a value within the accepted range), \code{n.included} (wells used
-in the result), \code{mean}, \code{sd}, \code{min}, \code{max} of the wells used, \code{cv} (\%),
-\code{cv.limit}, \code{cv.status} (see \code{\link[=group_precision]{group_precision()}}) and \code{flag} (codes from
-\link{FLAGS} separated by \code{"; "}); \code{NULL} without wells.
+A data.frame with one row per group (in the order of the wells;
+with \code{group_vars}, ordered by the columns, each in the order of its first
+appearance): identification columns (\code{group_vars}, or those of
+\code{\link[=technical_columns]{technical_columns()}}), the descriptive statistics \code{n.samples} (samples
+with wells in the row, see \code{\link[=sample_keys]{sample_keys()}}), \code{n}, \code{n.quantified} (wells
+with a value within the accepted range), \code{n.included} (wells used in the
+result), \code{mean}, \code{sd}, \code{min}, \code{max} of the wells used; the replicate
+precision \code{cv} (\%), \code{cv.limit}, \code{cv.status} (see \code{\link[=group_precision]{group_precision()}});
+the agreement between dilutions \code{cv.dilution} (\% between the dilutions,
+the highest of the samples of the row), \code{cv.dilution.limit} and
+\code{linearity.status} (\code{"nonlinear"}, \code{"not_assessable"}, \code{"linear"}, the
+worst of the samples of the row, or \code{NA} for samples at one dilution); and
+\code{flag} (codes from \link{FLAGS} separated by \code{"; "}). \code{NULL} without wells.
 }
 \description{
-The statistics use only the wells of the sample result (see
+The rows are the groups of \code{group_vars}, which only arrange the summary:
+the replicates are always the technical sets (see \code{\link[=technical_sets]{technical_sets()}}) and
+the dilutions are compared within a sample (see \code{\link[=assess_samples]{assess_samples()}}). The
+statistics use only the wells of the sample result (see
 \code{\link[=included_wells]{included_wells()}}); exploratory values do not enter them.
 }
 \keyword{internal}

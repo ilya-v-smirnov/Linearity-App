@@ -4,22 +4,21 @@
 \alias{included_wells}
 \title{Wells Used in the Sample Result}
 \usage{
-included_wells(result, criteria = qc_criteria(), group_vars = NULL)
+included_wells(result, criteria = qc_criteria())
 }
 \arguments{
 \item{result}{Well-level sample results.}
 
 \item{criteria}{See \code{\link[=qc_criteria]{qc_criteria()}}.}
-
-\item{group_vars}{Columns defining the rows of the summary, or \code{NULL}.}
 }
 \value{
 Logical vector, one element per well, in the order of \code{result}.
 }
 \description{
 A well is used when it has a value within the accepted range (\code{conc}). With
-the rule \code{"withhold"} (see \code{\link[=qc_criteria]{qc_criteria()}}), a set planned in two or more
-wells that keeps a single usable well gives no result. Only the plan
-counts: a well planned as single is used.
+the rule \code{"withhold"} (see \code{\link[=qc_criteria]{qc_criteria()}}), a technical replicate set (see
+\code{\link[=technical_sets]{technical_sets()}}) planned in two or more wells that keeps a single usable
+well gives no result. Only the plan counts: a well planned as single is
+used. The grouping of the result summary does not change it.
 }
 \keyword{internal}

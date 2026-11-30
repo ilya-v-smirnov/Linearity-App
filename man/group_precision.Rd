@@ -9,7 +9,7 @@ group_precision(conc, dilution, set, range = NULL, criteria = qc_criteria())
 \arguments{
 \item{conc, dilution}{Concentrations and dilutions of the wells used.}
 
-\item{set}{Replicate sets of these wells (see \code{\link[=replicate_sets]{replicate_sets()}}).}
+\item{set}{Replicate sets of these wells (see \code{\link[=technical_sets]{technical_sets()}}).}
 
 \item{range}{Quantification range, or \code{NULL}.}
 
@@ -20,8 +20,8 @@ A list with \code{cv} (of the set farthest above or closest to its
 limit; \code{NA} when none can be computed), \code{limit} and \code{status}.
 }
 \description{
-The CV is computed within each replicate set of the row. The row shows its
-worst set: \code{"high_cv"} if a set exceeds its limit, otherwise
+The CV is computed within each technical replicate set of the row. The row
+shows its worst set: \code{"high_cv"} if a set exceeds its limit, otherwise
 \code{"not_assessable"} if a set has fewer than two used wells, otherwise
 \code{"ok"}. Sets without used wells do not contribute to the result of the row
 and are not considered.

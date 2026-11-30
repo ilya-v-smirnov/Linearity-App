@@ -7,7 +7,7 @@
 dilution_not_assessable(samples, dilution, key_cols)
 }
 \arguments{
-\item{samples}{Rows of the summary by sample and dilution.}
+\item{samples}{Technical replicate sets (see \code{\link[=summarise_samples]{summarise_samples()}}).}
 
 \item{dilution}{Output of \code{\link[=dilution_linearity]{dilution_linearity()}}, or \code{NULL}.}
 

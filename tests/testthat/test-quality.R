@@ -184,7 +184,18 @@ test_that('dilution linearity is checked across dilutions of a sample', {
     # wells behind each mean, also in the table
     expect_equal(d$n, c(1, 1, 1, 1))
     expect_equal(d$n.quantified, c(1, 1, 1, 1))
-    expect_equal(names(quality_tables(r$quality, 'en')$dilution)[3:4], c('n', 'Quantified'))
+    # one row per sample: the dilutions compared, the mean over them, the CV between them and the verdict
+    tabs <- quality_tables(r$quality, 'en')
+    expect_equal(names(tabs$dilution), c('Sample', 'DF', 'Mean over dilutions', 'CV.between', 'Accepted'))
+    expect_equal(tabs$dilution$Sample, c('A', 'B'))
+    expect_equal(tabs$dilution$DF, c('2, 4', '2, 4'))
+    expect_equal(tabs$dilution$Accepted, c('✓', '✗ CV'))
+    expect_equal(tabs$dilution[['Mean over dilutions']], as.character(signif(unique(d$overall), 3)))
+    # one row per sample and dilution: the wells, the two means and the deviation
+    expect_equal(names(tabs$dilution_detail), c('Sample', 'DF', 'n', 'Quantified', 'Mean of replicates',
+                                                'Mean over dilutions', 'Deviation'))
+    expect_equal(nrow(tabs$dilution_detail), 4)
+    expect_equal(tabs$dilution_detail[['Mean of replicates']], as.character(signif(d$mean, 3)))
     s <- r$quality$samples
     expect_equal(s$flag[s$sample.name == 'B'], c('Dilution non-linear', 'Dilution non-linear'))
     expect_match(message_text(r$notes), 'Non-linear dilutions in 1', all = FALSE)
@@ -196,13 +207,16 @@ test_that('dilution linearity is checked across dilutions of a sample', {
     expect_false(any(grepl('crit-fail', unlist(plain), fixed = TRUE)))
     marked <- quality_tables(r$quality, 'en', highlight = TRUE)$dilution
     b <- marked$Sample == 'B'
-    expect_true(all(grepl('crit-fail', marked[['CV between dilutions, %']][b], fixed = TRUE)))
-    # sample B fails by its CV; with a strict limit its deviations are highlighted too
-    strict <- quality_tables(list(dilution = d, criteria = qc_criteria(dilution_bias = 1)), 'en',
-                             highlight = TRUE)$dilution
-    expect_equal(grepl('crit-fail', strict[['Deviation from mean, %']], fixed = TRUE), abs(d$deviation) > 1)
+    expect_true(grepl('crit-fail', marked$CV.between[b], fixed = TRUE))
+    # sample B fails by its CV; with a strict limit its deviations fail and are highlighted too
+    strict_d <- d
+    strict_d$pass <- FALSE
+    strict <- quality_tables(list(dilution = strict_d, criteria = qc_criteria(dilution_bias = 1)), 'en',
+                             highlight = TRUE)
+    expect_equal(grepl('crit-fail', strict$dilution_detail$Deviation, fixed = TRUE), abs(d$deviation) > 1)
     expect_true(any(abs(d$deviation) > 1))
-    expect_true(all(grepl('crit-fail', marked[['Accepted']][b], fixed = TRUE)))
+    expect_match(strict$dilution$Accepted[2], '✗ CV, deviation', fixed = TRUE)
+    expect_true(grepl('crit-fail', marked$Accepted[b], fixed = TRUE))
     expect_false(any(grepl('crit-fail', unlist(marked[!b, ]), fixed = TRUE)))
     # the texts from the data are escaped in the marked table
     odd <- d
@@ -340,16 +354,18 @@ test_that('a value next to its verdict is never shown equal to the limit it is n
     expect_equal(round_result(r$qc, signif, 3, r$quality$qc$wells$bias.limit)$recovery, 120.04)
     expect_equal(round_result(r$qc, signif, 3)$recovery, 120)
 
-    # duplicates with a CV of 20.001 %: High CV, shown as 20.001 in the summary and the quality table
+    # duplicates with a CV of 20.001 %: High CV, shown as 20.001 in the table of the replicates
     samples <- data.frame(name = 'A', dilution = 1, od = 0.02 * c(9.9996, 13.294))
     r <- calculate(run_data(samples = samples), 'LRM', linear = TRUE)
     s <- r$quality$samples
-    expect_equal(LinearityApp:::summary_table(s, 'sample.name')$cv, 20.001)
-    expect_equal(quality_tables(list(samples = s), 'en')$samples[['CV, %']], '20.001')
+    tab <- quality_tables(list(samples = s), 'en')$samples
+    expect_equal(tab[['CV, %']], '20.001')
+    expect_equal(tab$Precision, 'High CV')
+    expect_match(quality_tables(list(samples = s), 'en', highlight = TRUE)$samples[['CV, %']], 'crit-fail')
     # away from the limit, one decimal as before
     samples$od <- 0.02 * c(10, 11)
     s <- calculate(run_data(samples = samples), 'LRM', linear = TRUE)$quality$samples
-    expect_equal(LinearityApp:::summary_table(s, 'sample.name')$cv, round(s$cv, 1))
+    expect_equal(quality_tables(list(samples = s), 'en')$samples[['CV, %']], sprintf('%.1f', s$cv))
 })
 
 test_that('quality tables and summary are translated', {
@@ -939,13 +955,13 @@ test_that('criteria of the standards are in the curve step, those of the samples
         expect_match(summary, paste0('id="criteria-', id, '"'), fixed = TRUE, info = id)
     }
     expect_false(grepl('id="criteria-std_bias"', summary, fixed = TRUE))
-    for (key in c('crit.group_replicates', 'crit.group_qc', 'crit.group_dilution', 'summary.tab_table',
-                  'summary.tab_infographics')) {
+    for (key in c('crit.group_replicates', 'crit.group_qc', 'crit.group_dilution', 'summary.tab_final',
+                  'summary.tab_estimates', 'summary.tab_infographics')) {
         expect_match(summary, tr(key, 'en'), fixed = TRUE, info = key)
     }
 })
 
-test_that('replicates follow the grouping chosen by the user', {
+test_that('the grouping chosen by the user arranges the rows of the summary', {
     # A: two dilutions that agree; B: two dilutions that do not; one well each
     samples <- data.frame(name = c('A', 'A', 'B', 'B'), dilution = c(2, 4, 2, 4), od = c(0.4, 0.2, 0.4, 0.3))
     r <- calculate(run_data(samples = samples), 'LRM', linear = TRUE)
@@ -969,10 +985,15 @@ test_that('replicates follow the grouping chosen by the user', {
     expect_equal(by_dilution$samples$dilution, c(2, 4, 2, 4))
     expect_equal(nrow(by_dilution$dilution), 4)
 
-    # without the sample name, there are no samples to compare dilutions in
+    # without the sample name, the dilutions are still compared within each sample
     only_dilution <- assess_samples(r$result, r$calibration_range, group_vars = 'dilution')
-    expect_null(only_dilution$dilution)
+    expect_equal(only_dilution$dilution, by_sample$dilution)
     expect_equal(only_dilution$samples$n, c(2, 2))
+    expect_equal(only_dilution$samples$n.samples, c(2, 2))
+    expect_equal(only_dilution$samples$linearity.status, c('nonlinear', 'nonlinear'))
+    # wells of different samples at one dilution are not replicates: no CV is pooled over them
+    expect_equal(only_dilution$samples$cv.status, c('not_assessable', 'not_assessable'))
+    expect_true(all(is.na(only_dilution$samples$cv)))
 })
 
 test_that('the CV limit of samples near the ends of the range follows the concentration in the well', {
@@ -996,21 +1017,22 @@ test_that('quality controls without a code are grouped by their nominal concentr
     expect_false(anyNA(quality_tables(r$quality)$qc))
 })
 
-test_that('the flags of the summary are split into range, precision and linearity', {
-    samples <- data.frame(sample.name = c('A', 'A', 'B', 'C'), dilution = c(2, 4, 2, 1), cv = c(5, NA, 30, 4),
-                          cv.status = c('ok', 'not_assessable', 'high_cv', 'ok'),
-                          flag = c('Dilution non-linear; < LLOQ', 'Dilution non-linear', 'High CV; > ULOQ; < LLOQ',
-                                   'OK'))
-    dilution <- data.frame(sample.name = c('A', 'A', 'B', 'B'), dilution = c(2, 4, 2, 4), n = 2, n.quantified = 2,
-                           mean = 1, deviation = 0, cv = 0, pass = c(FALSE, FALSE, TRUE, TRUE))
-    checks <- summary_checks(samples, dilution, 'en')
-    expect_equal(checks$range, c('Below', 'OK', 'Below; Above', 'OK'))
-    expect_equal(checks$precision, c('OK', 'Not assessable', 'High CV', 'OK'))
-    expect_equal(checks$linearity, c('Non-linear', 'Non-linear', 'Linear', ''))
-    expect_equal(summary_checks(samples, NULL, 'ru')$linearity, c('Нелинейно', 'Нелинейно', '', ''))
-    out <- summary_table(cbind(samples, mean = 1, sd = 0, min = 1, max = 1), 'sample.name',
-                         stats = c('cv', 'range', 'linearity'), dilution = dilution)
-    expect_equal(names(out), c('sample.name', 'cv', 'range', 'linearity'))
+test_that('the table of the replicates shows the precision of each set against its limit', {
+    samples <- data.frame(name = c('A', 'A', 'B', 'B', 'C'), dilution = c(2, 2, 2, 2, 1),
+                          od = c(0.20, 0.21, 0.20, 0.30, 0.2))
+    a <- assess_samples(calculate(run_data(samples = samples), 'LRM', linear = TRUE)$result)
+    for (lang in supported_languages()) {
+        tab <- quality_tables(a, lang)$samples
+        expect_equal(names(tab), vapply(unname(c('col.sample', 'col.df', 'col.count', 'col.n_quant', 'col.mean',
+                                          'col.sd', 'col.cv', 'col.cv_limit', 'col.precision')), tr, '',
+                                        lang = lang, USE.NAMES = FALSE),
+                     info = lang)
+        expect_equal(tab[[ncol(tab)]], c(tr('flag.ok', lang), tr('flag.high_cv', lang),
+                                         tr('value.not_assessable', lang)), info = lang)
+    }
+    # the rounding chosen by the user applies to the concentrations
+    tab <- quality_tables(a, 'en', rounding = list(fun = round, par = 0))$samples
+    expect_equal(tab$Mean, as.character(round(a$samples$mean)))
 })
 
 # Standards y = 0.02 x, in duplicate, and the samples given (see run_data())
@@ -1035,9 +1057,9 @@ test_that('the options do not change the result of a duplicate with one well at 
     expect_equal(r$result$included, c(TRUE, FALSE))
     expect_equal(r$result$value.source, c('Interpolated', 'Assigned zero'))
     expect_match(message_text(r$notes), 'One usable replicate in 1 replicate set', fixed = TRUE, all = FALSE)
-    table <- LinearityApp:::merge_well_counts(summary_table(r$quality$samples, 'sample.name'))
-    expect_equal(table$In.N, '1/2')
-    expect_equal(table$precision, 'Not assessable')
+    table <- quality_tables(r$quality, 'en')$samples
+    expect_equal(c(table$n, table$Quantified), c(2, 1))
+    expect_equal(table$Precision, 'Not assessable')
 })
 
 test_that('C.est holds every value of the wells and the result uses C only', {
@@ -1101,7 +1123,105 @@ test_that('dilutions are compared on the wells used in the result', {
     expect_null(a$dilution)
     expect_equal(a$dilution_na$sample.name, 'A')
     expect_false(grepl('non-linear', a$samples$flag, fixed = TRUE))
-    expect_equal(summary_checks(a$samples, a$dilution, 'en', a$dilution_na)$linearity, 'Not assessable')
+    # the table of the dilutions lists the sample as not assessable
+    tab <- quality_tables(a, 'en')$dilution
+    expect_equal(nrow(tab), 1)
+    expect_equal(tab$Sample, 'A')
+    expect_equal(tab$Accepted, 'Not assessable')
+})
+
+# Duplicates of the example of the method: 100 and 102 at 1:10, 150 and 153 at 1:40 (after the dilution)
+three_operations_run <- function(...) {
+    conc <- c(100, 102, 150, 153)
+    dilution <- c(10, 10, 40, 40)
+    data <- run_data(samples = data.frame(name = 'A', dilution = dilution, od = 0.02 * conc / dilution))
+    data$sample.date <- ifelse(data$type == 'sample', '01.02.2026', NA)
+    calculate(data, 'LRM', linear = TRUE, ...)
+}
+
+test_that('replicate CV, CV between dilutions and descriptive statistics are kept apart', {
+    r <- three_operations_run()
+    expect_equal(r$result$conc, c(100, 102, 150, 153))
+    a <- assess_samples(r$result, r$calibration_range, r$quality$criteria, 'sample.name')
+    s <- a$samples
+    # within a dilution, after the correction for the dilution: about 1.4 % at each
+    by_set <- assess_samples(r$result, r$calibration_range, r$quality$criteria)$samples
+    expect_equal(by_set$cv, rep(100 * sd(c(100, 102)) / 101, 2), tolerance = 1e-6)
+    expect_equal(by_set$cv.status, c('ok', 'ok'))
+    expect_equal(s$cv, 100 * sd(c(100, 102)) / 101, tolerance = 1e-6)
+    expect_equal(s$cv.status, 'ok')
+    expect_false(grepl('High CV', s$flag, fixed = TRUE))
+    # between the dilutions: the means 101 and 151.5 disagree by about 28 %
+    expect_equal(unique(a$dilution$cv), 100 * sd(c(101, 151.5)) / mean(c(101, 151.5)), tolerance = 1e-6)
+    expect_equal(a$dilution$deviation, c(-20, 20), tolerance = 1e-3)
+    expect_equal(s$cv.dilution, unique(a$dilution$cv))
+    expect_equal(s$linearity.status, 'nonlinear')
+    # descriptive: the SD of the four wells is about 23 % of their mean, and is not a replicate CV
+    expect_equal(s$sd / s$mean, sd(c(100, 102, 150, 153)) / mean(c(100, 102, 150, 153)))
+    expect_equal(c(s$n.samples, s$n), c(1, 4))
+    keys <- vapply(a$warnings, function(m) m$key, '')
+    expect_true('quality.warn_dilution' %in% keys)
+    expect_false('quality.warn_cv' %in% keys)
+})
+
+test_that('the replicates, the dilutions and the wells used do not depend on the grouping', {
+    samples <- data.frame(name = c('A', 'A', 'B', 'B', 'A', 'A', 'B', 'B'), dilution = rep(c(2, 4), each = 4),
+                          od = c(0.20, 0.21, 0.40, 0.41, 0.10, 0.105, 0.20, 0.30))
+    r <- calculate(run_data(samples = samples), 'LRM', linear = TRUE,
+                   criteria = qc_criteria(single_replicate = 'withhold'))
+    r$result$sample.date <- '01.02.2026'
+    reference <- assess_samples(r$result, r$calibration_range, r$quality$criteria)
+    for (vars in list('sample.date', 'dilution', c('sample.name', 'dilution'), 'sample.name')) {
+        a <- assess_samples(r$result, r$calibration_range, r$quality$criteria, vars)
+        expect_equal(a$included, reference$included, info = paste(vars, collapse = '+'))
+        expect_equal(a$dilution, reference$dilution, info = paste(vars, collapse = '+'))
+        expect_equal(a$warnings, reference$warnings, info = paste(vars, collapse = '+'))
+    }
+    # only B at 1:4 has a high replicate CV; grouped by date, the row shows it, not a CV pooled over samples
+    expect_equal(reference$samples$cv.status, c('ok', 'ok', 'ok', 'high_cv'))
+    by_date <- assess_samples(r$result, r$calibration_range, r$quality$criteria, 'sample.date')$samples
+    expect_equal(by_date$cv, max(reference$samples$cv))
+    expect_equal(by_date$n.samples, 2)
+    expect_equal(r$result$included, reference$included)
+})
+
+test_that('the exploratory values are assessed apart, on every value of the wells', {
+    # without values beyond the result there is nothing to assess
+    expect_null(assess_estimates(inclusion_run(c(0.2, 0.21))$result))
+
+    # A at 1:2 keeps one well within the range; at 1:4 both wells are extrapolated below the range
+    r <- inclusion_run(c(0.2, 0.003, 0.004, 0.0045), dilution = c(2, 2, 4, 4), extrapolate = 'below',
+                       criteria = qc_criteria(single_replicate = 'withhold'))
+    expect_false(any(r$result$included))
+    e <- assess_estimates(r$result, r$calibration_range, r$quality$criteria)
+    # every value enters, the rule of the method does not apply
+    expect_equal(e$samples$n.included, c(2, 2))
+    expect_equal(e$samples$sources, c('1 Interp + 1 Extrap', '2 Extrap'))
+    expect_equal(nrow(e$dilution), 2)
+    expect_length(e$warnings, 0)
+    # the sample result has no dilution to compare
+    expect_null(r$quality$dilution)
+    expect_equal(nrow(quality_tables(e, 'en')$samples), 2)
+    expect_equal(names(quality_tables(e, 'en')$samples)[c(4, 10)], c('With a value', 'Value sources'))
+})
+
+test_that('wells of a sample told apart by a preparation are separate replicate sets', {
+    samples <- data.frame(name = 'A', dilution = 2, od = c(0.20, 0.21, 0.30, 0.31))
+    data <- run_data(samples = samples)
+    data$prep <- NA
+    data$prep[data$type == 'sample'] <- c('P1', 'P1', 'P2', 'P2')
+    r <- calculate(data, 'LRM', linear = TRUE)
+    sets <- assess_samples(r$result, r$calibration_range, r$quality$criteria)
+    expect_equal(sets$samples$prep, c('P1', 'P2'))
+    expect_equal(sets$samples$cv.status, c('ok', 'ok'))
+    split <- Filter(function(m) identical(m$key, 'quality.warn_split'), sets$warnings)
+    expect_length(split, 1)
+    expect_equal(split[[1]]$params$columns, 'prep')
+    expect_match(message_text(split, 'ru'), 'prep', fixed = TRUE)
+    # grouped by the name, the row has two samples and shows the worse set
+    by_name <- assess_samples(r$result, r$calibration_range, r$quality$criteria, 'sample.name')$samples
+    expect_equal(c(by_name$n.samples, by_name$n), c(2, 4))
+    expect_equal(by_name$cv, max(sets$samples$cv))
 })
 
 test_that('exploratory values do not change the axis of the sample figure', {
@@ -1112,12 +1232,11 @@ test_that('exploratory values do not change the axis of the sample figure', {
 })
 
 test_that('the short column names are valid in R and explained in both languages', {
-    short <- c(unname(LinearityApp:::column_abbreviations()), 'In.N')
+    short <- unname(LinearityApp:::column_abbreviations())
     expect_identical(short, make.names(short))
     for (lang in supported_languages()) {
         legend <- LinearityApp:::abbreviations_table(short, lang)
         expect_false(any(grepl('abbr.term', legend[[2]], fixed = TRUE)), info = lang)
-        expect_false(any(c('Mean', 'Min', 'Max') %in% legend[[1]]), info = lang)
     }
     expect_null(LinearityApp:::abbreviations_table(c('well', 'OD')))
     expect_equal(LinearityApp:::abbreviations_text('well'), '')

@@ -9,7 +9,8 @@
 #' @param lang Language code.
 #' @param curve List of reactives returned by [mod_curve_server()].
 #' @param summary List of reactives returned by [mod_summary_server()]: the
-#'   aggregated table and the assessment of the samples.
+#'   table of the technical replicates, the tables of the dilutions and the
+#'   assessment of the samples.
 #' @param rounding Reactive from [mod_rounding_server()]: the rounding of the
 #'   concentrations in the tables of the report (see [round_result()]).
 #'
@@ -78,16 +79,15 @@ mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reacti
 
         blocks <- shiny::reactive({
             r <- curve$result()
-            # The samples are assessed with the grouping of the result summary
             assessment <- summary$assessment()
             sample_warnings <- if (is.null(assessment)) list() else assessment$warnings
             tables <- quality_tables(r$quality, lang)
+            # The dilutions as in the result summary: the samples compared, then each dilution
+            shown <- if (!is.null(summary$tables)) summary$tables()
             tables$samples <- NULL
-            tables$dilution <- if (!is.null(assessment)) quality_tables(assessment, lang)$dilution
-            # The wells used in the result follow the grouping of the summary
-            wells <- r$result
-            if (length(assessment$included) == nrow(wells)) wells$included <- assessment$included
-            wells <- localize_result(round_result(wells, rounding()$fun, rounding()$par), lang)
+            tables$dilution <- shown$dilution
+            tables$dilution_detail <- shown$dilution_detail
+            wells <- localize_result(round_result(r$result, rounding()$fun, rounding()$par), lang)
             report_blocks(type(),
                           date = as.character(date()),
                           title = text_input(input$title),

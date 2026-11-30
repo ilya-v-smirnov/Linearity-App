@@ -24,7 +24,7 @@ meaning, \code{NULL} for none. \code{abbreviations_text()}: one string, empty fo
 none. \code{abbreviations_ui()}: a shiny tag, \code{NULL} for none.
 }
 \description{
-Only the short names present in a table are explained; \code{sample}, \code{date},
-\code{Mean}, \code{Min} and \code{Max} need no explanation.
+Only the short names present in a table are explained; \code{sample} and
+\code{date} need no explanation.
 }
 \keyword{internal}
