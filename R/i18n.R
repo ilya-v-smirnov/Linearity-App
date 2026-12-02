@@ -73,6 +73,10 @@ format_param <- function(x, lang) {
     if (inherits(x, 'flag_counts')) {
         return(paste0(translate_flags(names(x), lang), ' (', unclass(x), ')', collapse = ', '))
     }
+    if (inherits(x, 'source_counts')) {
+        labels <- vapply(paste0('note.source_', names(x)), tr, '', lang = lang)
+        return(paste0(labels, ' (', unclass(x), ')', collapse = ', '))
+    }
     paste(as.character(x), collapse = ', ')
 }
 
@@ -191,4 +195,20 @@ condition_text <- function(cnd, lang = 'en') {
 flag_counts <- function(flags) {
     counts <- table(factor(flags, levels = unique(flags)))
     structure(as.vector(counts), names = names(counts), class = 'flag_counts')
+}
+
+
+#' Count Value Sources for a Message
+#'
+#' @param sources Codes of [value_sources()].
+#'
+#' @return The counts of the sources present, in the order of
+#'   [value_sources()], named by their element (`interpolated`,
+#'   `extrapolated`, ...).
+#' @keywords internal
+source_counts <- function(sources) {
+    codes <- unlist(value_sources())
+    counts <- table(factor(sources, levels = codes))
+    counts <- counts[counts > 0]
+    structure(as.vector(counts), names = names(codes)[match(names(counts), codes)], class = 'source_counts')
 }

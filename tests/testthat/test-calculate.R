@@ -88,7 +88,7 @@ test_that('a signal at the background is judged alike for calibrators, QC and sa
     expect_equal(r$result$flag, 'OK')
     expect_true(r$result$OD.le.blank)
     # a concentration within the range is not replaced by zero
-    expect_equal(calculate(data, 'LIN', blank_zero = TRUE, criteria = accept_any())$result$conc, 1, tolerance = 1e-8)
+    expect_equal(calculate(data, 'LIN', substitution = 'fixed', criteria = accept_any())$result$conc, 1, tolerance = 1e-8)
     # the three properties are kept apart
     cls <- LinearityApp:::classify_wells(r$fit, c(-0.01, -0.05, 0.1, NA), c(1, -1, 6.5, NA), c(1, 16))
     expect_equal(cls$at.blank, c(TRUE, TRUE, FALSE, FALSE))
@@ -114,10 +114,10 @@ test_that('a signal at the background is judged alike for calibrators, QC and sa
     expect_equal(ex$result$flag, 'OD <= blank')
     expect_true(is.na(ex$result$conc))
     # zero for a signal at the background on an increasing curve
-    zero <- calculate(data, 'LIN', at_blank = 'exclude', blank_zero = TRUE)$result
+    zero <- calculate(data, 'LIN', at_blank = 'exclude', substitution = 'fixed')$result
     expect_true(is.na(zero$conc))
     expect_equal(zero$conc.est, 0)
-    expect_equal(zero$value.source, 'Assigned zero')
+    expect_equal(zero$value.source, 'Substituted')
     expect_equal(LinearityApp:::blank_rule_text(ex, 'en'), 'Not reportable')
     blocks <- LinearityApp:::report_blocks('detailed', date = '2026-11-21', title = 't', method = 'm',
                                            at_blank = LinearityApp:::blank_rule_text(ex, 'ru'),
@@ -138,7 +138,7 @@ test_that('a weak signal on a decreasing curve is a high concentration, not zero
     data <- data.frame(type = c(rep('standard', 10), 'blank', 'blank', 'sample'),
                        conc = c(conc, conc, NA, NA, NA), dilution = c(rep(NA, 12), 1),
                        OD = c(od + 0.1, od + 0.1, 0.1, 0.1, 0.05))
-    r <- calculate(data, 'LIN', blank_zero = TRUE, criteria = accept_any())
+    r <- calculate(data, 'LIN', substitution = 'fixed', criteria = accept_any())
     expect_false(r$increasing)
     expect_equal(r$result$flag, '> ULOQ')
     expect_true(r$result$OD.le.blank)
@@ -425,7 +425,7 @@ test_that('an unavailable background suspends the verdict and the concentrations
     expect_true(all(r$result$flag == FLAGS$no_background))
     expect_equal(unname(translate_flags(FLAGS$no_background, 'ru')), 'Фон недоступен')
     # zero for samples below the blank does not apply either
-    expect_true(all(is.na(calculate(data, 'LRM', exclude_background = all_out, blank_zero = TRUE)$result$conc)))
+    expect_true(all(is.na(calculate(data, 'LRM', exclude_background = all_out, substitution = 'fixed')$result$conc)))
     # the verdict says so instead of accepting or rejecting the calibration
     html <- as.character(LinearityApp:::verdict_ui(r, 'en'))
     expect_match(html, 'Background unavailable — no usable wells of the selected role', fixed = TRUE)
@@ -592,7 +592,7 @@ test_that('samples outside the range can be extrapolated and below-blank samples
     expect_match(message_text(plain$notes), '8 of 12 sample wells', fixed = TRUE, all = FALSE)
     expect_match(message_text(below$notes), '8 of 12 sample wells', fixed = TRUE, all = FALSE)
 
-    zero <- calculate(data, 'LRM', blank_zero = TRUE)
+    zero <- calculate(data, 'LRM', substitution = 'fixed')
     expect_equal(unique(zero$result$conc.est[zero$result$flag == 'OD <= blank']), 0)
     expect_true(all(is.na(zero$result$conc.est[zero$result$flag == '< LLOQ'])))
     expect_equal(zero$result$conc, plain$result$conc)
@@ -609,15 +609,170 @@ test_that('samples outside the range can be extrapolated and below-blank samples
     expect_true(all(r_above$result$conc.est[high] > 0.25 * r_above$result$dilution[high]))
 })
 
-test_that('a zero has no interval, also when extrapolation is on', {
+test_that('a substituted value has no interval, also when extrapolation is on', {
     v <- LinearityApp:::well_values(conc = c(10, 1e-15, 0.5), lower = c(9, 1e-17, 0.4), upper = c(11, 1e-13, 0.6),
                                     flag = c('OK', '< LLOQ', '< LLOQ'), at_blank = c(FALSE, TRUE, FALSE),
-                                    extrapolate = 'below', blank_zero = TRUE)
+                                    extrapolate = 'below', substitute = 0)
     expect_equal(v$conc, c(10, NA, NA))
     expect_equal(v$conc.est, c(10, 0, 0.5))
     expect_equal(v$conc.lower, c(9, NA, 0.4))
     expect_equal(v$conc.upper, c(11, NA, 0.6))
-    expect_equal(v$value.source, c('Interpolated', 'Assigned zero', 'Extrapolated'))
+    expect_equal(v$value.source, c('Interpolated', 'Substituted', 'Extrapolated'))
+    # a value other than zero is multiplied by the dilution factor
+    v <- LinearityApp:::well_values(conc = c(10, 1e-15, 0.5), lower = c(9, 1e-17, 0.4), upper = c(11, 1e-13, 0.6),
+                                    flag = c('OK', '< LLOQ', '< LLOQ'), at_blank = c(FALSE, TRUE, FALSE),
+                                    substitute = 0.05, dilution = c(1, 4, 4))
+    expect_equal(v$conc.est, c(10, 0.2, NA))
+    # with a LOD the substitution follows it, and the extrapolation stops at it
+    v <- LinearityApp:::well_values(conc = c(10, 1e-15, 0.5, 2), lower = NA, upper = NA,
+                                    flag = c('OK', '< LLOQ', '< LLOQ', '< LLOQ'),
+                                    at_blank = c(FALSE, TRUE, FALSE, FALSE), extrapolate = 'below',
+                                    substitute = 0.1, below_lod = c(FALSE, TRUE, TRUE, FALSE))
+    expect_equal(v$conc.est, c(10, 0.1, 0.1, 2))
+    expect_equal(v$value.source, c('Interpolated', 'Substituted', 'Substituted', 'Extrapolated'))
+    # without a substitution the wells below the LOD get no value
+    v <- LinearityApp:::well_values(conc = c(10, 0.5, 2), lower = NA, upper = NA,
+                                    flag = c('OK', '< LLOQ', '< LLOQ'), at_blank = FALSE, extrapolate = 'below',
+                                    below_lod = c(FALSE, TRUE, FALSE))
+    expect_equal(v$conc.est, c(10, NA, 2))
+    expect_equal(v$value.source, c('Interpolated', 'No estimate', 'Extrapolated'))
+})
+
+# Standards OD = 0.02 conc (LLOQ 1), blanks and samples given as net signals at a dilution of 2
+lod_data <- function(sample_net, blanks = c(0.05, 0.05), slope = 0.02) {
+    conc <- c(1, 2, 4, 8, 16)
+    od <- if (slope > 0) slope * conc else 0.5 + slope * conc
+    rbind(data.frame(sample.name = NA, type = 'standard', dilution = NA, conc = rep(conc, 2), OD = rep(od, 2) + 0.05),
+          data.frame(sample.name = NA, type = 'blank', dilution = NA, conc = NA, OD = blanks),
+          data.frame(sample.name = paste0('S', seq_along(sample_net)), type = 'sample', dilution = 2, conc = NA,
+                     OD = sample_net + 0.05))
+}
+
+test_that('an entered LOD stops the extrapolation and sets the substituted value', {
+    data <- lod_data(c(0.1, 0.01, 0.002, -0.003))
+    r <- calculate(data, 'LIN', criteria = accept_any(), extrapolate = 'below', lod = 0.25,
+                   substitution = 'lod_sqrt2')
+    expect_equal(r$lod$status, 'ok')
+    expect_equal(r$lod$source, 'manual')
+    expect_equal(r$lod$od, 0.005, tolerance = 1e-8)
+    # within the range, between the LOD and the LLOQ, below the LOD and at the background
+    expect_equal(r$result$value.source, c('Interpolated', 'Extrapolated', 'Substituted', 'Substituted'))
+    expect_equal(r$result$conc.est, c(10, 1, rep(2 * 0.25 / sqrt(2), 2)), tolerance = 1e-6)
+    expect_equal(r$result$conc, c(10, NA, NA, NA), tolerance = 1e-6)
+    expect_equal(r$result$flag, calculate(data, 'LIN', criteria = accept_any())$result$flag)
+    expect_equal(r$substitution, list(method = 'lod_sqrt2', value = 0.25 / sqrt(2)))
+    half <- calculate(data, 'LIN', criteria = accept_any(), lod = 0.25, substitution = 'lod_half')
+    expect_equal(half$result$conc.est, c(10, NA, 0.25, 0.25), tolerance = 1e-6)
+
+    # a LOD that is not below the lowest calibrator is not used, nor the values from it
+    high <- calculate(data, 'LIN', criteria = accept_any(), extrapolate = 'below', lod = 1, substitution = 'lod_half')
+    expect_equal(high$lod$status, 'above_lloq')
+    keys <- vapply(high$notes, function(m) m$key, '')
+    expect_true(all(c('note.lod_above_lloq', 'note.substitution_no_lod') %in% keys))
+    expect_equal(high$substitution$method, 'none')
+    expect_equal(high$result$value.source, c('Interpolated', 'Extrapolated', 'Extrapolated', 'Extrapolated'))
+    expect_error(calculate(data, 'LIN', lod = -1), class = 'lin_error')
+    expect_error(calculate(data, 'LIN', substitution = 'half'), class = 'lin_error')
+    expect_error(calculate(data, 'LIN', substitution = 'fixed', fixed_value = NA), class = 'lin_error')
+})
+
+test_that('the experimental LOD is 3 SD of at least three background wells', {
+    data <- lod_data(c(0.1, 0.01, 0.002), blanks = c(0.049, 0.05, 0.051))
+    r <- calculate(data, 'LIN', criteria = accept_any(), extrapolate = 'below', lod = 'blank',
+                   substitution = 'lod_half')
+    expect_equal(r$lod$status, 'ok')
+    expect_equal(r$lod$n, 3)
+    expect_equal(r$lod$od, 0.003, tolerance = 1e-8)
+    expect_equal(r$lod$value, 0.15, tolerance = 1e-6)
+    expect_equal(r$result$value.source, c('Interpolated', 'Extrapolated', 'Substituted'))
+    expect_equal(r$result$conc.est[3], 2 * 0.075, tolerance = 1e-6)
+    expect_match(LinearityApp:::lod_text(r$lod, 'en'), 'experimental: 3 SD of 3 background wells', fixed = TRUE)
+    expect_match(LinearityApp:::lod_text(r$lod, 'ru'), 'экспериментальный', fixed = TRUE)
+
+    # two wells are too few; without a background there is none
+    few <- calculate(lod_data(c(0.1, 0.002)), 'LIN', criteria = accept_any(), lod = 'blank', substitution = 'lod_half')
+    expect_equal(few$lod$status, 'few_blanks')
+    expect_equal(few$substitution$method, 'none')
+    expect_match(message_text(few$notes), '2 background well(s), at least 3 needed', fixed = TRUE, all = FALSE)
+    none <- calculate(data, 'LIN', criteria = accept_any(), lod = 'blank', substitution = 'lod_half',
+                     subtract_background = FALSE)
+    expect_equal(none$lod$status, 'no_background')
+    # on a decreasing curve a weak signal is a high concentration: no LOD, no substitution
+    down <- calculate(lod_data(c(0.3, 0.002), slope = -0.02), 'LIN', criteria = accept_any(), lod = 0.25,
+                      substitution = 'lod_half')
+    expect_equal(down$lod$status, 'decreasing')
+    expect_equal(down$substitution$method, 'none')
+    expect_false('Substituted' %in% down$result$value.source)
+})
+
+test_that('a substituted value is checked against the range and the extrapolated values', {
+    data <- lod_data(c(0.1, 0.01, -0.003))
+    keys <- function(r) vapply(r$notes, function(m) m$key, '')
+    # the fixed value goes to the well at the background only, times the dilution; a LOD is not used
+    r <- calculate(data, 'LIN', criteria = accept_any(), extrapolate = 'below', substitution = 'fixed',
+                   fixed_value = 0.6, lod = 0.25)
+    expect_null(r$lod)
+    expect_equal(r$result$value.source, c('Interpolated', 'Extrapolated', 'Substituted'))
+    expect_equal(r$result$conc.est[3], 1.2)
+    # below the lowest calibrator (1), but not below the extrapolated value 0.5 (in the well)
+    expect_false('note.substitution_lloq' %in% keys(r))
+    order <- Find(function(m) m$key == 'note.substitution_order', r$notes)
+    expect_equal(order$params$lowest, 0.5)
+    expect_equal(order$params$well, 'row 15')
+    # not below the lowest calibrator either
+    high <- calculate(data, 'LIN', criteria = accept_any(), extrapolate = 'below', substitution = 'fixed',
+                      fixed_value = 1)
+    expect_true(all(c('note.substitution_lloq', 'note.substitution_order') %in% keys(high)))
+    expect_match(message_text(high$notes, 'en'), 'not below the lowest calibrator of the range, 1',
+                 fixed = TRUE, all = FALSE)
+    # zero passes both checks; without extrapolation there is nothing to compare with
+    ok <- calculate(data, 'LIN', criteria = accept_any(), extrapolate = 'below', substitution = 'fixed')
+    expect_false(any(c('note.substitution_lloq', 'note.substitution_order') %in% keys(ok)))
+    alone <- calculate(data, 'LIN', criteria = accept_any(), substitution = 'fixed', fixed_value = 0.6)
+    expect_false('note.substitution_order' %in% keys(alone))
+})
+
+test_that('the warning on the wells without a concentration tells what they got in C.est', {
+    data <- lod_data(c(0.1, 0.01, 0.002, -0.003))
+    note <- function(lang = 'en', ...) {
+        r <- calculate(data, 'LIN', criteria = accept_any(), ...)
+        message_text(Filter(function(m) m$key == 'note.not_quantified', r$notes), lang)
+    }
+    head <- '3 of 4 sample wells have no concentration within the accepted range: Below (3).'
+    # without the exploration, or without exploratory values, the warning speaks of C only
+    expect_equal(note(explore = FALSE, extrapolate = 'below'), head)
+    expect_equal(note(), head)
+    # the wells keep their count: the values in C.est are not a concentration within the range
+    expect_equal(note(extrapolate = 'below'), paste(head, 'In C.est: extrapolated (3).'))
+    expect_equal(note(extrapolate = 'below', lod = 0.25, substitution = 'lod_sqrt2'),
+                 paste(head, 'In C.est: extrapolated (1), substituted (2).'))
+    expect_equal(note(substitution = 'fixed'), paste(head, 'In C.est: substituted (1); without a value: Below (2).'))
+    expect_match(note('ru', substitution = 'fixed'), 'В C.est: подставлены (1); без значения:', fixed = TRUE)
+})
+
+test_that('without the exploration mode only the values of the sample result are kept', {
+    data <- lod_data(c(0.1, 0.01, -0.003))
+    r <- calculate(data, 'LIN', criteria = accept_any(), explore = FALSE, extrapolate = 'below', lod = 0.25,
+                   substitution = 'lod_half')
+    expect_false(r$explore)
+    expect_false('conc.est' %in% names(r$result))
+    expect_null(r$lod)
+    expect_equal(r$substitution$method, 'none')
+    expect_equal(r$result$value.source, c('Interpolated', 'No estimate', 'No estimate'))
+    expect_true(all(is.na(r$result$conc.lower[2:3])))
+    expect_null(LinearityApp:::exploration_text(r, 'en'))
+    expect_null(assess_estimates(r$result))
+    # with it the report says what C.est holds
+    on <- calculate(data, 'LIN', criteria = accept_any(), extrapolate = 'below', lod = 0.25, substitution = 'lod_half')
+    text <- LinearityApp:::exploration_text(on, 'en')
+    expect_match(text, 'extrapolated below the lowest calibrator; LOD = 0.25 (known)', fixed = TRUE)
+    expect_match(text, 'below the LOD: LOD/2 = 0.125 in the well', fixed = TRUE)
+    blocks <- LinearityApp:::report_blocks('short', date = '2026-11-30', title = 't', method = 'm',
+                                           exploration = text,
+                                           model_table = get_coef_ci(on$fit), result_table = on$result)
+    line <- Filter(function(b) identical(b$label, tr('report.exploration', 'en')), blocks)
+    expect_length(line, 1)
+    expect_equal(line[[1]]$value, text)
 })
 
 test_that('a rejected calibration gives exploratory values and no accepted range', {

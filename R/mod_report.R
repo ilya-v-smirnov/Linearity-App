@@ -98,6 +98,7 @@ mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reacti
                           weights = weight_labels(curve$weights(), lang),
                           background = background_text(r$background, lang),
                           at_blank = blank_rule_text(r, lang),
+                          exploration = exploration_text(r, lang),
                           equation = model_equation_text(r$fit),
                           model_table = curve$coef_table(),
                           result_table = abbreviate_columns(wells[, result_columns(names(wells)), drop = FALSE]),

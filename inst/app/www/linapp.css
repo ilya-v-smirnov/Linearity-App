@@ -658,3 +658,57 @@
     padding: 0.5rem 0.75rem;
     margin: 0.75rem 0 0.5rem;
 }
+
+/* A sidebar group folded by a click on its title (Results: Outside the curve) */
+.sidebar-group-collapsible > summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.sidebar-group-collapsible > summary::-webkit-details-marker {
+    display: none;
+}
+
+.sidebar-group-chevron {
+    margin-left: auto;
+    transition: transform 0.15s;
+}
+
+.sidebar-group-collapsible:not([open]) .sidebar-group-chevron {
+    transform: rotate(-90deg);
+}
+
+.sidebar-group-badge {
+    background: var(--bs-primary);
+    color: var(--bs-white);
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+/* The exploration switch heads its options; each level of the options is set
+   under the choice that opens it */
+.sidebar-group .form-switch {
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.option-level {
+    margin: -0.25rem 0 0.75rem 0.45rem;
+    padding: 0.3rem 0 0.05rem 0.75rem;
+    border-left: 3px solid rgba(var(--bs-primary-rgb), 0.55);
+}
+
+.option-level .option-level {
+    margin-top: -0.4rem;
+    border-left-color: rgba(var(--bs-primary-rgb), 0.25);
+}
+
+/* The limit of detection under its choice */
+.lod-info {
+    margin: -0.25rem 0 0.75rem;
+}

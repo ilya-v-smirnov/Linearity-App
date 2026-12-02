@@ -14,7 +14,7 @@ app_server <- function(input, output, session, default_lang = 'en') {
     data <- mod_import_server('import', lang, by = template$by)$data
     rounding <- mod_rounding_server('rounding')
     criteria <- mod_criteria_server('criteria', lang)
-    options <- mod_quant_options_server('results-options')
+    options <- mod_quant_options_server('results-options', lang)
     curve <- mod_curve_server('curve', lang, data, rounding, criteria, options)
     summary <- mod_summary_server('summary', lang, curve, rounding)
     mod_results_server('results', lang, curve, by = template$by, rounding = rounding)

@@ -136,38 +136,176 @@ dt_language <- function(lang) {
 
 #' Options for Samples Outside the Quantification Range
 #'
-#' Extrapolation below the lowest and above the highest calibrator (LLOQ and
-#' ULOQ) and concentration 0 for
-#' samples with OD at or below the blank (see [calculate()]).
+#' A switch turns the exploration mode on; its options are shown nested under
+#' it, each level only when the choice above asks for it:
+#'
+#' * the extrapolation above the highest and below the lowest calibrator, both
+#'   ticked when the mode is switched on;
+#' * the values of the non-detects (see [substitution_methods()]): a fixed
+#'   value (by default 0) for the wells with OD at or below the blank, or a
+#'   value from the limit of detection (LOD/sqrt(2) or LOD/2) for the wells
+#'   below the LOD, the LOD being the experimental one of the run or a known
+#'   one.
+#'
+#' Without the mode the result holds only the values within the accepted
+#' range.
 #'
 #' @param id Module id.
 #' @param lang Language code.
+#' @param lod_info Optional UI shown under the choice of the LOD (its value
+#'   or why it is not used).
 #'
 #' @return `mod_quant_options_server()` returns a reactive list with
-#'   `extrapolate` and `blank_zero`.
+#'   `explore`, `extrapolate`, `lod` (a positive number, `"blank"` or
+#'   `NULL`; `NULL` also for a known LOD that is not a positive number),
+#'   `substitution` (`"none"` also for a fixed value that is not a number of
+#'   0 or more) and `fixed_value`, the arguments of [calculate()].
 #' @name mod_quant_options
 #' @keywords internal
 NULL
 
+#' Labels of the Substitution Methods
+#'
+#' @param methods Codes (see [substitution_methods()]).
+#' @param lang Language code.
+#'
+#' @return A list of labels, one per code.
+#' @keywords internal
+substitution_labels <- function(methods, lang) {
+    lapply(methods, function(m) tr(paste0('results.substitution_', m), lang))
+}
+
 #' @rdname mod_quant_options
-mod_quant_options_ui <- function(id, lang) {
+mod_quant_options_ui <- function(id, lang, lod_info = NULL) {
     ns <- shiny::NS(id)
     t <- function(key) tr(key, lang)
+    # A level of the options under the choice that opens it; styled on an inner block, since a conditional
+    # panel is laid out as its content (display: contents)
+    nested <- function(condition, ...) {
+        shiny::conditionalPanel(condition, ns = ns, shiny::div(class = 'option-level', ...))
+    }
+    radio <- function(name, label, values, keys, selected) {
+        shiny::radioButtons(ns(name), label, choiceNames = lapply(keys, t), choiceValues = values,
+                            selected = selected)
+    }
     shiny::tagList(
-        shiny::checkboxInput(ns('below'), t('results.extrapolate_below'), value = FALSE),
-        shiny::checkboxInput(ns('above'), t('results.extrapolate_above'), value = FALSE),
-        shiny::checkboxInput(ns('blank_zero'), t('results.blank_zero'), value = FALSE)
+        bslib::input_switch(ns('explore'), with_tooltip(t('results.explore'), t('results.explore_help')),
+                            value = FALSE),
+        nested(
+            'input.explore',
+            shiny::checkboxInput(ns('above'), t('results.extrapolate_above'), value = FALSE),
+            shiny::checkboxInput(ns('below'), t('results.extrapolate_below'), value = FALSE),
+            shiny::checkboxInput(ns('nondetects'), with_tooltip(t('results.nondetects'), t('results.nondetects_help')),
+                                 value = FALSE),
+            nested(
+                'input.nondetects',
+                shiny::radioButtons(
+                    ns('nd_method'), NULL,
+                    choiceNames = list(with_tooltip(t('results.nd_fixed'), t('results.nd_fixed_help')),
+                                       with_tooltip(t('results.nd_lod'), t('results.nd_lod_help'))),
+                    choiceValues = c('fixed', 'lod'), selected = 'fixed'),
+                nested("input.nd_method == 'fixed'",
+                       shiny::numericInput(ns('fixed_value'), t('results.fixed_value'), value = 0, min = 0,
+                                           width = '100%')),
+                nested(
+                    "input.nd_method == 'lod'",
+                    radio('lod_source', with_tooltip(t('results.lod'), t('results.lod_help')), c('blank', 'manual'),
+                          c('results.lod_blank', 'results.lod_manual'), 'blank'),
+                    shiny::conditionalPanel("input.lod_source == 'manual'", ns = ns,
+                                            shiny::numericInput(ns('lod_value'), t('results.lod_value'), value = NA,
+                                                                min = 0, width = '100%')),
+                    lod_info,
+                    radio('lod_divisor', t('results.lod_divisor'), c('lod_sqrt2', 'lod_half'),
+                          c('results.substitution_lod_sqrt2', 'results.substitution_lod_half'), 'lod_sqrt2')
+                )
+            )
+        )
     )
 }
 
 #' @rdname mod_quant_options
-mod_quant_options_server <- function(id) {
+mod_quant_options_server <- function(id, lang = 'en') {
     shiny::moduleServer(id, function(input, output, session) {
+        # The exploration starts with both extrapolations; they can be unticked afterwards
+        shiny::observeEvent(input$explore, {
+            if (isTRUE(input$explore)) {
+                shiny::updateCheckboxInput(session, 'below', value = TRUE)
+                shiny::updateCheckboxInput(session, 'above', value = TRUE)
+            }
+        }, ignoreInit = TRUE)
+
+        number <- function(x, positive) {
+            is.numeric(x) && length(x) == 1 && is.finite(x) && (if (positive) x > 0 else x >= 0)
+        }
         shiny::reactive({
-            list(extrapolate = c(if (isTRUE(input$below)) 'below', if (isTRUE(input$above)) 'above'),
-                 blank_zero = isTRUE(input$blank_zero))
+            explore <- isTRUE(input$explore)
+            method <- if (!explore || !isTRUE(input$nondetects)) 'none' else
+                if (identical(input$nd_method, 'lod')) {
+                    if (identical(input$lod_divisor, 'lod_half')) 'lod_half' else 'lod_sqrt2'
+                } else 'fixed'
+            if (method == 'fixed' && !number(input$fixed_value, FALSE)) method <- 'none'
+            lod <- if (method %in% c('lod_sqrt2', 'lod_half')) {
+                if (identical(input$lod_source, 'manual')) {
+                    if (number(input$lod_value, TRUE)) input$lod_value
+                } else 'blank'
+            }
+            list(explore = explore,
+                 extrapolate = if (explore) c(if (isTRUE(input$below)) 'below', if (isTRUE(input$above)) 'above') else
+                     character(0),
+                 lod = lod,
+                 substitution = method,
+                 fixed_value = if (method == 'fixed') input$fixed_value else 0)
         })
     })
+}
+
+
+#' Exploratory Values as Text
+#'
+#' For the report: the extrapolations, the limit of detection and its origin
+#' (see [lod_text()]) and the substituted value.
+#'
+#' @param result Output of [calculate()].
+#' @param lang Language code.
+#'
+#' @return A character string, or `NULL` without the exploration mode.
+#' @keywords internal
+exploration_text <- function(result, lang = 'en') {
+    if (!isTRUE(result$explore)) return(NULL)
+    ext <- result$extrapolate
+    key <- if (length(ext) == 2) 'both' else if (length(ext) == 1) ext else 'none'
+    parts <- tr(paste0('results.report_extrapolate_', key), lang)
+    lod <- lod_text(result$lod, lang)
+    if (!is.null(lod)) parts <- c(parts, lod)
+    s <- result$substitution
+    if (!is.null(s) && s$method != 'none') {
+        where <- tr(if (isTRUE(result$lod$status == 'ok')) 'results.report_below_lod' else 'results.report_at_blank',
+                    lang)
+        parts <- c(parts, tr('results.report_substitution', lang, where = where,
+                             method = substitution_labels(s$method, lang)[[1]], value = signif(s$value, 3)))
+    }
+    paste0(paste(parts, collapse = '; '), '. ', tr('results.report_not_reported', lang))
+}
+
+
+#' Limit of Detection Under Its Choice
+#'
+#' @param lod `lod` element of [calculate()], or `NULL`.
+#' @param lang Language code.
+#' @param digits Significant digits of the values shown.
+#'
+#' @return A text with the LOD and its origin, or why it is not used; `NULL`
+#'   without a LOD.
+#' @keywords internal
+lod_text <- function(lod, lang, digits = 3) {
+    if (is.null(lod)) return(NULL)
+    if (lod$status != 'ok') return(tr(paste0('results.lod_status_', lod$status), lang, n = lod$n))
+    value <- signif(lod$value, digits)
+    if (lod$source == 'blank') {
+        tr('results.lod_value_blank', lang, lod = value, n = lod$n, od = signif(lod$od, digits))
+    } else {
+        tr('results.lod_value_manual', lang, lod = value, od = signif(lod$od, digits))
+    }
 }
 
 
@@ -180,7 +318,12 @@ mod_results_ui <- function(id, lang) {
         width = 330,
         sidebar_group(
             with_tooltip(t('results.range_title'), t('results.range_help')), 'arrows-left-right',
-            mod_quant_options_ui(ns('options'), lang)
+            mod_quant_options_ui(ns('options'), lang, lod_info = shiny::uiOutput(ns('lod_info'))),
+            collapsible = TRUE,
+            # The state of the exploration stays visible when the group is folded
+            badge = shiny::span(class = 'sidebar-group-badge badge rounded-pill',
+                                `data-display-if` = sprintf("input['%s']", shiny::NS(ns('options'), 'explore')),
+                                t('results.explore_on'))
         ),
         sidebar_group(with_tooltip(t('rounding.title'), t('rounding.help')), 'calculator',
                       mod_rounding_ui('rounding', lang)),
@@ -227,15 +370,18 @@ mod_results_server <- function(id, lang, curve, by = shiny::reactive('column'),
         full <- shiny::reactive(shown(curve$result()$result))
         qc <- shiny::reactive(shown(curve$result()$qc, curve$result()$quality$qc$wells$bias.limit))
 
-        # Column choices follow the data; the user's choice is kept, new columns are shown
-        known <- shiny::reactiveVal(character(0))
+        # Column choices follow the data: a column unticked by the user stays unticked, the others are
+        # shown, also one that comes back (C.est when the exploration is switched on again)
+        offered <- shiny::reactiveVal(character(0))
+        unticked <- shiny::reactiveVal(character(0))
         shiny::observeEvent(names(full()), {
             columns <- names(full())
-            selected <- if (is.null(input$columns) && length(known()) == 0) columns else
-                c(intersect(columns, input$columns), setdiff(columns, known()))
-            known(union(known(), columns))
+            if (length(offered()) > 0) {
+                unticked(union(setdiff(unticked(), input$columns), setdiff(offered(), input$columns)))
+            }
+            offered(columns)
             shiny::updateCheckboxGroupInput(session, 'columns', choices = columns,
-                                            selected = intersect(columns, selected))
+                                            selected = setdiff(columns, unticked()))
         })
 
         # No choice (before the first update, or nothing ticked): all columns
@@ -246,6 +392,10 @@ mod_results_server <- function(id, lang, curve, by = shiny::reactive('column'),
         })
 
         output$notes <- shiny::renderUI(notes_ui(curve$notes(), lang))
+        output$lod_info <- shiny::renderUI({
+            text <- lod_text(tryCatch(curve$result()$lod, error = function(e) NULL), lang)
+            if (!is.null(text)) shiny::div(class = 'lod-info small text-muted', text)
+        })
         output$flags <- shiny::renderUI(flags_ui(curve$result()$result$flag, lang))
         output$table <- DT::renderDT(results_datatable(table(), lang))
         output$qc <- shiny::renderUI({

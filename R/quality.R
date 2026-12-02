@@ -830,7 +830,7 @@ assess_samples <- function(result, range = NULL, criteria = qc_criteria(), group
 #' @param result Well-level sample results.
 #'
 #' @return `TRUE` when a well has a value in `conc.est` and none in `conc`
-#'   (an extrapolated value, an assigned zero or a value of a calibration not
+#'   (an extrapolated or a substituted value, or a value of a calibration not
 #'   accepted, see [well_values()]).
 #' @keywords internal
 has_estimates <- function(result) {
@@ -844,21 +844,27 @@ has_estimates <- function(result) {
 #' The assessment of [assess_samples()] on every value of the wells
 #' (`conc.est`) instead of the sample result: the precision of the technical
 #' replicates and the agreement between dilutions, with the limits of the
-#' method for reference. Every value enters it (the rule `"withhold"` does
-#' not apply), and it gives no warnings: the values are not reported.
+#' method for reference. Every value from the curve enters it (the rule
+#' `"withhold"` does not apply), and it gives no warnings: the values are not
+#' reported. Substituted values do not enter it: a constant would show
+#' replicates without spread and, multiplied by the dilution factor, a trend
+#' across the dilutions that the signal does not have.
 #'
 #' @inheritParams assess_samples
 #'
 #' @return As [assess_samples()], with `samples` (one row per technical
 #'   replicate set) having the column `sources`: the number of wells of each
-#'   origin of the values (e.g. `"2 Interp + 1 Extrap"`, see
-#'   [value_source_labels()]). `NULL` without exploratory values (see
-#'   [has_estimates()]).
+#'   origin of the values, substituted ones included (e.g. `"2 Interp + 1
+#'   Subst"`, see [value_source_labels()]). `NULL` without exploratory values
+#'   (see [has_estimates()]).
 #' @export
 assess_estimates <- function(result, range = NULL, criteria = qc_criteria()) {
     if (!has_estimates(result)) return(NULL)
     values <- result
     values$conc <- result$conc.est
+    if ('value.source' %in% names(result)) {
+        values$conc[result$value.source %in% value_sources()$substituted] <- NA_real_
+    }
     criteria$single_replicate <- 'report'
     out <- assess_samples(values, range, criteria)
     if (!is.null(out$samples) && 'value.source' %in% names(result)) {

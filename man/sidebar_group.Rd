@@ -4,7 +4,18 @@
 \alias{sidebar_group}
 \title{Group of Sidebar Inputs}
 \usage{
-sidebar_group(title, icon, ...)
+sidebar_group(title, icon, ..., collapsible = FALSE, badge = NULL)
+}
+\arguments{
+\item{title, icon}{Title of the group and its icon.}
+
+\item{...}{Inputs of the group.}
+
+\item{collapsible}{If \code{TRUE}, a click on the title folds the group (open
+at first); the title then shows a chevron.}
+
+\item{badge}{Optional UI shown after the title, also when the group is
+folded (e.g. the state of its main switch).}
 }
 \description{
 Group of Sidebar Inputs

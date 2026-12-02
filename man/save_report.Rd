@@ -27,7 +27,8 @@ save_report(
   type = "detailed",
   exclusion_effect = NULL,
   operator = NULL,
-  plate = NULL
+  plate = NULL,
+  exploration = NULL
 )
 }
 \arguments{
@@ -79,6 +80,9 @@ see \code{model_equation_text()}), or \code{NULL}.}
 standards with the refitted one (see \code{\link[=exclusion_effect_tables]{exclusion_effect_tables()}}).}
 
 \item{operator, plate}{Optional operator and plate, shown under the title.}
+
+\item{exploration}{The exploratory values of the result table (text shown
+in the report, see \code{exploration_text()}), or \code{NULL} without them.}
 }
 \value{
 Called for its side effect.

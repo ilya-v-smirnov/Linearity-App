@@ -6,22 +6,41 @@
 \alias{mod_quant_options_server}
 \title{Options for Samples Outside the Quantification Range}
 \usage{
-mod_quant_options_ui(id, lang)
+mod_quant_options_ui(id, lang, lod_info = NULL)
 
-mod_quant_options_server(id)
+mod_quant_options_server(id, lang = "en")
 }
 \arguments{
 \item{id}{Module id.}
 
 \item{lang}{Language code.}
+
+\item{lod_info}{Optional UI shown under the choice of the LOD (its value
+or why it is not used).}
 }
 \value{
 \code{mod_quant_options_server()} returns a reactive list with
-\code{extrapolate} and \code{blank_zero}.
+\code{explore}, \code{extrapolate}, \code{lod} (a positive number, \code{"blank"} or
+\code{NULL}; \code{NULL} also for a known LOD that is not a positive number),
+\code{substitution} (\code{"none"} also for a fixed value that is not a number of
+0 or more) and \code{fixed_value}, the arguments of \code{\link[=calculate]{calculate()}}.
 }
 \description{
-Extrapolation below the lowest and above the highest calibrator (LLOQ and
-ULOQ) and concentration 0 for
-samples with OD at or below the blank (see \code{\link[=calculate]{calculate()}}).
+A switch turns the exploration mode on; its options are shown nested under
+it, each level only when the choice above asks for it:
+}
+\details{
+\itemize{
+\item the extrapolation above the highest and below the lowest calibrator, both
+ticked when the mode is switched on;
+\item the values of the non-detects (see \code{\link[=substitution_methods]{substitution_methods()}}): a fixed
+value (by default 0) for the wells with OD at or below the blank, or a
+value from the limit of detection (LOD/sqrt(2) or LOD/2) for the wells
+below the LOD, the LOD being the experimental one of the run or a known
+one.
+}
+
+Without the mode the result holds only the values within the accepted
+range.
 }
 \keyword{internal}

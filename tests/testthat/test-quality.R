@@ -1042,8 +1042,8 @@ inclusion_run <- function(od, dilution = 1, name = 'A', ...) {
 
 test_that('the options do not change the result of a duplicate with one well at the background', {
     plain <- inclusion_run(c(0.2, 0))
-    for (args in list(list(blank_zero = TRUE), list(extrapolate = 'below'),
-                      list(blank_zero = TRUE, extrapolate = 'below'))) {
+    for (args in list(list(substitution = 'fixed'), list(extrapolate = 'below'),
+                      list(substitution = 'fixed', extrapolate = 'below'))) {
         s <- do.call(inclusion_run, c(list(c(0.2, 0)), args))$quality$samples
         expect_equal(s$n, 2)
         expect_equal(s$n.quantified, 1)
@@ -1053,9 +1053,9 @@ test_that('the options do not change the result of a duplicate with one well at 
         expect_equal(s$cv.status, 'not_assessable')
         expect_equal(s$cv.limit, plain$quality$samples$cv.limit)
     }
-    r <- inclusion_run(c(0.2, 0), blank_zero = TRUE)
+    r <- inclusion_run(c(0.2, 0), substitution = 'fixed')
     expect_equal(r$result$included, c(TRUE, FALSE))
-    expect_equal(r$result$value.source, c('Interpolated', 'Assigned zero'))
+    expect_equal(r$result$value.source, c('Interpolated', 'Substituted'))
     expect_match(message_text(r$notes), 'One usable replicate in 1 replicate set', fixed = TRUE, all = FALSE)
     table <- quality_tables(r$quality, 'en')$samples
     expect_equal(c(table$n, table$Quantified), c(2, 1))
@@ -1063,7 +1063,7 @@ test_that('the options do not change the result of a duplicate with one well at 
 })
 
 test_that('C.est holds every value of the wells and the result uses C only', {
-    r <- inclusion_run(c(0.2, 0), blank_zero = TRUE)
+    r <- inclusion_run(c(0.2, 0), substitution = 'fixed')
     expect_equal(r$result$conc.est, c(10, 0))
     expect_equal(r$result$conc, c(10, NA))
     expect_equal(r$quality$samples$mean, 10)
@@ -1111,14 +1111,14 @@ test_that('the precision is assessed within a dilution and a row shows its worst
 })
 
 test_that('dilutions are compared on the wells used in the result', {
-    r <- inclusion_run(c(0.32, 0.32, 0.16, 0.16, 0, 0), dilution = c(2, 2, 4, 4, 8, 8), blank_zero = TRUE)
+    r <- inclusion_run(c(0.32, 0.32, 0.16, 0.16, 0, 0), dilution = c(2, 2, 4, 4, 8, 8), substitution = 'fixed')
     d <- r$quality$dilution
     expect_equal(d$dilution, c(2, 4))
     expect_true(all(d$pass))
     expect_null(r$quality$dilution_na)
 
     # fewer than two dilutions with used wells: not assessable, not non-linear
-    lost <- inclusion_run(c(0.2, 0.2, 0, 0), dilution = c(2, 2, 4, 4), blank_zero = TRUE)
+    lost <- inclusion_run(c(0.2, 0.2, 0, 0), dilution = c(2, 2, 4, 4), substitution = 'fixed')
     a <- assess_samples(lost$result, lost$calibration_range, lost$quality$criteria, 'sample.name')
     expect_null(a$dilution)
     expect_equal(a$dilution_na$sample.name, 'A')
@@ -1205,6 +1205,20 @@ test_that('the exploratory values are assessed apart, on every value of the well
     expect_equal(names(quality_tables(e, 'en')$samples)[c(4, 10)], c('With a value', 'Value sources'))
 })
 
+test_that('substituted values are counted but do not enter the exploratory statistics', {
+    # A at 1:2 within the range; at 1:4 and 1:8 the wells are at the background and get 0.1 in the well
+    r <- inclusion_run(c(0.2, 0.21, 0, 0, -0.01, 0), dilution = c(2, 2, 4, 4, 8, 8), extrapolate = 'below',
+                       substitution = 'fixed', fixed_value = 0.1)
+    expect_equal(r$result$conc.est[3:6], c(0.4, 0.4, 0.8, 0.8))
+    expect_equal(r$result$value.source[3:6], rep('Substituted', 4))
+    e <- assess_estimates(r$result, r$calibration_range, r$quality$criteria)
+    expect_equal(e$samples$sources, c('2 Interp', '2 Subst', '2 Subst'))
+    # the constant gives neither replicates without spread nor a trend across the dilutions
+    expect_equal(e$samples$n.quantified, c(2, 0, 0))
+    expect_true(all(is.na(e$samples$cv[2:3])))
+    expect_null(e$dilution)
+})
+
 test_that('wells of a sample told apart by a preparation are separate replicate sets', {
     samples <- data.frame(name = 'A', dilution = 2, od = c(0.20, 0.21, 0.30, 0.31))
     data <- run_data(samples = samples)
@@ -1248,15 +1262,15 @@ test_that('the value sources have short labels, the same in every language', {
     codes <- unlist(LinearityApp:::value_sources(), use.names = FALSE)
     res <- data.frame(value.source = codes)
     for (lang in supported_languages()) {
-        expect_equal(localize_result(res, lang)$value.source, c('Interp', 'Extrap', 'Zero', 'None'), info = lang)
-        expect_match(LinearityApp:::abbreviations_table('VS', lang)[[2]], 'Interp.*Extrap.*Zero.*None')
+        expect_equal(localize_result(res, lang)$value.source, c('Interp', 'Extrap', 'Subst', 'None'), info = lang)
+        expect_match(LinearityApp:::abbreviations_table('VS', lang)[[2]], 'Interp.*Extrap.*Subst.*None')
     }
     # the label of a well without an estimate is not read as a missing value
     path <- tempfile(fileext = '.csv')
     utils::write.csv(localize_result(res), path, row.names = FALSE)
     expect_false(anyNA(utils::read.csv(path)$value.source))
     # the calculation keeps the full codes
-    expect_equal(inclusion_run(c(0.2, 0), blank_zero = TRUE)$result$value.source, c('Interpolated', 'Assigned zero'))
+    expect_equal(inclusion_run(c(0.2, 0), substitution = 'fixed')$result$value.source, c('Interpolated', 'Substituted'))
 })
 
 test_that('a short name taken by a column of the user is not used', {

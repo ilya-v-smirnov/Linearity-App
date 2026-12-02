@@ -11,7 +11,7 @@ has_estimates(result)
 }
 \value{
 \code{TRUE} when a well has a value in \code{conc.est} and none in \code{conc}
-(an extrapolated value, an assigned zero or a value of a calibration not
+(an extrapolated or a substituted value, or a value of a calibration not
 accepted, see \code{\link[=well_values]{well_values()}}).
 }
 \description{

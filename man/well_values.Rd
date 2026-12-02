@@ -11,8 +11,10 @@ well_values(
   flag,
   at_blank,
   extrapolate = character(0),
-  blank_zero = FALSE,
-  accepted = TRUE
+  substitute = NULL,
+  accepted = TRUE,
+  below_lod = NULL,
+  dilution = 1
 )
 }
 \arguments{
@@ -23,10 +25,18 @@ from the inverse of the curve.}
 
 \item{at_blank}{Logical: the signal is at or below the background.}
 
-\item{extrapolate, blank_zero}{See \code{\link[=calculate]{calculate()}}.}
+\item{extrapolate}{See \code{\link[=calculate]{calculate()}}.}
+
+\item{substitute}{The substituted concentration in the well (see
+\code{\link[=substitution_methods]{substitution_methods()}}), or \code{NULL} for none.}
 
 \item{accepted}{Whether the calibration is accepted. Without it the wells
 placed against the range get the flag \code{"Range not accepted"}.}
+
+\item{below_lod}{Logical: the signal lies below that of the LOD; \code{NULL}
+without a LOD.}
+
+\item{dilution}{Dilution factors, for the substituted value.}
 }
 \value{
 A data.frame with \code{conc}, \code{conc.est}, \code{conc.lower}, \code{conc.upper},
@@ -40,11 +50,16 @@ Keeps the value for the sample result apart from the full exploratory set:
 \item \code{conc}: an interpolated value within the range of an accepted calibration,
 the only value used for the sample result;
 \item \code{conc.est}: every value of the well, for exploration: the value in \code{conc},
-an extrapolated value or an assigned zero (when the options ask for them),
+an extrapolated or a substituted value (when the options ask for them),
 or any value of a rejected calibration. Its origin is in \code{value.source}.
 }
 
-The interval belongs to the value of the well; an assigned zero is not
+With a limit of detection (\code{below_lod}), the extrapolation below the range
+stops at it: the wells below the LOD get only the substituted value. Without
+it the substitution applies to the wells whose signal is at or below the
+background.
+
+The interval belongs to the value of the well; a substituted value is not
 estimated from the curve and has none.
 }
 \keyword{internal}

@@ -52,7 +52,8 @@ FLAGS <- list(ok = 'OK',
 #' @return A named list of codes.
 #' @keywords internal
 value_sources <- function() {
-    list(interpolated = 'Interpolated', extrapolated = 'Extrapolated', zero = 'Assigned zero', none = 'No estimate')
+    list(interpolated = 'Interpolated', extrapolated = 'Extrapolated', substituted = 'Substituted',
+         none = 'No estimate')
 }
 
 
@@ -67,8 +68,87 @@ value_sources <- function() {
 #' @keywords internal
 value_source_labels <- function() {
     codes <- value_sources()
-    stats::setNames(c('Interp', 'Extrap', 'Zero', 'None'),
-                    c(codes$interpolated, codes$extrapolated, codes$zero, codes$none))
+    stats::setNames(c('Interp', 'Extrap', 'Subst', 'None'),
+                    c(codes$interpolated, codes$extrapolated, codes$substituted, codes$none))
+}
+
+
+#' Substitution of Values Below the Limit of Detection
+#'
+#' Exploratory values for the sample wells whose signal cannot be told from
+#' the background (see [calculate()]):
+#'
+#' * `"none"`: no value;
+#' * `"lod_sqrt2"`: LOD / sqrt(2), and `"lod_half"`: LOD / 2 (Hornung and
+#'   Reed, 1990: LOD / sqrt(2) for data of moderate skewness, geometric SD
+#'   below 3; LOD / 2 for highly skewed data); they need a limit of detection
+#'   (see [detection_limit()]);
+#' * `"fixed"`: a value chosen by the user (by default 0).
+#'
+#' Each is a concentration in the well, multiplied by the dilution factor
+#' like the values from the curve. The fixed value is given to the wells with
+#' OD at or below the blank, the values from the LOD to the wells below the
+#' LOD (see [calculate()]).
+#'
+#' @return Character vector of codes.
+#' @export
+substitution_methods <- function() c('none', 'lod_sqrt2', 'lod_half', 'fixed')
+
+
+#' Limit of Detection of a Run
+#'
+#' The limit of detection (LOD) as a concentration in the well, with the
+#' signal (background-subtracted OD) at which the curve reaches it:
+#'
+#' * a value entered by the user (a LOD known for the method);
+#' * `"blank"`: the experimental LOD of the run, f^-1(3 SD) of the background
+#'   wells subtracted (their mean is the zero of the corrected signal). It
+#'   needs at least three such wells; it is not a validated limit.
+#'
+#' The LOD is used only on a curve that increases with the concentration
+#' (a weak signal means a low concentration) and only below the lowest
+#' calibrator of the quantification range.
+#'
+#' @param fit A `lin_fit` object.
+#' @param lod A positive concentration or `"blank"`.
+#' @param bg Background correction (see [background_summary()]).
+#' @param lloq Lower limit of the quantification range.
+#' @param increasing Whether the curve increases (see [curve_increasing()]).
+#'
+#' @return A list with `source` (`"manual"` or `"blank"`), `value` (the LOD,
+#'   `NA` when it cannot be determined), `od` (its signal), `n` (background
+#'   wells of the experimental LOD), `sd` (their SD) and `status`: `"ok"`, or
+#'   why the LOD is not used: `"decreasing"`, `"no_background"` (no
+#'   background subtracted), `"few_blanks"` (fewer than three wells),
+#'   `"no_solution"` (the curve does not reach 3 SD) or `"above_lloq"`.
+#' @keywords internal
+detection_limit <- function(fit, lod, bg, lloq, increasing) {
+    blank <- identical(lod, 'blank')
+    out <- list(source = if (blank) 'blank' else 'manual', value = NA_real_, od = NA_real_,
+                n = if (blank) bg$n else NA_integer_, sd = if (blank) bg$sd else NA_real_, status = 'ok')
+    if (blank) {
+        if (!identical(bg$status, 'ok')) {
+            out$status <- 'no_background'
+        } else if (bg$n < 3 || !is.finite(bg$sd)) {
+            out$status <- 'few_blanks'
+        } else {
+            out$od <- 3 * bg$sd
+            value <- if (out$od > 0) inverse_fun(fit, out$od) else NA_real_
+            if (is.na(value) || value <= 0) out$status <- 'no_solution' else out$value <- value
+        }
+    } else {
+        out$value <- lod
+        out$od <- curve_fun(fit, lod)
+    }
+    if (out$status != 'ok') return(out)
+    if (!isTRUE(increasing)) {
+        out$status <- 'decreasing'
+    } else if (!is.finite(out$od)) {
+        out$status <- 'no_solution'
+    } else if (!is.na(lloq) && out$value >= lloq) {
+        out$status <- 'above_lloq'
+    }
+    out
 }
 
 
@@ -493,36 +573,50 @@ classify_wells <- function(fit, od, conc, conc_range, at_blank = 'range') {
 #' * `conc`: an interpolated value within the range of an accepted calibration,
 #'   the only value used for the sample result;
 #' * `conc.est`: every value of the well, for exploration: the value in `conc`,
-#'   an extrapolated value or an assigned zero (when the options ask for them),
+#'   an extrapolated or a substituted value (when the options ask for them),
 #'   or any value of a rejected calibration. Its origin is in `value.source`.
 #'
-#' The interval belongs to the value of the well; an assigned zero is not
+#' With a limit of detection (`below_lod`), the extrapolation below the range
+#' stops at it: the wells below the LOD get only the substituted value. Without
+#' it the substitution applies to the wells whose signal is at or below the
+#' background.
+#'
+#' The interval belongs to the value of the well; a substituted value is not
 #' estimated from the curve and has none.
 #'
 #' @param conc,lower,upper Dilution-corrected concentrations and intervals
 #'   from the inverse of the curve.
 #' @param flag Flags from [classify_wells()].
 #' @param at_blank Logical: the signal is at or below the background.
-#' @param extrapolate,blank_zero See [calculate()].
+#' @param extrapolate See [calculate()].
+#' @param substitute The substituted concentration in the well (see
+#'   [substitution_methods()]), or `NULL` for none.
 #' @param accepted Whether the calibration is accepted. Without it the wells
 #'   placed against the range get the flag `"Range not accepted"`.
+#' @param below_lod Logical: the signal lies below that of the LOD; `NULL`
+#'   without a LOD.
+#' @param dilution Dilution factors, for the substituted value.
 #'
 #' @return A data.frame with `conc`, `conc.est`, `conc.lower`, `conc.upper`,
 #'   `flag` and `value.source` (see [value_sources()]).
 #' @keywords internal
-well_values <- function(conc, lower, upper, flag, at_blank, extrapolate = character(0), blank_zero = FALSE,
-                        accepted = TRUE) {
+well_values <- function(conc, lower, upper, flag, at_blank, extrapolate = character(0), substitute = NULL,
+                        accepted = TRUE, below_lod = NULL, dilution = 1) {
     codes <- value_sources()
     within <- flag == FLAGS$ok
     outside <- (flag == FLAGS$below & 'below' %in% extrapolate) | (flag == FLAGS$above & 'above' %in% extrapolate)
+    # Below the LOD the signal is not told from the background: no value from the curve
+    if (!is.null(below_lod)) outside <- outside & !below_lod
     # A concentration within the range is kept even if the signal is at the background
-    zero <- isTRUE(blank_zero) & at_blank & !within
+    censored <- (if (is.null(below_lod)) at_blank else below_lod) & !within
+    substituted <- !is.null(substitute) & censored
     source <- rep(codes$none, length(flag))
     source[within] <- codes$interpolated
     source[outside] <- codes$extrapolated
-    source[zero] <- codes$zero
-    value <- ifelse(zero, 0, ifelse(within | outside, conc, NA_real_))
-    from_curve <- (within | outside) & !zero
+    source[substituted] <- codes$substituted
+    value <- ifelse(within | outside, conc, NA_real_)
+    if (!is.null(substitute)) value[substituted] <- (substitute * rep_len(dilution, length(flag)))[substituted]
+    from_curve <- (within | outside) & !substituted
     reported <- within & isTRUE(accepted)
     if (!isTRUE(accepted)) flag[flag %in% c(FLAGS$ok, FLAGS$below, FLAGS$above)] <- FLAGS$no_range
     data.frame(conc = ifelse(reported, value, NA_real_),
@@ -582,8 +676,9 @@ get_coef_ci <- function(fit, round_fun = NULL, round_par = NULL) {
 #' Subtracts the background, fits the calibration curve OD = f(conc) on the
 #' standards, inverts the curve for samples and quality controls and
 #' multiplies the result by the dilution factor. Samples outside the
-#' calibration range are flagged and receive `NA` in `conc`; `conc.est` holds
-#' every value of the wells, exploratory ones included (see [well_values()]).
+#' calibration range are flagged and receive `NA` in `conc`; with `explore`,
+#' `conc.est` holds every value of the wells, exploratory ones included (see
+#' [well_values()]).
 #'
 #' @param data Validated input data (see [check_assay()]).
 #' @param model Model code (see [calibration_models()]).
@@ -597,13 +692,31 @@ get_coef_ci <- function(fit, round_fun = NULL, round_par = NULL) {
 #' @param extrapolate Samples outside the quantification range that still get
 #'   an exploratory value in `conc.est`: any of `"below"` (under the LLOQ) and
 #'   `"above"` (over the ULOQ). Their flags are kept and they do not enter the
-#'   sample result.
-#' @param blank_zero If `TRUE`, samples with OD at or below the blank and
-#'   outside the calibration range (or without a concentration) get an
-#'   exploratory 0 in `conc.est` (flag kept), which does not enter the sample
-#'   result. Only for a curve that increases with the concentration: on a
-#'   decreasing curve a weak signal means a high concentration, the option is
-#'   then ignored with a note.
+#'   sample result. With a limit of detection the extrapolation below stops at
+#'   it.
+#' @param explore Whether the exploratory values are calculated. Without it
+#'   the result has no `conc.est`, the intervals belong only to the values in
+#'   `conc`, and `extrapolate`, `lod` and `substitution` are ignored.
+#' @param lod Limit of detection of the samples (see [detection_limit()]),
+#'   used only by the substitutions from it (`"lod_sqrt2"`, `"lod_half"`): a
+#'   positive concentration in the well (a LOD known for the method),
+#'   `"blank"` for the experimental LOD of the run (3 SD of at least three
+#'   background wells), or `NULL` for none. When it cannot be used the
+#'   result has a note and no LOD.
+#' @param substitution Values of the non-detects (see
+#'   [substitution_methods()]): `"none"`; `"fixed"` (`fixed_value`), given
+#'   to the wells with OD at or below the blank; `"lod_sqrt2"` or
+#'   `"lod_half"`, given to the wells whose signal lies below that of the LOD
+#'   (their concentration would be below the LOD), the extrapolation below
+#'   then stopping at the LOD. The value, a concentration in the well, is
+#'   multiplied by the dilution factor and marked `"Substituted"`; the flag
+#'   is kept and the value does not enter the sample result. Only for a curve
+#'   that increases with the concentration: on a decreasing curve a weak
+#'   signal means a high concentration, the option is then ignored with a
+#'   note. A value that is not below the lowest calibrator of the range, or
+#'   not below every extrapolated value (in the well), gets a note.
+#' @param fixed_value The concentration in the well of the substitution
+#'   `"fixed"`: a number of 0 or more.
 #' @param at_blank Rule for a signal at or below the background on the
 #'   original OD scale, applied alike to the calibrators, quality controls and
 #'   samples (see [blank_rules()]): `"range"` (the default) inverts it like
@@ -658,7 +771,8 @@ get_coef_ci <- function(fit, round_fun = NULL, round_par = NULL) {
 #'   * `result`: sample results with `OD` as measured (before the blank is
 #'     subtracted), `OD.corrected` (after it), `conc` (dilution-corrected,
 #'     within the accepted range), `conc.est` (every value of the well, for
-#'     exploration, see [well_values()]), its confidence interval `conc.lower`, `conc.upper`,
+#'     exploration, see [well_values()]; only with `explore`), its confidence
+#'     interval `conc.lower`, `conc.upper`,
 #'     `flag` (the Range status, see [FLAGS]), `value.source` (see
 #'     [value_sources()]), `included` (used in the sample result under the
 #'     default replicate groups, see [included_wells()]) and, when some wells
@@ -667,6 +781,13 @@ get_coef_ci <- function(fit, round_fun = NULL, round_par = NULL) {
 #'   * `qc`: quality controls with nominal and measured concentration, OD as measured,
 #'     recovery (%), flag and `OD.le.blank` as for the samples (`NULL` if there
 #'     are no QC wells);
+#'   * `explore`: whether the exploratory values are calculated;
+#'     `extrapolate`: the extrapolations applied; `lod`: the
+#'     limit of detection asked for (see [detection_limit()]; `NULL` without
+#'     one or without `explore`), used only when its `status` is `"ok"`;
+#'     `substitution`: the substitution applied (`method`, see
+#'     [substitution_methods()], and `value`, the concentration in the well;
+#'     `NA` for `"none"`);
 #'   * `at_blank`: the rule for a signal at or below the background (see
 #'     [blank_rules()]); `increasing`: whether the curve increases with the
 #'     concentration (see [curve_increasing()]);
@@ -692,14 +813,32 @@ get_coef_ci <- function(fit, round_fun = NULL, round_par = NULL) {
 #' message_text(res$notes, 'en')
 calculate <- function(data, model = 'LRM', linear = FALSE, weights = 'none', exclude = NULL,
                       level = 0.95, criteria = qc_criteria(),
-                      extrapolate = character(0), blank_zero = FALSE, interval = NULL, background = NULL,
-                      exclude_background = NULL, subtract_background = NULL, at_blank = 'range') {
+                      extrapolate = character(0), interval = NULL, background = NULL,
+                      exclude_background = NULL, subtract_background = NULL, at_blank = 'range',
+                      explore = TRUE, lod = NULL, substitution = 'none', fixed_value = 0) {
     if (length(model) != 1 || !model %in% calibration_models()) {
         lin_abort('error.unknown_model', model = model, choices = calibration_models())
     }
     if (length(at_blank) != 1 || !at_blank %in% blank_rules()) {
         lin_abort('error.blank_rule', rule = at_blank, choices = blank_rules())
     }
+    if (length(substitution) != 1 || !substitution %in% substitution_methods()) {
+        lin_abort('error.substitution', method = substitution, choices = substitution_methods())
+    }
+    if (!is.null(lod) && !identical(lod, 'blank') &&
+        !(is.numeric(lod) && length(lod) == 1 && is.finite(lod) && lod > 0)) {
+        lin_abort('error.lod')
+    }
+    if (substitution == 'fixed' && !(is.numeric(fixed_value) && length(fixed_value) == 1 &&
+                                     is.finite(fixed_value) && fixed_value >= 0)) {
+        lin_abort('error.fixed_value')
+    }
+    if (!isTRUE(explore)) {
+        extrapolate <- character(0)
+        substitution <- 'none'
+    }
+    # The LOD serves only the values from it: a fixed value is given to the wells at the background
+    if (!substitution %in% c('lod_sqrt2', 'lod_half')) lod <- NULL
     data$.key <- well_keys(data)
 
     # Background subtraction; the results show the OD as measured and corrected
@@ -815,23 +954,53 @@ calculate <- function(data, model = 'LRM', linear = FALSE, weights = 'none', exc
         notes <- c(notes, list(lin_message('note.lack_of_fit', p = signif(lof$p, 2))))
     }
 
-    # Zero for a signal at the background only where a weak signal means a low concentration
+    # Values below the detection only where a weak signal means a low concentration
     increasing <- curve_increasing(fit)
-    if (blank_zero && !isTRUE(increasing)) {
-        notes <- c(notes, list(lin_message('note.blank_zero_decreasing')))
-        blank_zero <- FALSE
+    lod_info <- if (!is.null(lod)) detection_limit(fit, lod, bg, conc_range[1], increasing)
+    lod_ok <- !is.null(lod_info) && lod_info$status == 'ok'
+    if (!is.null(lod_info) && !lod_ok && !bg$empty) {
+        notes <- c(notes, list(lin_message(paste0('note.lod_', lod_info$status), lod = signif(lod_info$value, 3),
+                                           lloq = signif(conc_range[1], 3), n = lod_info$n)))
     }
+    if (substitution != 'none' && !isTRUE(increasing)) {
+        notes <- c(notes, list(lin_message('note.substitution_decreasing')))
+        substitution <- 'none'
+    }
+    if (substitution %in% c('lod_sqrt2', 'lod_half') && !lod_ok) {
+        notes <- c(notes, list(lin_message('note.substitution_no_lod')))
+        substitution <- 'none'
+    }
+    substitute <- switch(substitution, none = NULL, fixed = fixed_value,
+                         lod_sqrt2 = lod_info$value / sqrt(2), lod_half = lod_info$value / 2)
 
     # Samples and QC: inverse prediction, then the signal, the inverse and the range
     # (classify_wells()) give the flag, as for the calibrators; dilution correction
-    quantify <- function(rows, extrapolate = character(0), blank_zero = FALSE, accepted = TRUE) {
+    quantify <- function(rows, extrapolate = character(0), substitute = NULL, accepted = TRUE, lod_od = NULL) {
         rows$dilution[is.na(rows$dilution)] <- 1
         pred <- inverse_predict_ci(fit, rows$OD, level)
         cls <- classify_wells(fit, rows$OD, pred$conc, conc_range, at_blank)
+        below_lod <- if (!is.null(lod_od)) !is.na(rows$OD) & rows$OD < lod_od
         # Full precision: the statuses of the QC and the samples are assessed on it, the tables
         # round only what they show (see round_result())
         values <- well_values(pred$conc * rows$dilution, pred$lower * rows$dilution, pred$upper * rows$dilution,
-                              cls$flag, cls$at.blank, extrapolate, blank_zero, accepted)
+                              cls$flag, cls$at.blank, extrapolate, substitute, accepted, below_lod, rows$dilution)
+        # The substituted value must lie below the range and below every extrapolated value; compared in
+        # the well (before the dilution), where the signal sets the order
+        if (!is.null(substitute) && !bg$empty && any(values$value.source == value_sources()$substituted)) {
+            if (!is.na(conc_range[1]) && substitute >= conc_range[1]) {
+                notes <<- c(notes, list(lin_message('note.substitution_lloq', value = signif(substitute, 3),
+                                                    lloq = signif(conc_range[1], 3))))
+            }
+            extrapolated <- which(values$value.source == value_sources()$extrapolated & !is.na(pred$conc))
+            if (length(extrapolated) > 0) {
+                i <- extrapolated[which.min(pred$conc[extrapolated])]
+                if (substitute >= pred$conc[i]) {
+                    well <- if ('well' %in% names(rows) && !is.na(rows$well[i])) rows$well[i] else rows$.key[i]
+                    notes <<- c(notes, list(lin_message('note.substitution_order', value = signif(substitute, 3),
+                                                        lowest = signif(pred$conc[i], 3), well = well)))
+                }
+            }
+        }
         rows$conc <- values$conc
         rows$conc.est <- values$conc.est
         rows$conc.lower <- values$conc.lower
@@ -858,14 +1027,33 @@ calculate <- function(data, model = 'LRM', linear = FALSE, weights = 'none', exc
     }
 
     # The quality controls below keep their values: the run is judged on them
-    sample_data <- quantify(data[data$type == 'sample', , drop = FALSE], extrapolate, blank_zero,
-                            calibration$accepted)
-    # Wells without a value for the sample result (exploratory values do not count)
-    bad <- sample_data$flag[is.na(sample_data$conc)]
-    if (length(bad) > 0) {
+    sample_data <- quantify(data[data$type == 'sample', , drop = FALSE], extrapolate, substitute,
+                            calibration$accepted, if (lod_ok) lod_info$od)
+    # Without exploration only the values of the sample result are kept, with their intervals
+    if (!isTRUE(explore)) {
+        sample_data$conc.est <- NULL
+        sample_data$conc.lower[is.na(sample_data$conc)] <- NA_real_
+        sample_data$conc.upper[is.na(sample_data$conc)] <- NA_real_
+        sample_data$value.source[is.na(sample_data$conc)] <- value_sources()$none
+    }
+    # Wells without a value for the sample result (exploratory values do not count); with the exploration,
+    # the values these wells got in C.est and those left without any
+    missing <- is.na(sample_data$conc)
+    if (any(missing)) {
+        estimates <- ''
+        if ('conc.est' %in% names(sample_data) && any(missing & !is.na(sample_data$conc.est))) {
+            valued <- missing & !is.na(sample_data$conc.est)
+            none <- missing & is.na(sample_data$conc.est)
+            estimates <- lin_message('note.not_quantified_est', values = source_counts(sample_data$value.source[valued]),
+                                     rest = if (any(none)) {
+                                         lin_message('note.not_quantified_rest',
+                                                     details = flag_counts(sample_data$flag[none]))
+                                     } else '')
+        }
         notes <- c(notes, list(lin_message('note.not_quantified',
-                                           n = length(bad), total = nrow(sample_data),
-                                           details = flag_counts(bad))))
+                                           n = sum(missing), total = nrow(sample_data),
+                                           details = flag_counts(sample_data$flag[missing]),
+                                           estimates = estimates)))
     }
 
     qc <- NULL
@@ -938,6 +1126,10 @@ calculate <- function(data, model = 'LRM', linear = FALSE, weights = 'none', exc
          notes = notes,
          result = sample_data,
          qc = qc,
+         explore = isTRUE(explore),
+         extrapolate = intersect(c('below', 'above'), extrapolate),
+         lod = lod_info,
+         substitution = list(method = substitution, value = if (is.null(substitute)) NA_real_ else substitute),
          at_blank = at_blank,
          increasing = increasing,
          standard_keys = as.character(data$.key[data$type == 'standard']),

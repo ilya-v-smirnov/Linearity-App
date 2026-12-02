@@ -30,7 +30,7 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
                           model_table, result_table, means_table = NULL, qc_table = NULL,
                           exclusions = NULL, comparison = NULL, quality = NULL,
                           notes = character(0), lang = 'en', exclusion_effect = NULL,
-                          operator = NULL, plate = NULL) {
+                          operator = NULL, plate = NULL, exploration = NULL) {
     type <- match.arg(type)
     t <- function(key) tr(key, lang)
     b <- function(type, ...) list(type = type, ...)
@@ -52,6 +52,7 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
                       if (!is.null(weights)) list(b('line', label = t('report.weights'), value = weights)),
                       if (!is.null(background)) list(b('line', label = t('report.background'), value = background)),
                       if (!is.null(at_blank)) list(b('line', label = t('report.at_blank'), value = at_blank)),
+                      if (given(exploration)) list(b('line', label = t('report.exploration'), value = exploration)),
                       if (has_rows(exclusions)) {
                           list(b('text', text = tr('report.refit_note', lang, n = nrow(exclusions))))
                       })
@@ -236,6 +237,8 @@ report_preview <- function(blocks, plot_output, lang = 'en', max_rows = 8) {
 #'   in the report, see `blank_rule_text()`); `NULL` for none (log10 scales).
 #' @param equation Equation of the model (text shown before its coefficients,
 #'   see `model_equation_text()`), or `NULL`.
+#' @param exploration The exploratory values of the result table (text shown
+#'   in the report, see `exploration_text()`), or `NULL` without them.
 #' @param exclusions Optional table of standard points excluded by the user.
 #' @param exclusion_effect Optional tables comparing the calibration on all
 #'   standards with the refitted one (see [exclusion_effect_tables()]).
@@ -274,12 +277,13 @@ save_report <- function(file,
                         type = 'detailed',
                         exclusion_effect = NULL,
                         operator = NULL,
-                        plate = NULL) {
+                        plate = NULL,
+                        exploration = NULL) {
     blocks <- report_blocks(type, date = date, title = title, method = method, scale = scale, weights = weights,
                             background = background, at_blank = at_blank, equation = equation,
                             model_table = model_table, result_table = result_table, means_table = means_table,
                             qc_table = qc_table, exclusions = exclusions, comparison = comparison,
                             quality = quality, notes = notes, lang = lang, exclusion_effect = exclusion_effect,
-                            operator = operator, plate = plate)
+                            operator = operator, plate = plate, exploration = exploration)
     write_report(blocks, file, plot)
 }

@@ -653,8 +653,11 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
                           subtract_background = s$subtract, at_blank = s$at_blank, exclude = exclusions(),
                           exclude_background = bg_exclusions(),
                           criteria = criteria(),
+                          explore = isTRUE(o$explore),
                           extrapolate = if (is.null(o$extrapolate)) character(0) else o$extrapolate,
-                          blank_zero = isTRUE(o$blank_zero)),
+                          lod = o$lod,
+                          substitution = if (is.null(o$substitution)) 'none' else o$substitution,
+                          fixed_value = if (is.null(o$fixed_value)) 0 else o$fixed_value),
                 'common.calc_error', lang)
         })
 

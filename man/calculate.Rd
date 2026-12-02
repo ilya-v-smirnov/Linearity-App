@@ -13,12 +13,15 @@ calculate(
   level = 0.95,
   criteria = qc_criteria(),
   extrapolate = character(0),
-  blank_zero = FALSE,
   interval = NULL,
   background = NULL,
   exclude_background = NULL,
   subtract_background = NULL,
-  at_blank = "range"
+  at_blank = "range",
+  explore = TRUE,
+  lod = NULL,
+  substitution = "none",
+  fixed_value = 0
 )
 }
 \arguments{
@@ -41,14 +44,8 @@ columns \code{key} (see \code{\link[=well_keys]{well_keys()}}) and \code{reason}
 \item{extrapolate}{Samples outside the quantification range that still get
 an exploratory value in \code{conc.est}: any of \code{"below"} (under the LLOQ) and
 \code{"above"} (over the ULOQ). Their flags are kept and they do not enter the
-sample result.}
-
-\item{blank_zero}{If \code{TRUE}, samples with OD at or below the blank and
-outside the calibration range (or without a concentration) get an
-exploratory 0 in \code{conc.est} (flag kept), which does not enter the sample
-result. Only for a curve that increases with the concentration: on a
-decreasing curve a weak signal means a high concentration, the option is
-then ignored with a note.}
+sample result. With a limit of detection the extrapolation below stops at
+it.}
 
 \item{interval}{For the quadratic models: the monotonic interval of
 concentrations (lower and upper bound) set by the user, or \code{NULL} for the
@@ -78,6 +75,33 @@ original OD scale, applied alike to the calibrators, quality controls and
 samples (see \code{\link[=blank_rules]{blank_rules()}}): \code{"range"} (the default) inverts it like
 any other OD, \code{"exclude"} makes it not reportable. Ignored on log10
 scales, where such a signal has no inverse.}
+
+\item{explore}{Whether the exploratory values are calculated. Without it
+the result has no \code{conc.est}, the intervals belong only to the values in
+\code{conc}, and \code{extrapolate}, \code{lod} and \code{substitution} are ignored.}
+
+\item{lod}{Limit of detection of the samples (see \code{\link[=detection_limit]{detection_limit()}}),
+used only by the substitutions from it (\code{"lod_sqrt2"}, \code{"lod_half"}): a
+positive concentration in the well (a LOD known for the method),
+\code{"blank"} for the experimental LOD of the run (3 SD of at least three
+background wells), or \code{NULL} for none. When it cannot be used the
+result has a note and no LOD.}
+
+\item{substitution}{Values of the non-detects (see
+\code{\link[=substitution_methods]{substitution_methods()}}): \code{"none"}; \code{"fixed"} (\code{fixed_value}), given
+to the wells with OD at or below the blank; \code{"lod_sqrt2"} or
+\code{"lod_half"}, given to the wells whose signal lies below that of the LOD
+(their concentration would be below the LOD), the extrapolation below
+then stopping at the LOD. The value, a concentration in the well, is
+multiplied by the dilution factor and marked \code{"Substituted"}; the flag
+is kept and the value does not enter the sample result. Only for a curve
+that increases with the concentration: on a decreasing curve a weak
+signal means a high concentration, the option is then ignored with a
+note. A value that is not below the lowest calibrator of the range, or
+not below every extrapolated value (in the well), gets a note.}
+
+\item{fixed_value}{The concentration in the well of the substitution
+\code{"fixed"}: a number of 0 or more.}
 }
 \value{
 A list with components:
@@ -109,7 +133,8 @@ calibration (see \code{\link[=exclusion_effect]{exclusion_effect()}}; \code{NULL
 \item \code{result}: sample results with \code{OD} as measured (before the blank is
 subtracted), \code{OD.corrected} (after it), \code{conc} (dilution-corrected,
 within the accepted range), \code{conc.est} (every value of the well, for
-exploration, see \code{\link[=well_values]{well_values()}}), its confidence interval \code{conc.lower}, \code{conc.upper},
+exploration, see \code{\link[=well_values]{well_values()}}; only with \code{explore}), its confidence
+interval \code{conc.lower}, \code{conc.upper},
 \code{flag} (the Range status, see \link{FLAGS}), \code{value.source} (see
 \code{\link[=value_sources]{value_sources()}}), \code{included} (used in the sample result under the
 default replicate groups, see \code{\link[=included_wells]{included_wells()}}) and, when some wells
@@ -118,6 +143,13 @@ have a signal at or below the background, \code{OD.le.blank} (logical; see
 \item \code{qc}: quality controls with nominal and measured concentration, OD as measured,
 recovery (\%), flag and \code{OD.le.blank} as for the samples (\code{NULL} if there
 are no QC wells);
+\item \code{explore}: whether the exploratory values are calculated;
+\code{extrapolate}: the extrapolations applied; \code{lod}: the
+limit of detection asked for (see \code{\link[=detection_limit]{detection_limit()}}; \code{NULL} without
+one or without \code{explore}), used only when its \code{status} is \code{"ok"};
+\code{substitution}: the substitution applied (\code{method}, see
+\code{\link[=substitution_methods]{substitution_methods()}}, and \code{value}, the concentration in the well;
+\code{NA} for \code{"none"});
 \item \code{at_blank}: the rule for a signal at or below the background (see
 \code{\link[=blank_rules]{blank_rules()}}); \code{increasing}: whether the curve increases with the
 concentration (see \code{\link[=curve_increasing]{curve_increasing()}});
@@ -140,8 +172,9 @@ controls and the samples; tables round them for display and export (see
 Subtracts the background, fits the calibration curve OD = f(conc) on the
 standards, inverts the curve for samples and quality controls and
 multiplies the result by the dilution factor. Samples outside the
-calibration range are flagged and receive \code{NA} in \code{conc}; \code{conc.est} holds
-every value of the wells, exploratory ones included (see \code{\link[=well_values]{well_values()}}).
+calibration range are flagged and receive \code{NA} in \code{conc}; with \code{explore},
+\code{conc.est} holds every value of the wells, exploratory ones included (see
+\code{\link[=well_values]{well_values()}}).
 }
 \examples{
 path <- system.file('extdata', 'bca_plate.xlsx', package = 'LinearityApp')

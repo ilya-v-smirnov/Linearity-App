@@ -16,14 +16,16 @@ assess_estimates(result, range = NULL, criteria = qc_criteria())
 \value{
 As \code{\link[=assess_samples]{assess_samples()}}, with \code{samples} (one row per technical
 replicate set) having the column \code{sources}: the number of wells of each
-origin of the values (e.g. \code{"2 Interp + 1 Extrap"}, see
-\code{\link[=value_source_labels]{value_source_labels()}}). \code{NULL} without exploratory values (see
-\code{\link[=has_estimates]{has_estimates()}}).
+origin of the values, substituted ones included (e.g. \code{"2 Interp + 1 Subst"}, see \code{\link[=value_source_labels]{value_source_labels()}}). \code{NULL} without exploratory values
+(see \code{\link[=has_estimates]{has_estimates()}}).
 }
 \description{
 The assessment of \code{\link[=assess_samples]{assess_samples()}} on every value of the wells
 (\code{conc.est}) instead of the sample result: the precision of the technical
 replicates and the agreement between dilutions, with the limits of the
-method for reference. Every value enters it (the rule \code{"withhold"} does
-not apply), and it gives no warnings: the values are not reported.
+method for reference. Every value from the curve enters it (the rule
+\code{"withhold"} does not apply), and it gives no warnings: the values are not
+reported. Substituted values do not enter it: a constant would show
+replicates without spread and, multiplied by the dilution factor, a trend
+across the dilutions that the signal does not have.
 }

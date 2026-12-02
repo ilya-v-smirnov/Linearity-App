@@ -201,7 +201,7 @@ test_that('summary module adds the exploratory values when the wells have values
         expect_match(output$estimates_replicates, 'Extrap', fixed = TRUE)
         # the sets without any value (M0) are left out here too
         expect_false(grepl('M0', output$estimates_replicates, fixed = TRUE))
-        expect_match(output$estimates$html, 'Not shown: 2 replicate set(s) without a value (M0)', fixed = TRUE)
+        expect_match(output$estimates$html, 'Not shown: 2 replicate set(s) without a value from the curve, substituted values only or none (M0)', fixed = TRUE)
         path <- output$download
         expect_equal(readxl::excel_sheets(path), c('Replicates (C)', 'Replicates (C.est)'))
         expect_equal(readxl::read_excel(path, sheet = 'Replicates (C.est)')$Sample, c('M1', 'M2', 'M1', 'M2'))
@@ -570,7 +570,7 @@ test_that('results are ordered by well, columns are chosen and exported to Excel
 })
 
 test_that('out-of-range options reach the calculation', {
-    opts <- shiny::reactiveVal(list(extrapolate = 'below', blank_zero = TRUE))
+    opts <- shiny::reactiveVal(list(explore = TRUE, extrapolate = 'below', substitution = 'fixed', fixed_value = 0))
     shiny::testServer(LinearityApp:::mod_curve_server,
                       args = list(lang = 'en', data = shiny::reactive(load_sample('griess')),
                                   rounding = rounding_3(), options = opts), {
@@ -579,12 +579,44 @@ test_that('out-of-range options reach the calculation', {
         expect_false(anyNA(res$conc.est[res$flag == '< LLOQ']))
         expect_true(all(res$conc.est[res$flag == 'OD <= blank'] == 0))
         expect_true(all(is.na(res$conc[res$flag != 'OK'])))
+        # without the exploration mode the result has only the values within the range
+        opts(list(explore = FALSE, extrapolate = 'below', substitution = 'fixed'))
+        session$flushReact()
+        res <- session$returned$result()$result
+        expect_false('conc.est' %in% names(res))
+        expect_true(all(is.na(res$conc.lower[is.na(res$conc)])))
+        expect_true(all(res$value.source[is.na(res$conc)] == 'No estimate'))
     })
     shiny::testServer(LinearityApp:::mod_quant_options_server, {
-        session$setInputs(below = TRUE, above = FALSE, blank_zero = FALSE)
-        expect_equal(session$returned(), list(extrapolate = 'below', blank_zero = FALSE))
-        session$setInputs(above = TRUE, blank_zero = TRUE)
-        expect_equal(session$returned(), list(extrapolate = c('below', 'above'), blank_zero = TRUE))
+        # off: no exploratory value, whatever the options below
+        session$setInputs(explore = FALSE, below = TRUE, above = TRUE, nondetects = TRUE, nd_method = 'lod',
+                          lod_source = 'blank', lod_divisor = 'lod_sqrt2', fixed_value = 0)
+        out <- session$returned()
+        expect_false(out$explore)
+        expect_equal(out$extrapolate, character(0))
+        expect_null(out$lod)
+        expect_equal(out$substitution, 'none')
+        session$setInputs(explore = TRUE, below = TRUE, above = FALSE)
+        out <- session$returned()
+        expect_equal(out$extrapolate, 'below')
+        expect_equal(out$lod, 'blank')
+        expect_equal(out$substitution, 'lod_sqrt2')
+        # a known LOD must be a positive number
+        session$setInputs(lod_source = 'manual', lod_value = NA)
+        expect_null(session$returned()$lod)
+        session$setInputs(lod_value = 0.05, lod_divisor = 'lod_half')
+        expect_equal(session$returned()$lod, 0.05)
+        expect_equal(session$returned()$substitution, 'lod_half')
+        # a fixed value needs no LOD; it must be a number of 0 or more
+        session$setInputs(nd_method = 'fixed', fixed_value = 0.2)
+        expect_null(session$returned()$lod)
+        expect_equal(session$returned()$substitution, 'fixed')
+        expect_equal(session$returned()$fixed_value, 0.2)
+        session$setInputs(fixed_value = -1)
+        expect_equal(session$returned()$substitution, 'none')
+        # the non-detects are left without a value unless asked for
+        session$setInputs(nondetects = FALSE, fixed_value = 0)
+        expect_equal(session$returned()$substitution, 'none')
     })
 })
 
@@ -739,7 +771,7 @@ test_that('the flags of the sample wells are counted above the result table', {
     }
     plain <- counts()
     expect_match(plain, 'flag-tile', fixed = TRUE)
-    expect_identical(counts(extrapolate = c('below', 'above'), blank_zero = TRUE), plain)
+    expect_identical(counts(extrapolate = c('below', 'above'), substitution = 'fixed'), plain)
 })
 
 test_that('the comparison tab is inserted after the model parameters and removed', {

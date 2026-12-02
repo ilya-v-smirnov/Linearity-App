@@ -18,11 +18,24 @@
 NULL
 
 #' Group of Sidebar Inputs
+#'
+#' @param title,icon Title of the group and its icon.
+#' @param ... Inputs of the group.
+#' @param collapsible If `TRUE`, a click on the title folds the group (open
+#'   at first); the title then shows a chevron.
+#' @param badge Optional UI shown after the title, also when the group is
+#'   folded (e.g. the state of its main switch).
 #' @keywords internal
-sidebar_group <- function(title, icon, ...) {
-    shiny::div(class = 'sidebar-group',
-               shiny::div(class = 'sidebar-group-title', shiny::icon(icon), ' ', title),
-               ...)
+sidebar_group <- function(title, icon, ..., collapsible = FALSE, badge = NULL) {
+    if (!collapsible) {
+        return(shiny::div(class = 'sidebar-group',
+                          shiny::div(class = 'sidebar-group-title', shiny::icon(icon), ' ', title, badge),
+                          ...))
+    }
+    shiny::tags$details(class = 'sidebar-group sidebar-group-collapsible', open = NA,
+                        shiny::tags$summary(class = 'sidebar-group-title', shiny::icon(icon), ' ', title, badge,
+                                            shiny::icon('chevron-down', class = 'sidebar-group-chevron')),
+                        shiny::div(class = 'sidebar-group-body', ...))
 }
 
 #' Text with a Tooltip and an Info Icon

@@ -109,13 +109,20 @@ The background is the arithmetic mean OD of the wells chosen in **Standard curve
 ### 5. View and Export Results
 - The **Results** table displays calculated analyte concentrations.
 - Concentrations are calculated by inverting the fitted standard curve and multiplying by the dilution factor; `C.low` and `C.up` give the 95 % confidence interval (uncertainty of the curve and of a single OD measurement).
-- The tables use short column names, valid in R and explained under each table and on the **Legend** sheet of the exports. `C` holds only values within the accepted range and is the only column used for the sample result. `C.est` is for exploration and holds every value of the well: those of `C`, extrapolated concentrations, assigned zeros and values of a calibration that was not accepted; `VS` tells them apart.
+- The tables use short column names, valid in R and explained under each table and on the **Legend** sheet of the exports. `C` holds only values within the accepted range and is the only column used for the sample result. `C.est` appears with the **Exploration mode** (sidebar group **Outside the curve**) and holds every value of the well: those of `C`, extrapolated and substituted values and values of a calibration that was not accepted; `VS` tells them apart. Without the mode the result holds only the values within the accepted range.
+- Options of the exploration mode (the switch in the sidebar group **Outside the curve**, which folds with a click on its title; `calculate(..., explore, extrapolate, lod, substitution, fixed_value)` in R). Each option appears when the choice above it asks for it:
+  - extrapolation above the highest and below the lowest calibrator, both ticked when the mode is switched on;
+  - **Assign values to non-detects** (off: these wells have no value in `C.est`), with two ways:
+    - a **fixed value** (default 0), given to the wells with OD <= blank; the other wells below the lowest calibrator keep their extrapolated value;
+    - **from the limit of detection** (LOD), given to the wells below the LOD (including those with OD <= blank); the extrapolation below then stops at the LOD, since below it the signal cannot be told from the background. The LOD, a concentration in the well, is **experimental** — f⁻¹(3 SD) of the background wells subtracted, from at least three wells, an estimate of the run, not a validated limit — or **known** for the method. It is used only on a curve that increases with the concentration and below the lowest calibrator of the range. The value is LOD/√2 or LOD/2 (Hornung and Reed, 1990: LOD/√2 for data of moderate skewness, LOD/2 for highly skewed data).
+  - The value is a concentration in the well, multiplied by the dilution factor and marked `Subst`. It is checked in the well: a value that is not below the lowest calibrator of the range, or not below every extrapolated value, gets a warning among the warnings of the Results step. On a decreasing curve (competitive assays) nothing is substituted.
+  - Substituted values are shown in `C.est` and the plots, but do not enter the precision and the dilution linearity of the exploratory values: a constant has no spread and, multiplied by the dilution factor, rises with the dilution. The report states the options and the LOD with its origin.
 - Each sample well has three independent statuses:
   - **Range status** (`RS`): `OK`, `Below`, `Above`, `OD <= blank`, `No solution`, `Missing OD`, `Background unavailable` or `Range not accepted`;
-  - **Value source** (`VS`): `Interp` (interpolated), `Extrap` (extrapolated), `Zero` (assigned zero) or `None` (no estimate), the same in every language;
+  - **Value source** (`VS`): `Interp` (interpolated), `Extrap` (extrapolated), `Subst` (substituted below the detection) or `None` (no estimate), the same in every language;
   - **Included in sample result** (`Inc`): whether the well is used for the result of the sample.
 - Quality controls are shown in a separate table with nominal and measured concentration and recovery (%).
-- Warnings about excluded standards and unquantified samples are shown above the tables and in the report.
+- Warnings about excluded standards and unquantified samples are shown above the tables and in the report. With the exploration mode, the warning on the wells without a concentration within the range also says what they got in `C.est` (extrapolated, substituted) and which are left without a value; they still count, since `C.est` is not a reportable concentration.
 - Click **"Download Results"** to export as Excel or CSV.
 
 ### 6. Check the Quality of the Run
