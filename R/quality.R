@@ -523,6 +523,34 @@ replicate_counts <- function(result) {
 }
 
 
+#' Analyses Allowed by the Design of the Experiment
+#'
+#' Read from the layout of the plate, not from the values obtained: a design
+#' with replicates whose wells all fall outside the range still has
+#' replicates, whose sets say why they have no value. The result summary
+#' shows only the analyses the design allows.
+#'
+#' @param result Well-level sample results.
+#' @param qc Well-level QC results, or `NULL`.
+#'
+#' @return A list of three logicals: `replicates` (a technical replicate set,
+#'   see [technical_sets()], planned in two or more wells), `dilutions` (a
+#'   sample measured at two or more dilutions) and `qc` (QC wells on the
+#'   plate).
+#' @keywords internal
+sample_design <- function(result, qc = NULL) {
+    out <- list(replicates = FALSE, dilutions = FALSE, qc = !is.null(qc) && nrow(qc) > 0)
+    if (is.null(result) || nrow(result) == 0) return(out)
+    out$replicates <- any(table(technical_sets(result)) >= 2)
+    key_cols <- sample_key_columns(result)
+    if ('dilution' %in% names(result) && length(key_cols) > 0) {
+        n <- tapply(result$dilution, row_keys(result, key_cols), function(x) length(unique(x[!is.na(x)])))
+        out$dilutions <- any(n >= 2)
+    }
+    out
+}
+
+
 #' Wells Used in the Sample Result
 #'
 #' A well is used when it has a value within the accepted range (`conc`). With

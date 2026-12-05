@@ -3,8 +3,9 @@
 #' The sidebar holds the handling of samples outside the quantification range
 #' (see [mod_quant_options]), the rounding, the columns of the table and the
 #' download; the main area shows the counts of the flags of the sample wells
-#' (see [flags_ui()]), the sample results with flags and the quality controls
-#' as interactive tables.
+#' (see [flags_ui()]) and the sample results with flags as an interactive
+#' table. When the plate has quality controls, the samples and the quality
+#' controls are on two sub-tabs; without them there are no sub-tabs.
 #'
 #' @param id Module id.
 #' @param lang Language code.
@@ -345,11 +346,7 @@ mod_results_ui <- function(id, lang) {
             shiny::div(
                 class = 'step-view',
                 shiny::uiOutput(ns('notes')),
-                # Counts of the flags: the same whatever the options for out-of-range samples
-                shiny::uiOutput(ns('flags')),
-                DT::DTOutput(ns('table')),
-                shiny::uiOutput(ns('qc')),
-                shiny::uiOutput(ns('legend'))
+                shiny::uiOutput(ns('view'))
             )
         )
     )
@@ -397,14 +394,27 @@ mod_results_server <- function(id, lang, curve, by = shiny::reactive('column'),
             text <- lod_text(tryCatch(curve$result()$lod, error = function(e) NULL), lang)
             if (!is.null(text)) shiny::div(class = 'lod-info small text-muted', text)
         })
+        # Counts of the flags: the same whatever the options for out-of-range samples
         output$flags <- shiny::renderUI(flags_ui(curve$result()$result$flag, lang))
         output$table <- DT::renderDT(results_datatable(table(), lang))
-        output$qc <- shiny::renderUI({
-            if (is.null(qc())) return(NULL)
-            shiny::tagList(shiny::h5(tr('results.qc', lang)), DT::DTOutput(ns('qc_table')))
-        })
+        output$legend <- shiny::renderUI(abbreviations_ui(names(table()), lang))
         output$qc_table <- DT::renderDT(results_datatable(qc(), lang, page_length = 10))
-        output$legend <- shiny::renderUI(abbreviations_ui(c(names(table()), names(qc())), lang))
+        output$qc_legend <- shiny::renderUI(abbreviations_ui(names(qc()), lang))
+
+        # The quality controls on a sub-tab of their own, only when the plate has some; the sub-tab chosen
+        # is kept when the view is rebuilt
+        has_qc <- shiny::reactive(!is.null(tryCatch(curve$result()$qc, error = function(e) NULL)))
+        output$view <- shiny::renderUI({
+            samples <- shiny::tagList(shiny::uiOutput(ns('flags')), DT::DTOutput(ns('table')),
+                                      shiny::uiOutput(ns('legend')))
+            if (!has_qc()) return(samples)
+            bslib::navset_underline(
+                id = ns('view_tabs'), selected = shiny::isolate(input$view_tabs),
+                bslib::nav_panel(tr('results.tab_samples', lang), value = 'samples', samples),
+                bslib::nav_panel(tr('results.qc', lang), value = 'qc',
+                                 DT::DTOutput(ns('qc_table')), shiny::uiOutput(ns('qc_legend')))
+            )
+        })
 
         output$download_ui <- shiny::renderUI(
             export_button_ui(ns('download'), tr('results.download', lang), 'download', is.null(curve$export_lock())))

@@ -3,14 +3,19 @@
 #' The sidebar holds the additional columns of the data shown in the tables
 #' (only those that can be hidden, see [hideable_columns()]; shown when there
 #' are some), the acceptance criteria of the samples and the download.
-#' The main area has up to three tabs:
-#' * the samples (`conc`, the sample result): the technical replicates (one
-#'   row per sample at one dilution, their precision against the limit), the
-#'   dilution linearity (when a sample is measured at two or more dilutions)
-#'   and the quality controls (see [assess_samples()]);
-#' * the exploratory values (`conc.est`), with the same two tables, shown only
-#'   when a well has a value beyond the sample result (see
-#'   [assess_estimates()]);
+#' The main area shows only the analyses the design of the experiment allows
+#' (see [sample_design()]), one table on a tab:
+#' * the samples (`conc`, the sample result), with a sub-tab for the technical
+#'   replicates (one row per sample at one dilution, their precision against
+#'   the limit) when a set is planned in two or more wells, and one for the
+#'   agreement between dilutions when a sample is measured at two or more
+#'   dilutions (see [assess_samples()]). A design with neither is said so in
+#'   place of the sub-tabs: the concentrations are on the Results step;
+#' * the exploratory values (`conc.est`), with the same sub-tabs, shown when
+#'   the exploration mode is on or a well has a value beyond the sample result
+#'   (see [assess_estimates()]), and the design allows one of the analyses;
+#'   without a value beyond the result it says so;
+#' * the quality controls, when the plate has some, also without a value;
 #' * the infographics of the samples.
 #'
 #' @param id Module id.
@@ -33,10 +38,11 @@ NULL
 #' Every technical replicate set is shown: a set without a value (no well
 #' within the accepted range for the sample result, no value from the curve
 #' for the exploratory values) says why in its precision, so that a sample
-#' measured without a result is not mistaken for a sample not measured. The
-#' dilutions not compared are listed in the details with the reason (see
-#' [dilution_detail_rows()]). A sample whose dilutions cannot be compared is
-#' listed among the dilutions only when one of its sets has a value. The
+#' measured without a result is not mistaken for a sample not measured. Every
+#' sample measured at two or more dilutions is listed among the dilutions:
+#' one whose dilutions cannot be compared says why (no value at any dilution,
+#' or fewer than two with a value), and the dilutions not compared are listed
+#' in the details with the reason (see [dilution_detail_rows()]). The
 #' assessment itself is not changed.
 #'
 #' @param assessment Output of [assess_samples()] or [assess_estimates()].
@@ -45,21 +51,14 @@ NULL
 #' @param highlight,rounding,hide See [quality_tables()].
 #'
 #' @return A list with `replicates` (one row per set), `dilution` (one row per
-#'   sample; `NULL` when no sample with a value is measured at two or more
-#'   dilutions) and `dilution_detail` (one row per sample and dilution, see
+#'   sample; `NULL` when no sample is measured at two or more dilutions) and
+#'   `dilution_detail` (one row per sample and dilution, see
 #'   [quality_tables()]); `NULL` without an assessment.
 #' @keywords internal
 sample_tables <- function(assessment, criteria, lang = 'en', highlight = FALSE, rounding = NULL, hide = NULL) {
     if (is.null(assessment) || is.null(assessment$samples) || nrow(assessment$samples) == 0) return(NULL)
-    samples <- assessment$samples
-    with_value <- samples[samples$n.quantified > 0, , drop = FALSE]
-    lost <- assessment$dilution_na
-    if (!is.null(lost)) {
-        lost <- lost[row_keys(lost, names(lost)) %in% row_keys(with_value, names(lost)), , drop = FALSE]
-        if (nrow(lost) == 0) lost <- NULL
-    }
-    tables <- quality_tables(list(samples = samples, dilution = assessment$dilution, dilution_na = lost,
-                                  criteria = criteria),
+    tables <- quality_tables(list(samples = assessment$samples, dilution = assessment$dilution,
+                                  dilution_na = assessment$dilution_na, criteria = criteria),
                              lang, highlight = highlight, rounding = rounding, hide = hide)
     list(replicates = tables$samples, dilution = tables$dilution, dilution_detail = tables$dilution_detail)
 }
@@ -91,16 +90,17 @@ mod_summary_ui <- function(id, lang) {
         full_screen = TRUE,
         bslib::nav_panel(
             t('summary.tab_final'), value = 'final',
-            shiny::div(class = 'step-view',
-                       shiny::uiOutput(ns('warnings')),
-                       shiny::uiOutput(ns('final')),
-                       shiny::uiOutput(ns('qc')))
+            shiny::div(class = 'step-view', shiny::uiOutput(ns('final')))
         ),
         bslib::nav_panel(
             t('summary.tab_estimates'), value = 'estimates',
             shiny::div(class = 'step-view',
                        shiny::p(class = 'text-muted small', t('summary.estimates_note')),
                        shiny::uiOutput(ns('estimates')))
+        ),
+        bslib::nav_panel(
+            t('quality.section_qc'), value = 'qc',
+            shiny::div(class = 'step-view', shiny::tableOutput(ns('qc_table')))
         ),
         bslib::nav_panel(
             t('summary.tab_infographics'), value = 'infographics',
@@ -129,14 +129,25 @@ mod_summary_server <- function(id, lang, curve, rounding) {
             assess_estimates(r$result, r$calibration_range, r$quality$criteria)
         })
         warnings <- shiny::reactive(message_text(assessment()$warnings, lang))
+        # The analyses the design allows (none before a result is calculated)
+        design <- shiny::reactive({
+            r <- tryCatch(curve$result(), error = function(e) NULL)
+            sample_design(r$result, r$qc)
+        })
+        analysable <- shiny::reactive(design()$replicates || design()$dilutions)
+        # The exploratory values are expected once the exploration mode is on, also when none goes beyond the result
+        exploring <- shiny::reactive(isTRUE(tryCatch(curve$result()$explore, error = function(e) NULL)))
 
-        # The tab of the exploratory values appears only when there are values beyond the result
-        # (also hidden before a result is calculated); repeated once the browser has set up the tabs, so that
-        # a message sent before is not lost
+        # The tab of the exploratory values appears when the exploration mode is on (or a well has a value beyond the
+        # result) and the design allows an analysis of them, that of the quality controls when the plate has some,
+        # whatever their values (both hidden before a result is calculated); repeated once the browser has set up
+        # the tabs, so that a message sent before is not lost
         shiny::observe({
             input$tabs
             values <- tryCatch(estimates(), error = function(e) NULL)
-            if (is.null(values)) bslib::nav_hide('tabs', 'estimates') else bslib::nav_show('tabs', 'estimates')
+            show <- function(tab, shown) if (shown) bslib::nav_show('tabs', tab) else bslib::nav_hide('tabs', tab)
+            show('estimates', (!is.null(values) || exploring()) && analysable())
+            show('qc', design()$qc)
         })
 
         # Additional columns of the data that can be hidden: a column unticked by the user stays unticked,
@@ -173,44 +184,72 @@ mod_summary_server <- function(id, lang, curve, rounding) {
         estimates_marked <- shiny::reactive(tables(estimates(), TRUE, hidden()))
         qc_table <- shiny::reactive(quality_tables(list(qc = curve$result()$quality$qc), lang)$qc)
 
-        empty_state <- function(key = 'summary.no_samples') {
-            shiny::div(class = 'empty-state', shiny::icon('vials', class = 'fa-2x'), shiny::p(t(key)))
+        empty_state <- function(key = 'summary.no_samples', icon = 'vials') {
+            shiny::div(class = 'empty-state', shiny::icon(icon, class = 'fa-2x'), shiny::p(t(key)))
         }
-        # The table of the replicates (every set, those without a value with the reason, see sample_tables()),
-        # then the dilutions when a sample is measured at several
-        tables_ui <- function(x, prefix) {
+        # The warnings of the sample result on the sub-tab they are about; the others above the sub-tabs
+        warnings_of <- function(part) {
+            keys <- list(replicates = c('quality.warn_cv', 'quality.warn_single', 'quality.warn_withheld'),
+                         dilutions = 'quality.warn_dilution')
+            w <- tryCatch(assessment()$warnings, error = function(e) list())
+            key <- vapply(w, function(m) m$key, '')
+            pick <- if (part == 'general') !key %in% unlist(keys) else key %in% keys[[part]]
+            notes_ui(message_text(w[pick], lang), lang)
+        }
+        # The sub-tabs the design allows, one table on each (the deviations of the dilutions collapsed under
+        # their agreement); a design without any says so. The sub-tab chosen is kept when the view is rebuilt
+        tabs_ui <- function(x, prefix, warn) {
             if (is.null(x)) return(empty_state())
+            d <- design()
+            if (!d$replicates && !d$dilutions) {
+                return(shiny::tagList(if (warn) warnings_of('general'), empty_state('summary.design_none', 'ruler')))
+            }
             cr <- criteria()
+            panels <- list()
+            if (d$replicates) {
+                panels <- c(panels, list(bslib::nav_panel(
+                    with_tooltip(t('summary.replicates_table'),
+                                 t('summary.replicates_help', cv = cr$sample_cv, cv_edge = cr$sample_cv_edge),
+                                 placement = 'bottom'),
+                    value = 'replicates',
+                    if (warn) warnings_of('replicates'),
+                    shiny::tableOutput(ns(paste0(prefix, '_replicates'))))))
+            }
+            if (d$dilutions) {
+                panels <- c(panels, list(bslib::nav_panel(
+                    with_tooltip(t('summary.dilution_table'),
+                                 t('summary.dilution_table_help', bias = cr$dilution_bias, cv = cr$dilution_cv),
+                                 placement = 'bottom'),
+                    value = 'dilutions',
+                    if (warn) warnings_of('dilutions'),
+                    if (is.null(x$dilution)) empty_state('summary.no_dilution_values')
+                    else shiny::tableOutput(ns(paste0(prefix, '_dilution'))),
+                    if (!is.null(x$dilution_detail)) {
+                        shiny::tags$details(class = 'std-points',
+                                            shiny::tags$summary(with_tooltip(t('summary.dilution_detail'),
+                                                                             t('summary.dilution_detail_help',
+                                                                               bias = cr$dilution_bias))),
+                                            shiny::tableOutput(ns(paste0(prefix, '_dilution_detail'))))
+                    })))
+            }
+            id <- paste0(prefix, '_view')
             shiny::tagList(
-                shiny::h5(class = 'mt-2', with_tooltip(t('summary.replicates_table'),
-                                                       t('summary.replicates_help', cv = cr$sample_cv,
-                                                         cv_edge = cr$sample_cv_edge))),
-                shiny::tableOutput(ns(paste0(prefix, '_replicates'))),
-                if (!is.null(x$dilution)) {
-                    shiny::tagList(shiny::h5(class = 'mt-4', with_tooltip(t('summary.dilution_table'),
-                                                                          t('summary.dilution_table_help',
-                                                                            bias = cr$dilution_bias,
-                                                                            cv = cr$dilution_cv))),
-                                   shiny::tableOutput(ns(paste0(prefix, '_dilution'))))
-                },
-                # The deviation of each dilution from the mean over the dilutions: collapsed by default
-                if (!is.null(x$dilution_detail)) {
-                    shiny::tags$details(class = 'std-points',
-                                        shiny::tags$summary(with_tooltip(t('summary.dilution_detail'),
-                                                                         t('summary.dilution_detail_help',
-                                                                           bias = cr$dilution_bias))),
-                                        shiny::tableOutput(ns(paste0(prefix, '_dilution_detail'))))
-                }
+                if (warn) warnings_of('general'),
+                if (!d$replicates) shiny::p(class = 'text-muted small', t('summary.design_no_replicates')),
+                if (!d$dilutions) shiny::p(class = 'text-muted small', t('summary.design_no_dilutions')),
+                do.call(bslib::navset_underline, c(list(id = ns(id), selected = shiny::isolate(input[[id]])), panels))
             )
         }
         html_table <- function(x) shiny::renderTable(x(), na = '', sanitize.text.function = function(s) s)
 
-        output$warnings <- shiny::renderUI(notes_ui(warnings(), lang))
-        output$final <- shiny::renderUI(tables_ui(final_marked(), 'final'))
+        output$final <- shiny::renderUI(tabs_ui(final_marked(), 'final', warn = TRUE))
         output$final_replicates <- html_table(function() final_marked()$replicates)
         output$final_dilution <- html_table(function() final_marked()$dilution)
         output$final_dilution_detail <- html_table(function() final_marked()$dilution_detail)
-        output$estimates <- shiny::renderUI(tables_ui(estimates_marked(), 'estimates'))
+        output$estimates <- shiny::renderUI({
+            if (is.null(estimates())) return(empty_state('summary.estimates_none', 'equals'))
+            tabs_ui(estimates_marked(), 'estimates', warn = FALSE)
+        })
         output$estimates_replicates <- html_table(function() estimates_marked()$replicates)
         output$estimates_dilution <- html_table(function() estimates_marked()$dilution)
         output$estimates_dilution_detail <- html_table(function() estimates_marked()$dilution_detail)
@@ -218,11 +257,6 @@ mod_summary_server <- function(id, lang, curve, rounding) {
         for (name in c('final_dilution_detail', 'estimates_dilution_detail')) {
             shiny::outputOptions(output, name, suspendWhenHidden = FALSE)
         }
-
-        output$qc <- shiny::renderUI({
-            if (is.null(qc_table())) return(NULL)
-            shiny::tagList(shiny::h5(class = 'mt-4', t('quality.section_qc')), shiny::tableOutput(ns('qc_table')))
-        })
         output$qc_table <- shiny::renderTable(qc_table(), na = '')
 
         # Infographics: one group per technical replicate set --------------------

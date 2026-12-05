@@ -37,7 +37,8 @@ table, with the short column names (see \code{\link[=column_abbreviations]{colum
 The sidebar holds the handling of samples outside the quantification range
 (see \link{mod_quant_options}), the rounding, the columns of the table and the
 download; the main area shows the counts of the flags of the sample wells
-(see \code{\link[=flags_ui]{flags_ui()}}), the sample results with flags and the quality controls
-as interactive tables.
+(see \code{\link[=flags_ui]{flags_ui()}}) and the sample results with flags as an interactive
+table. When the plate has quality controls, the samples and the quality
+controls are on two sub-tabs; without them there are no sub-tabs.
 }
 \keyword{internal}

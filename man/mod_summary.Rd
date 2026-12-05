@@ -30,15 +30,20 @@ and \code{warnings} (translated warnings of the samples).
 The sidebar holds the additional columns of the data shown in the tables
 (only those that can be hidden, see \code{\link[=hideable_columns]{hideable_columns()}}; shown when there
 are some), the acceptance criteria of the samples and the download.
-The main area has up to three tabs:
+The main area shows only the analyses the design of the experiment allows
+(see \code{\link[=sample_design]{sample_design()}}), one table on a tab:
 \itemize{
-\item the samples (\code{conc}, the sample result): the technical replicates (one
-row per sample at one dilution, their precision against the limit), the
-dilution linearity (when a sample is measured at two or more dilutions)
-and the quality controls (see \code{\link[=assess_samples]{assess_samples()}});
-\item the exploratory values (\code{conc.est}), with the same two tables, shown only
-when a well has a value beyond the sample result (see
-\code{\link[=assess_estimates]{assess_estimates()}});
+\item the samples (\code{conc}, the sample result), with a sub-tab for the technical
+replicates (one row per sample at one dilution, their precision against
+the limit) when a set is planned in two or more wells, and one for the
+agreement between dilutions when a sample is measured at two or more
+dilutions (see \code{\link[=assess_samples]{assess_samples()}}). A design with neither is said so in
+place of the sub-tabs: the concentrations are on the Results step;
+\item the exploratory values (\code{conc.est}), with the same sub-tabs, shown when
+the exploration mode is on or a well has a value beyond the sample result
+(see \code{\link[=assess_estimates]{assess_estimates()}}), and the design allows one of the analyses;
+without a value beyond the result it says so;
+\item the quality controls, when the plate has some, also without a value;
 \item the infographics of the samples.
 }
 }

@@ -164,10 +164,11 @@ test_that('summary module shows the technical replicates of the samples and expo
         expect_match(output$final_replicates, 'No result (OD &lt;= blank)', fixed = TRUE)
         # the assessment keeps every set
         expect_equal(nrow(session$returned$assessment()$samples), 6)
-        # every sample at one dilution: no table of the dilutions
+        # every sample at one dilution: no sub-tab of the dilutions, the design says why
         expect_false(grepl('final_dilution', output$final$html, fixed = TRUE))
-        # no quality controls on this plate
-        expect_null(output$qc)
+        expect_match(output$final$html, html_escape(tr('summary.design_no_dilutions', 'en')), fixed = TRUE)
+        # no quality controls on this plate: no tab for them
+        expect_false(design()$qc)
 
         # the infographics show the replicate sets
         expect_match(output$infographics$html, 'stat-tile', fixed = TRUE)
@@ -220,7 +221,11 @@ test_that('summary module shows the deviations of the dilutions collapsed under 
     shiny::testServer(LinearityApp:::mod_summary_server,
                       args = list(lang = 'en', curve = curve, rounding = rounding_3()), {
         html <- output$final$html
+        # replicates and dilutions in the design: a sub-tab for each
+        expect_match(html, 'final_view', fixed = TRUE)
+        expect_match(html, 'Technical replicates', fixed = TRUE)
         expect_match(html, 'Agreement between sample dilutions', fixed = TRUE)
+        expect_false(grepl('summary.design', html, fixed = TRUE))
         # the deviations follow in a block collapsed by default
         expect_match(html, '<details class="std-points">', fixed = TRUE)
         expect_match(html, 'Deviations of dilutions', fixed = TRUE)
@@ -274,7 +279,7 @@ test_that('the additional columns with one value per sample can be hidden on the
     })
 })
 
-test_that('a sample without values is not listed among the dilutions that cannot be compared', {
+test_that('a sample planned at several dilutions is listed among them, also without values', {
     # A: one dilution in range, the other below it; B: no well in range at any dilution
     samples <- data.frame(name = c('A', 'A', 'B', 'B'), dilution = c(2, 4, 2, 4), od = c(0.2, 0.001, 0.001, 0.001))
     data <- check_assay(normalize_table(rbind(
@@ -290,18 +295,23 @@ test_that('a sample without values is not listed among the dilutions that cannot
     # every set is listed: those without a value with the reason
     expect_equal(tabs$replicates$Sample, c('A', 'A', 'B', 'B'))
     expect_equal(tabs$replicates$Precision[-1], rep('No result (Below)', 3))
-    expect_equal(tabs$dilution$Sample, 'A')
-    expect_equal(tabs$dilution$Accepted, 'Not assessable')
-    # both dilutions of A in the details: the one with a value, the other with the reason
-    expect_equal(tabs$dilution_detail$Sample, c('A', 'A'))
-    expect_equal(tabs$dilution_detail$DF, c('2', '4'))
-    expect_equal(tabs$dilution_detail[[ncol(tabs$dilution_detail)]], c('', 'No result (Below)'))
+    # A with a single dilution with a value; B, planned at two dilutions, without any value says why
+    expect_equal(tabs$dilution$Sample, c('A', 'B'))
+    expect_equal(tabs$dilution$Accepted, c('Not assessable', 'No result (Below)'))
+    # every dilution in the details: those without a value with the reason
+    expect_equal(tabs$dilution_detail$Sample, c('A', 'A', 'B', 'B'))
+    expect_equal(tabs$dilution_detail$DF, c('2', '4', '2', '4'))
+    expect_equal(tabs$dilution_detail[[ncol(tabs$dilution_detail)]],
+                 c('', rep('No result (Below)', 3)))
     expect_null(tabs$hidden)
-    # no set with a value: the sets are still listed, no dilutions
+    # no set with a value: the sets and the dilutions are still listed with the reason
     none <- LinearityApp:::sample_tables(assess_samples(r$result[r$result$sample.name == 'B', ]),
                                          r$quality$criteria, 'en')
     expect_equal(nrow(none$replicates), 2)
-    expect_null(none$dilution)
+    expect_equal(none$dilution$Accepted, 'No result (Below)')
+    # highlighted for the page: the reason is escaped
+    marked <- LinearityApp:::sample_tables(a, r$quality$criteria, 'en', highlight = TRUE)
+    expect_match(marked$dilution[[ncol(marked$dilution)]][2], 'No result (Below)', fixed = TRUE)
 })
 
 test_that('a dilution without a value stays in the summary and its export', {
@@ -584,8 +594,16 @@ test_that('results module shows quality controls', {
     qc_result <- shiny::isolate(curve$result())
     qc_result$qc <- data.frame(id = 'QC-L', nominal = 2, conc = 2.2, recovery = 110, OD = 0.3, flag = 'OK')
     curve$result <- shiny::reactive(qc_result)
+    shiny::testServer(LinearityApp:::mod_results_server, args = list(lang = 'en', curve = fake_curve()), {
+        # without quality controls: the samples alone, no sub-tabs
+        expect_false(grepl('view_tabs', output$view$html, fixed = TRUE))
+        expect_match(output$view$html, 'datatables', fixed = TRUE)
+    })
     shiny::testServer(LinearityApp:::mod_results_server, args = list(lang = 'en', curve = curve), {
-        expect_match(output$qc$html, 'Quality controls', fixed = TRUE)
+        # the samples and the quality controls on two sub-tabs
+        expect_match(output$view$html, 'view_tabs', fixed = TRUE)
+        expect_match(output$view$html, '>Samples<', fixed = TRUE)
+        expect_match(output$view$html, 'Quality controls', fixed = TRUE)
         expect_match(output$qc_table, 'Nom', fixed = TRUE)
         path <- output$download
         expect_equal(readxl::excel_sheets(path), c('Results', 'Quality controls', 'Legend'))
@@ -1119,4 +1137,79 @@ test_that('nothing is exported until the units of the calibrator are chosen', {
     expect_false(units_chosen(''))
     expect_false(units_chosen(NULL))
     expect_true(units_chosen(', nM'))
+})
+
+test_that('the design of the experiment says which analyses of the samples are shown', {
+    d <- function(...) LinearityApp:::sample_design(...)
+    none <- list(replicates = FALSE, dilutions = FALSE, qc = FALSE)
+    expect_equal(d(NULL), none)
+    # one well per sample at one dilution
+    single <- data.frame(sample.name = c('A', 'B'), sample.date = NA, dilution = 1, conc = c(1, 2), OD = 1)
+    expect_equal(d(single), none)
+    # a set in two wells: replicates, also without values
+    pair <- rbind(single, single[1, ])
+    pair$conc <- NA
+    expect_true(d(pair)$replicates)
+    expect_false(d(pair)$dilutions)
+    # a sample at two dilutions, one well each
+    titrated <- single
+    titrated$sample.name <- 'A'
+    titrated$dilution <- c(1, 2)
+    expect_equal(d(titrated)[c('replicates', 'dilutions')], list(replicates = FALSE, dilutions = TRUE))
+    expect_true(d(single, data.frame(id = 'QC-L', conc = 1))$qc)
+    expect_false(d(single, data.frame(id = character(0)))$qc)
+})
+
+test_that('a design without replicates or dilutions is said so in place of the sub-tabs', {
+    curve <- fake_curve()
+    data <- synthetic_data(function(x) 0.02 * x, sample_od = c(0.1, 0.2, 0.3))
+    r <- calculate(data, 'LRM', criteria = accept_any())
+    curve$result <- shiny::reactive(r)
+    shiny::testServer(LinearityApp:::mod_summary_server,
+                      args = list(lang = 'en', curve = curve, rounding = rounding_3()), {
+        html <- output$final$html
+        expect_match(html, html_escape(tr('summary.design_none', 'en')), fixed = TRUE)
+        expect_false(grepl('final_view', html, fixed = TRUE))
+        expect_false(grepl('final_replicates', html, fixed = TRUE))
+        expect_false(analysable())
+        # the exploratory values have no tab either
+        expect_false(grepl('estimates_view', output$estimates$html, fixed = TRUE))
+    })
+})
+
+test_that('quality controls without a value are listed with the reason', {
+    curve <- fake_curve()
+    r <- shiny::isolate(curve$result())
+    r$qc <- data.frame(id = c('QC-L', 'QC-L', 'QC-H'), nominal = c(2, 2, 20), conc = c(NA, NA, 21), OD = 0.05,
+                       flag = c('OD <= blank', 'OD <= blank', 'OK'))
+    r$quality$qc <- LinearityApp:::assess_qc(r$qc, r$calibration_range, r$quality$criteria)
+    curve$result <- shiny::reactive(r)
+    shiny::testServer(LinearityApp:::mod_summary_server,
+                      args = list(lang = 'en', curve = curve, rounding = rounding_3()), {
+        # planned on the plate: the tab is there, the level without a value says why
+        expect_true(design()$qc)
+        accepted <- qc_table()$Accepted
+        expect_equal(accepted[qc_table()$ID == 'QC-L'], paste(tr('quality.fail', 'en'), 'No result (OD <= blank)'))
+        expect_equal(accepted[qc_table()$ID == 'QC-H'], tr('quality.pass', 'en'))
+    })
+})
+
+test_that('the exploratory values have their tab once the exploration mode is on', {
+    curve <- fake_curve()
+    r <- calculate(load_sample('bca'), 'QRM')
+    curve$result <- shiny::reactive(r)
+    shiny::testServer(LinearityApp:::mod_summary_server,
+                      args = list(lang = 'en', curve = curve, rounding = rounding_3()), {
+        # switched on, without a value beyond the result: the tab says so instead of repeating the tables
+        expect_true(exploring())
+        expect_null(estimates())
+        expect_match(output$estimates$html, html_escape(tr('summary.estimates_none', 'en')), fixed = TRUE)
+        expect_false(grepl('estimates_view', output$estimates$html, fixed = TRUE))
+    })
+    off <- calculate(load_sample('bca'), 'QRM', explore = FALSE)
+    curve$result <- shiny::reactive(off)
+    shiny::testServer(LinearityApp:::mod_summary_server,
+                      args = list(lang = 'en', curve = curve, rounding = rounding_3()), {
+        expect_false(exploring())
+    })
 })

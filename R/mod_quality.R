@@ -169,9 +169,19 @@ quality_tables <- function(quality, lang = 'en', highlight = FALSE, rounding = N
     qc <- NULL
     if (!is.null(quality$qc)) {
         q <- quality$qc$levels
+        # A level planned on the plate without a well with a value says why (e.g. at the blank), so that it
+        # is not mistaken for a level out of its limits
+        verdict <- mark(q$pass)
+        w <- quality$qc$wells
+        none <- is.na(q$mean)
+        if (any(none) && !is.null(w$flag)) {
+            flags <- vapply(q$id[none], function(i) paste(unique(stats::na.omit(w$flag[w$id == i])), collapse = '; '),
+                            '')
+            verdict[none] <- paste(verdict[none], no_value_text(flags, FALSE, lang))
+        }
         qc <- name(data.frame(q$id, num(q$nominal), q$n, q$n.pass, num(q$mean), pct(q$cv),
                               pct_limit(q$bias, q$bias.limit),
-                              sprintf('%g', q$bias.limit), mark(q$pass)),
+                              sprintf('%g', q$bias.limit), verdict),
                    c('col.id', 'col.nominal', 'col.count', 'col.n_pass', 'col.mean', 'col.cv', 'col.bias',
                      'col.limit', 'col.pass'))
     }
@@ -233,8 +243,24 @@ quality_tables <- function(quality, lang = 'en', highlight = FALSE, rounding = N
         }
         if (!is.null(lost) && all(id_cols %in% names(lost))) {
             empty <- rep('', nrow(lost))
-            unassessed <- data.frame(as_text(lost[id_cols]), empty, empty, empty,
-                                     rep(t('value.not_assessable'), nrow(lost)))
+            # A sample without a value at any of its dilutions says why, like its replicate sets
+            status <- rep(t('value.not_assessable'), nrow(lost))
+            s <- quality$samples
+            if (!is.null(s) && all(key_cols %in% names(s)) && !is.null(s$n.quantified)) {
+                set_key <- row_keys(s, key_cols)
+                lost_key <- row_keys(lost, key_cols)
+                none <- vapply(lost_key, function(k) all(s$n.quantified[set_key == k] == 0), logical(1))
+                if (any(none)) {
+                    set_flags <- if (is.null(s$flag)) rep(NA_character_, nrow(s)) else s$flag
+                    flags <- vapply(lost_key[none], function(k) {
+                        f <- stats::na.omit(set_flags[set_key == k])
+                        paste(unique(unlist(strsplit(f, '; ', fixed = TRUE))), collapse = '; ')
+                    }, '')
+                    status[none] <- no_value_text(flags, !is.null(s$sources), lang)
+                }
+            }
+            if (highlight) status <- html_escape(status)
+            unassessed <- data.frame(as_text(lost[id_cols]), empty, empty, empty, status)
             rows <- if (is.null(rows)) unassessed else rbind(stats::setNames(rows, names(unassessed)), unassessed)
         }
         dilution <- name(rows, c(id_keys(id_cols), 'col.df', 'col.mean_dilutions', 'col.cv_between', 'col.pass'))

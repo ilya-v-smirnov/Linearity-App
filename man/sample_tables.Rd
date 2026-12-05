@@ -24,18 +24,19 @@ sample_tables(
 }
 \value{
 A list with \code{replicates} (one row per set), \code{dilution} (one row per
-sample; \code{NULL} when no sample with a value is measured at two or more
-dilutions) and \code{dilution_detail} (one row per sample and dilution, see
+sample; \code{NULL} when no sample is measured at two or more dilutions) and
+\code{dilution_detail} (one row per sample and dilution, see
 \code{\link[=quality_tables]{quality_tables()}}); \code{NULL} without an assessment.
 }
 \description{
 Every technical replicate set is shown: a set without a value (no well
 within the accepted range for the sample result, no value from the curve
 for the exploratory values) says why in its precision, so that a sample
-measured without a result is not mistaken for a sample not measured. The
-dilutions not compared are listed in the details with the reason (see
-\code{\link[=dilution_detail_rows]{dilution_detail_rows()}}). A sample whose dilutions cannot be compared is
-listed among the dilutions only when one of its sets has a value. The
+measured without a result is not mistaken for a sample not measured. Every
+sample measured at two or more dilutions is listed among the dilutions:
+one whose dilutions cannot be compared says why (no value at any dilution,
+or fewer than two with a value), and the dilutions not compared are listed
+in the details with the reason (see \code{\link[=dilution_detail_rows]{dilution_detail_rows()}}). The
 assessment itself is not changed.
 }
 \keyword{internal}
