@@ -188,7 +188,11 @@ test_that('dilution linearity is checked across dilutions of a sample', {
     tabs <- quality_tables(r$quality, 'en')
     expect_equal(names(tabs$dilution), c('Sample', 'DF', 'Mean over dilutions', 'CV.between', 'Accepted'))
     expect_equal(tabs$dilution$Sample, c('A', 'B'))
-    expect_equal(tabs$dilution$DF, c('2, 4', '2, 4'))
+    expect_equal(tabs$dilution$DF, c('2–4 (2)', '2–4 (2)'))
+    # the dilutions as a range with their number, whatever their order and count
+    expect_equal(LinearityApp:::dilution_range(c(1000, 10, 100, 50)), '10–1000 (4)')
+    expect_equal(LinearityApp:::dilution_range(c(4, NA, 2, 2)), '2–4 (2)')
+    expect_equal(LinearityApp:::dilution_range(5), '5')
     expect_equal(tabs$dilution$Accepted, c('✓', '✗ CV'))
     expect_equal(tabs$dilution[['Mean over dilutions']], as.character(signif(unique(d$overall), 3)))
     # one row per sample and dilution: the wells, the two means and the deviation

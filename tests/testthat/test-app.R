@@ -235,6 +235,45 @@ test_that('summary module shows the deviations of the dilutions collapsed under 
     })
 })
 
+test_that('the additional columns with one value per sample can be hidden on the summary page', {
+    sets <- data.frame(id = c('S1', 'S1', 'S2', 'S2'), sample.name = c('A', 'A', 'B', 'B'), sample.date = NA,
+                       note = c('x', 'x', 'y', 'y'), plate = c('P1', 'P2', 'P1', 'P1'), empty = NA,
+                       dilution = c(2, 4, 2, 4), n = 2, mean = 1)
+    # a note on the sample can be hidden; a plate differing within a sample tells its rows apart; the
+    # columns of the format and the empty ones are not offered
+    expect_equal(LinearityApp:::hideable_columns(sets), list(hideable = 'note', fixed = 'plate'))
+    expect_null(LinearityApp:::hideable_columns(sets[c('id', 'sample.name', 'dilution', 'n', 'mean')]))
+    # without the name and date of a sample, every additional column tells the rows apart
+    expect_equal(LinearityApp:::hideable_columns(sets[c('note', 'dilution', 'n', 'mean')]),
+                 list(hideable = character(0), fixed = 'note'))
+
+    curve <- fake_curve()
+    data <- load_sample('bca')
+    data$note <- ifelse(data$type == 'sample', paste('note', data$sample.name), NA)
+    r <- calculate(data, 'QRM')
+    curve$result <- shiny::reactive(r)
+    shiny::testServer(LinearityApp:::mod_summary_server,
+                      args = list(lang = 'en', curve = curve, rounding = rounding_3()), {
+        expect_equal(output$has_columns, 'TRUE')
+        expect_match(output$final_replicates, '> note </th>', fixed = TRUE)
+        expect_match(output$final_dilution, '> note </th>', fixed = TRUE)
+        session$setInputs(columns = character(0))
+        # left out of every table on the page and of the download
+        for (out in c(output$final_replicates, output$final_dilution, output$final_dilution_detail)) {
+            expect_false(grepl('> note </th>', out, fixed = TRUE))
+        }
+        path <- output$download
+        for (sheet in readxl::excel_sheets(path)) expect_false('note' %in% names(readxl::read_excel(path, sheet)))
+        # the report keeps it, and the dilutions are still assessed per sample
+        tabs <- session$returned$tables()
+        expect_true('note' %in% names(tabs$replicates))
+        expect_equal(nrow(tabs$dilution), 4)
+        # ticked again: shown again
+        session$setInputs(columns = 'note')
+        expect_match(output$final_replicates, '> note </th>', fixed = TRUE)
+    })
+})
+
 test_that('a sample without values is not listed among the dilutions that cannot be compared', {
     # A: one dilution in range, the other below it; B: no well in range at any dilution
     samples <- data.frame(name = c('A', 'A', 'B', 'B'), dilution = c(2, 4, 2, 4), od = c(0.2, 0.001, 0.001, 0.001))
@@ -281,7 +320,7 @@ test_that('a dilution without a value stays in the summary and its export', {
     expect_equal(paste(tabs$replicates$Sample, tabs$replicates$DF), c('A 2', 'A 4', 'A 8', 'B 2'))
     expect_equal(tabs$replicates$Precision[3:4], rep('No result (Below)', 2))
     # the dilutions compared are those with a value; the third is listed with the reason
-    expect_equal(tabs$dilution$DF, '2, 4')
+    expect_equal(tabs$dilution$DF, '2–4 (2)')
     detail <- tabs$dilution_detail
     expect_equal(detail$DF, c('2', '4', '8'))
     expect_equal(detail[[3]], c('2', '2', '2'))
@@ -551,6 +590,9 @@ test_that('results module shows quality controls', {
         path <- output$download
         expect_equal(readxl::excel_sheets(path), c('Results', 'Quality controls', 'Legend'))
         expect_equal(readxl::read_excel(path, sheet = 'Quality controls')$id, 'QC-L')
+        # the recovery follows the measured concentration it is calculated from
+        expect_equal(names(readxl::read_excel(path, sheet = 'Quality controls')),
+                     c('id', 'Nom', 'OD', 'C', 'Rec', 'RS'))
     })
 })
 

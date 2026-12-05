@@ -80,6 +80,9 @@ pct_limit <- function(x, limit, center = 0) {
 #' @param rounding Rounding of the concentrations of the samples and the
 #'   dilutions: a list with `fun` and `par` (see [mod_rounding_server()]);
 #'   `NULL` for three significant digits.
+#' @param hide Identification columns left out of the tables of the samples
+#'   and the dilutions (see [hideable_columns()]); the samples are still
+#'   told apart by them.
 #'
 #' @return A named list of data.frames (`standards`, `wells`,
 #'   `wells_deviating`, `qc`, `samples`, `dilution`, `dilution_detail`,
@@ -93,7 +96,7 @@ pct_limit <- function(x, limit, center = 0) {
 #'   `wells_deviating` only its levels with fewer back-calculated wells than
 #'   planned; both are `NULL` when no level deviates from the plan.
 #' @export
-quality_tables <- function(quality, lang = 'en', highlight = FALSE, rounding = NULL) {
+quality_tables <- function(quality, lang = 'en', highlight = FALSE, rounding = NULL, hide = NULL) {
     t <- function(key) tr(key, lang)
     num <- function(x, digits = 3) ifelse(is.na(x), '', as.character(signif(x, digits)))
     conc <- function(x) {
@@ -177,7 +180,7 @@ quality_tables <- function(quality, lang = 'en', highlight = FALSE, rounding = N
     samples <- NULL
     if (!is.null(quality$samples)) {
         s <- quality$samples
-        id_cols <- filled(setdiff(names(s), sample_value_columns()), s)
+        id_cols <- setdiff(filled(setdiff(names(s), sample_value_columns()), s), hide)
         cv_failed <- s$cv.status == 'high_cv'
         status <- unname(c(ok = t('flag.ok'), high_cv = t('flag.high_cv'),
                            not_assessable = t('value.not_assessable'))[s$cv.status])
@@ -208,7 +211,7 @@ quality_tables <- function(quality, lang = 'en', highlight = FALSE, rounding = N
     lost <- quality$dilution_na
     if (!is.null(d) || !is.null(lost)) {
         key_cols <- if (!is.null(d)) setdiff(names(d), dilution_value_columns()) else names(lost)
-        id_cols <- filled(key_cols, d, lost)
+        id_cols <- setdiff(filled(key_cols, d, lost), hide)
         rows <- NULL
         if (!is.null(d)) {
             key <- row_keys(d, key_cols)
@@ -223,7 +226,7 @@ quality_tables <- function(quality, lang = 'en', highlight = FALSE, rounding = N
                                      ifelse(cv_failed, t('quality.dilution_fail_cv'),
                                             t('quality.dilution_fail_deviation'))))
             rows <- data.frame(as_text(d[first, id_cols, drop = FALSE]),
-                               per_sample(function(x) paste(x$dilution, collapse = ', ')),
+                               per_sample(function(x) dilution_range(x$dilution)),
                                conc(d$overall[first]),
                                fail(pct_limit(d$cv[first], criteria$dilution_cv), cv_failed),
                                fail(verdict, !d$pass[first]))
@@ -269,6 +272,25 @@ quality_tables <- function(quality, lang = 'en', highlight = FALSE, rounding = N
 
     list(standards = standards, wells = wells, wells_deviating = wells_deviating, qc = qc, samples = samples,
          dilution = dilution, dilution_detail = dilution_detail, curve = curve)
+}
+
+
+#' Dilutions of a Sample as a Range
+#'
+#' The lowest and the highest dilution factor with the number of dilutions,
+#' so that the column stays narrow however many dilutions a sample has; each
+#' dilution is in the details of the dilutions.
+#'
+#' @param dilution Dilution factors of one sample.
+#'
+#' @return One string, e.g. `"10–1000 (4)"`; the factor alone for a
+#'   single one.
+#' @keywords internal
+dilution_range <- function(dilution) {
+    x <- sort(unique(dilution[!is.na(dilution)]))
+    if (length(x) == 0) return('')
+    if (length(x) == 1) return(as.character(x))
+    sprintf('%s–%s (%d)', as.character(x[1]), as.character(x[length(x)]), length(x))
 }
 
 

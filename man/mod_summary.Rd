@@ -27,7 +27,9 @@ exported, see \code{\link[=sample_tables]{sample_tables()}}), \code{assessment} 
 and \code{warnings} (translated warnings of the samples).
 }
 \description{
-The sidebar holds the acceptance criteria of the samples and the download.
+The sidebar holds the additional columns of the data shown in the tables
+(only those that can be hidden, see \code{\link[=hideable_columns]{hideable_columns()}}; shown when there
+are some), the acceptance criteria of the samples and the download.
 The main area has up to three tabs:
 \itemize{
 \item the samples (\code{conc}, the sample result): the technical replicates (one

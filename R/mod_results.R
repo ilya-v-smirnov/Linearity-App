@@ -23,8 +23,9 @@ NULL
 #' Columns of the Result Table in Display Order
 #'
 #' Identification columns first, then any additional columns, then the
-#' measurement, the concentration with its interval and the three statuses of
-#' the well (Range status, Value source, Included in sample result).
+#' measurement, the concentration with its interval, the recovery of a quality
+#' control and the three statuses of the well (Range status, Value source,
+#' Included in sample result).
 #'
 #' @param columns Column names.
 #'
@@ -32,8 +33,8 @@ NULL
 #' @keywords internal
 result_columns <- function(columns) {
     first <- intersect(c('well', 'id', 'sample.name', 'sample.date'), columns)
-    last <- intersect(c('dilution', 'OD', 'OD.corrected', 'conc', 'conc.est', 'conc.lower', 'conc.upper', 'flag', 'value.source',
-                        'included'), columns)
+    last <- intersect(c('dilution', 'OD', 'OD.corrected', 'conc', 'conc.est', 'conc.lower', 'conc.upper', 'recovery',
+                        'flag', 'value.source', 'included'), columns)
     c(first, setdiff(columns, c(first, last)), last)
 }
 

@@ -4,7 +4,13 @@
 \alias{quality_tables}
 \title{Quality Tables for Display}
 \usage{
-quality_tables(quality, lang = "en", highlight = FALSE, rounding = NULL)
+quality_tables(
+  quality,
+  lang = "en",
+  highlight = FALSE,
+  rounding = NULL,
+  hide = NULL
+)
 }
 \arguments{
 \item{quality}{The \code{quality} element of \code{\link[=calculate]{calculate()}}, or a list with the
@@ -24,6 +30,10 @@ dilutions (limits from \code{quality$criteria}, by default those of
 \item{rounding}{Rounding of the concentrations of the samples and the
 dilutions: a list with \code{fun} and \code{par} (see \code{\link[=mod_rounding_server]{mod_rounding_server()}});
 \code{NULL} for three significant digits.}
+
+\item{hide}{Identification columns left out of the tables of the samples
+and the dilutions (see \code{\link[=hideable_columns]{hideable_columns()}}); the samples are still
+told apart by them.}
 }
 \value{
 A named list of data.frames (\code{standards}, \code{wells},

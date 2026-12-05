@@ -9,7 +9,8 @@ sample_tables(
   criteria,
   lang = "en",
   highlight = FALSE,
-  rounding = NULL
+  rounding = NULL,
+  hide = NULL
 )
 }
 \arguments{
@@ -19,7 +20,7 @@ sample_tables(
 
 \item{lang}{Language code.}
 
-\item{highlight, rounding}{See \code{\link[=quality_tables]{quality_tables()}}.}
+\item{highlight, rounding, hide}{See \code{\link[=quality_tables]{quality_tables()}}.}
 }
 \value{
 A list with \code{replicates} (one row per set), \code{dilution} (one row per

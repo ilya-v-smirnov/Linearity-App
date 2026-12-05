@@ -474,6 +474,38 @@ technical_split <- function(result) {
 }
 
 
+#' Additional Columns That Can Be Hidden
+#'
+#' The additional columns of the data (not expected by the format, see
+#' [sample_key_columns()]) are part of the identity of a sample. One with a
+#' single value for each sample (name and date), e.g. a note on the sample,
+#' can be left out of the tables of the result summary: the rows stay
+#' distinct. One whose values differ within a sample (e.g. a plate) tells its
+#' rows apart and is always shown. Columns without a value are not shown
+#' anyway and are left out of both.
+#'
+#' @param samples Replicate sets of [assess_samples()] (`samples`).
+#'
+#' @return A list with `hideable` and `fixed`, character vectors of column
+#'   names in the order of the data; `NULL` without additional columns.
+#' @keywords internal
+hideable_columns <- function(samples) {
+    if (is.null(samples) || nrow(samples) == 0) return(NULL)
+    core <- intersect(c('sample.name', 'sample.date'), names(samples))
+    extra <- setdiff(names(samples), c(sample_value_columns(), well_value_columns(), core))
+    extra <- extra[vapply(extra, function(col) {
+        x <- samples[[col]]
+        any(!is.na(x) & nzchar(as.character(x)))
+    }, logical(1))]
+    if (length(extra) == 0) return(NULL)
+    key <- row_keys(samples, core)
+    single <- vapply(extra, function(col) {
+        length(core) > 0 && all(tapply(as.character(samples[[col]]), key, function(x) length(unique(x)) == 1))
+    }, logical(1))
+    list(hideable = extra[single], fixed = extra[!single])
+}
+
+
 #' Wells Planned and Usable in Each Replicate Set
 #'
 #' @inheritParams replicate_keys

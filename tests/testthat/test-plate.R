@@ -189,7 +189,7 @@ test_that('quality controls get recovery', {
     path <- write_plate(p$layout, p$od, p$standards, p$samples, qc)
     r <- calculate(check_assay(read_assay(path)), 'LRM', linear = TRUE)
     expect_equal(nrow(r$qc), 4)
-    expect_equal(names(r$qc), c('well', 'id', 'nominal', 'conc', 'recovery', 'OD', 'flag'))
+    expect_equal(names(r$qc), c('well', 'id', 'nominal', 'OD', 'conc', 'recovery', 'flag'))
     expect_equal(r$qc$recovery[r$qc$id == 'QC-L'], c(120, 120))
     expect_equal(r$qc$recovery[r$qc$id == 'QC-H'], c(100, 100))
     expect_false(any(r$result$id %in% c('QC-L', 'QC-H')))

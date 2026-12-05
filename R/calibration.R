@@ -778,9 +778,9 @@ get_coef_ci <- function(fit, round_fun = NULL, round_par = NULL) {
 #'     default replicate groups, see [included_wells()]) and, when some wells
 #'     have a signal at or below the background, `OD.le.blank` (logical; see
 #'     [classify_wells()]);
-#'   * `qc`: quality controls with nominal and measured concentration, OD as measured,
-#'     recovery (%), flag and `OD.le.blank` as for the samples (`NULL` if there
-#'     are no QC wells);
+#'   * `qc`: quality controls with the nominal concentration, OD as measured,
+#'     the measured concentration, recovery (%), flag and `OD.le.blank` as for
+#'     the samples (`NULL` if there are no QC wells);
 #'   * `explore`: whether the exploratory values are calculated;
 #'     `extrapolate`: the extrapolations applied; `lod`: the
 #'     limit of detection asked for (see [detection_limit()]; `NULL` without
@@ -1062,9 +1062,9 @@ calculate <- function(data, model = 'LRM', linear = FALSE, weights = 'none', exc
         measured <- quantify(qc_rows)
         qc <- measured[, intersect(c('well', 'id'), names(measured)), drop = FALSE]
         qc$nominal <- qc_rows$conc
+        qc$OD <- measured$OD
         qc$conc <- measured$conc
         qc$recovery <- 100 * measured$conc / qc_rows$conc
-        qc$OD <- measured$OD
         qc$flag <- measured$flag
         qc$OD.le.blank <- measured$OD.le.blank
         qc <- drop_empty_columns(qc, c('well', 'id'))

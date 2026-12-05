@@ -1,6 +1,8 @@
 #' Result Summary Step Module
 #'
-#' The sidebar holds the acceptance criteria of the samples and the download.
+#' The sidebar holds the additional columns of the data shown in the tables
+#' (only those that can be hidden, see [hideable_columns()]; shown when there
+#' are some), the acceptance criteria of the samples and the download.
 #' The main area has up to three tabs:
 #' * the samples (`conc`, the sample result): the technical replicates (one
 #'   row per sample at one dilution, their precision against the limit), the
@@ -40,14 +42,14 @@ NULL
 #' @param assessment Output of [assess_samples()] or [assess_estimates()].
 #' @param criteria See [qc_criteria()].
 #' @param lang Language code.
-#' @param highlight,rounding See [quality_tables()].
+#' @param highlight,rounding,hide See [quality_tables()].
 #'
 #' @return A list with `replicates` (one row per set), `dilution` (one row per
 #'   sample; `NULL` when no sample with a value is measured at two or more
 #'   dilutions) and `dilution_detail` (one row per sample and dilution, see
 #'   [quality_tables()]); `NULL` without an assessment.
 #' @keywords internal
-sample_tables <- function(assessment, criteria, lang = 'en', highlight = FALSE, rounding = NULL) {
+sample_tables <- function(assessment, criteria, lang = 'en', highlight = FALSE, rounding = NULL, hide = NULL) {
     if (is.null(assessment) || is.null(assessment$samples) || nrow(assessment$samples) == 0) return(NULL)
     samples <- assessment$samples
     with_value <- samples[samples$n.quantified > 0, , drop = FALSE]
@@ -58,7 +60,7 @@ sample_tables <- function(assessment, criteria, lang = 'en', highlight = FALSE, 
     }
     tables <- quality_tables(list(samples = samples, dilution = assessment$dilution, dilution_na = lost,
                                   criteria = criteria),
-                             lang, highlight = highlight, rounding = rounding)
+                             lang, highlight = highlight, rounding = rounding, hide = hide)
     list(replicates = tables$samples, dilution = tables$dilution, dilution_detail = tables$dilution_detail)
 }
 
@@ -70,6 +72,13 @@ mod_summary_ui <- function(id, lang) {
 
     sidebar <- bslib::sidebar(
         width = 330,
+        # The additional columns are hidden on the screen and in the download, not in the report
+        shiny::conditionalPanel(
+            "output.has_columns == 'TRUE'", ns = ns,
+            sidebar_group(with_tooltip(t('results.columns'), t('summary.columns_help')), 'table-columns',
+                          shiny::checkboxGroupInput(ns('columns'), NULL, choices = character(0)),
+                          shiny::uiOutput(ns('columns_fixed')))
+        ),
         mod_criteria_ui('criteria', lang, 'samples'),
         sidebar_group(
             t('results.export'), 'file-excel',
@@ -130,12 +139,38 @@ mod_summary_server <- function(id, lang, curve, rounding) {
             if (is.null(values)) bslib::nav_hide('tabs', 'estimates') else bslib::nav_show('tabs', 'estimates')
         })
 
-        # Shown with the values failing the criteria highlighted; exported and reported plain
-        tables <- function(a, highlight) sample_tables(a, criteria(), lang, highlight, rounding())
-        final_marked <- shiny::reactive(tables(assessment(), TRUE))
+        # Additional columns of the data that can be hidden: a column unticked by the user stays unticked,
+        # also when it is offered again after a change of the data; the others are shown
+        extra <- shiny::reactive(hideable_columns(tryCatch(assessment()$samples, error = function(e) NULL)))
+        offered <- shiny::reactiveVal(character(0))
+        unticked <- shiny::reactiveVal(character(0))
+        shiny::observeEvent(extra(), {
+            columns <- extra()$hideable
+            offered(columns)
+            shiny::updateCheckboxGroupInput(session, 'columns', choices = columns,
+                                            selected = setdiff(columns, unticked()))
+        }, ignoreNULL = FALSE)
+        # Read from the browser only: nothing ticked hides every column offered
+        shiny::observeEvent(input$columns, {
+            unticked(union(setdiff(unticked(), offered()), setdiff(offered(), input$columns)))
+        }, ignoreNULL = FALSE, ignoreInit = TRUE)
+        hidden <- shiny::reactive(intersect(offered(), unticked()))
+        # Not on the page: read by the condition of the group, hence sent also while hidden
+        output$has_columns <- shiny::renderText(length(extra()$hideable) > 0)
+        shiny::outputOptions(output, 'has_columns', suspendWhenHidden = FALSE)
+        output$columns_fixed <- shiny::renderUI({
+            fixed <- extra()$fixed
+            if (length(fixed) > 0) {
+                shiny::div(class = 'small text-muted', t('summary.columns_fixed', columns = paste(fixed, collapse = ', ')))
+            }
+        })
+
+        # Shown with the values failing the criteria highlighted; exported and reported plain. The report keeps
+        # every column
+        tables <- function(a, highlight, hide = NULL) sample_tables(a, criteria(), lang, highlight, rounding(), hide)
+        final_marked <- shiny::reactive(tables(assessment(), TRUE, hidden()))
         final_plain <- shiny::reactive(tables(assessment(), FALSE))
-        estimates_marked <- shiny::reactive(tables(estimates(), TRUE))
-        estimates_plain <- shiny::reactive(tables(estimates(), FALSE))
+        estimates_marked <- shiny::reactive(tables(estimates(), TRUE, hidden()))
         qc_table <- shiny::reactive(quality_tables(list(qc = curve$result()$quality$qc), lang)$qc)
 
         empty_state <- function(key = 'summary.no_samples') {
@@ -253,8 +288,8 @@ mod_summary_server <- function(id, lang, curve, rounding) {
             filename = function() paste0(Sys.Date(), '_summary.xlsx'),
             content = function(file) {
                 shiny::req(is.null(curve$export_lock()))
-                final <- final_plain()
-                est <- estimates_plain()
+                final <- tables(assessment(), FALSE, hidden())
+                est <- tables(estimates(), FALSE, hidden())
                 sheets <- list(final$replicates, final$dilution, final$dilution_detail, qc_table(),
                                est$replicates, est$dilution, est$dilution_detail)
                 names(sheets) <- c(t('summary.sheet_replicates'), t('summary.sheet_dilution'),

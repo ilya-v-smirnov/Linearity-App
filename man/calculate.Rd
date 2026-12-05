@@ -140,9 +140,9 @@ interval \code{conc.lower}, \code{conc.upper},
 default replicate groups, see \code{\link[=included_wells]{included_wells()}}) and, when some wells
 have a signal at or below the background, \code{OD.le.blank} (logical; see
 \code{\link[=classify_wells]{classify_wells()}});
-\item \code{qc}: quality controls with nominal and measured concentration, OD as measured,
-recovery (\%), flag and \code{OD.le.blank} as for the samples (\code{NULL} if there
-are no QC wells);
+\item \code{qc}: quality controls with the nominal concentration, OD as measured,
+the measured concentration, recovery (\%), flag and \code{OD.le.blank} as for
+the samples (\code{NULL} if there are no QC wells);
 \item \code{explore}: whether the exploratory values are calculated;
 \code{extrapolate}: the extrapolations applied; \code{lod}: the
 limit of detection asked for (see \code{\link[=detection_limit]{detection_limit()}}; \code{NULL} without
