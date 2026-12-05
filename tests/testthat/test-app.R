@@ -153,14 +153,15 @@ test_that('summary module shows the technical replicates of the samples and expo
         out <- session$returned$table()
         expect_equal(names(out), c('Sample', 'Date', 'DF', 'n', 'Quantified', 'Mean', 'SD', 'CV, %',
                                    'CV limit, %', 'Precision'))
-        # only the sets with a well within the range: M0 (OD <= blank) and M2 (< LLOQ) are left out
-        expect_equal(out$Sample, c('M1', 'M1'))
-        expect_true(all(out$Quantified > 0))
+        # every set: those without a well within the range give the range status of their wells
+        expect_equal(nrow(out), 6)
+        expect_equal(sort(unique(out$Sample)), c('M0', 'M1', 'M2'))
+        expect_true(all(out$Quantified[out$Sample == 'M1'] > 0))
+        expect_equal(unique(out$Precision[out$Sample == 'M0']), 'No result (OD <= blank)')
+        expect_equal(unique(out$Precision[out$Sample == 'M2']), 'No result (Below)')
         expect_match(output$final$html, 'Technical replicates', fixed = TRUE)
-        expect_match(output$final$html, 'Not shown: 4 replicate set(s) without wells within the accepted range (M0, M2)',
-                     fixed = TRUE)
-        expect_match(output$final_replicates, 'M1', fixed = TRUE)
-        expect_false(grepl('M0', output$final_replicates, fixed = TRUE))
+        expect_false(grepl('Not shown', output$final$html, fixed = TRUE))
+        expect_match(output$final_replicates, 'No result (OD &lt;= blank)', fixed = TRUE)
         # the assessment keeps every set
         expect_equal(nrow(session$returned$assessment()$samples), 6)
         # every sample at one dilution: no table of the dilutions
@@ -182,7 +183,10 @@ test_that('summary module shows the technical replicates of the samples and expo
         expect_null(estimates())
         path <- output$download
         expect_equal(readxl::excel_sheets(path), 'Replicates (C)')
-        expect_equal(names(readxl::read_excel(path, sheet = 'Replicates (C)')), names(out))
+        exported <- readxl::read_excel(path, sheet = 'Replicates (C)')
+        expect_equal(names(exported), names(out))
+        # the sets without a result are exported with the reason
+        expect_equal(exported$Precision, out$Precision)
     })
 })
 
@@ -199,12 +203,13 @@ test_that('summary module adds the exploratory values when the wells have values
         expect_equal(sum(session$returned$table()$Quantified), 4)
         expect_match(output$estimates$html, 'Technical replicates', fixed = TRUE)
         expect_match(output$estimates_replicates, 'Extrap', fixed = TRUE)
-        # the sets without any value (M0) are left out here too
-        expect_false(grepl('M0', output$estimates_replicates, fixed = TRUE))
-        expect_match(output$estimates$html, 'Not shown: 2 replicate set(s) without a value from the curve, substituted values only or none (M0)', fixed = TRUE)
+        # the sets without any value (M0) are listed with the reason here too
+        expect_match(output$estimates_replicates, 'No value', fixed = TRUE)
         path <- output$download
         expect_equal(readxl::excel_sheets(path), c('Replicates (C)', 'Replicates (C.est)'))
-        expect_equal(readxl::read_excel(path, sheet = 'Replicates (C.est)')$Sample, c('M1', 'M2', 'M1', 'M2'))
+        est <- readxl::read_excel(path, sheet = 'Replicates (C.est)')
+        expect_equal(est$Sample, c('M0', 'M1', 'M2', 'M0', 'M1', 'M2'))
+        expect_true(all(startsWith(est$Precision[est$Sample == 'M0'], 'No value')))
     })
 })
 
@@ -243,16 +248,48 @@ test_that('a sample without values is not listed among the dilutions that cannot
     a <- assess_samples(r$result, r$calibration_range, r$quality$criteria)
     expect_equal(sort(a$dilution_na$sample.name), c('A', 'B'))
     tabs <- LinearityApp:::sample_tables(a, r$quality$criteria, 'en')
-    expect_equal(tabs$replicates$Sample, 'A')
+    # every set is listed: those without a value with the reason
+    expect_equal(tabs$replicates$Sample, c('A', 'A', 'B', 'B'))
+    expect_equal(tabs$replicates$Precision[-1], rep('No result (Below)', 3))
     expect_equal(tabs$dilution$Sample, 'A')
     expect_equal(tabs$dilution$Accepted, 'Not assessable')
-    expect_equal(tabs$hidden, list(n = 3L, samples = c('A', 'B')))
-    # no set with a value: no tables, the sets are counted
+    # both dilutions of A in the details: the one with a value, the other with the reason
+    expect_equal(tabs$dilution_detail$Sample, c('A', 'A'))
+    expect_equal(tabs$dilution_detail$DF, c('2', '4'))
+    expect_equal(tabs$dilution_detail[[ncol(tabs$dilution_detail)]], c('', 'No result (Below)'))
+    expect_null(tabs$hidden)
+    # no set with a value: the sets are still listed, no dilutions
     none <- LinearityApp:::sample_tables(assess_samples(r$result[r$result$sample.name == 'B', ]),
                                          r$quality$criteria, 'en')
-    expect_null(none$replicates)
+    expect_equal(nrow(none$replicates), 2)
     expect_null(none$dilution)
-    expect_equal(none$hidden$n, 2L)
+})
+
+test_that('a dilution without a value stays in the summary and its export', {
+    # A: three dilutions, the strongest below the range; B: measured, no well within the range
+    samples <- data.frame(name = rep(c('A', 'A', 'A', 'B'), each = 2), dilution = rep(c(2, 4, 8, 2), each = 2),
+                          od = rep(c(0.4, 0.2, 0.001, 0.001), each = 2))
+    data <- check_assay(normalize_table(rbind(
+        data.frame(type = 'standard', sample.name = NA, dilution = NA, conc = rep(c(1, 2, 4, 8, 16, 32, 64), 2),
+                   OD = rep(0.02 * c(1, 2, 4, 8, 16, 32, 64), 2) + 0.05),
+        data.frame(type = 'blank', sample.name = NA, dilution = NA, conc = NA, OD = c(0.05, 0.05)),
+        data.frame(type = 'sample', sample.name = samples$name, dilution = samples$dilution, conc = NA,
+                   OD = samples$od + 0.05))))
+    r <- calculate(data, 'LRM', linear = TRUE)
+    a <- assess_samples(r$result, r$calibration_range, r$quality$criteria)
+    tabs <- LinearityApp:::sample_tables(a, r$quality$criteria, 'en')
+    expect_equal(paste(tabs$replicates$Sample, tabs$replicates$DF), c('A 2', 'A 4', 'A 8', 'B 2'))
+    expect_equal(tabs$replicates$Precision[3:4], rep('No result (Below)', 2))
+    # the dilutions compared are those with a value; the third is listed with the reason
+    expect_equal(tabs$dilution$DF, '2, 4')
+    detail <- tabs$dilution_detail
+    expect_equal(detail$DF, c('2', '4', '8'))
+    expect_equal(detail[[3]], c('2', '2', '2'))
+    expect_equal(detail[[4]], c('2', '2', '0'))
+    expect_equal(detail[[ncol(detail)]][3], 'No result (Below)')
+    expect_true(all(nzchar(detail[[ncol(detail)]][1:2])))
+    ru <- LinearityApp:::sample_tables(a, r$quality$criteria, 'ru')
+    expect_equal(ru$replicates[[ncol(ru$replicates)]][4], 'Нет результата (Ниже)')
 })
 
 test_that('download modules write files', {

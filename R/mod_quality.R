@@ -183,9 +183,13 @@ quality_tables <- function(quality, lang = 'en', highlight = FALSE, rounding = N
                            not_assessable = t('value.not_assessable'))[s$cv.status])
         # The exploratory values (see assess_estimates()) count the wells with a value and give their origin
         estimates <- !is.null(s$sources)
+        # A set measured without a value says why, so that it is not mistaken for a sample not measured
+        none <- !is.na(s$n.quantified) & s$n.quantified == 0
+        flags <- if (is.null(s$flag)) rep(NA_character_, nrow(s)) else s$flag
+        status[none] <- no_value_text(flags[none], estimates, lang)
         samples <- data.frame(as_text(s[id_cols]), s$n, s$n.quantified, conc(s$mean), conc(s$sd),
                               fail(pct_limit(s$cv, s$cv.limit), cv_failed), sprintf('%g', s$cv.limit),
-                              fail(status, cv_failed))
+                              fail(if (highlight) html_escape(status) else status, cv_failed))
         keys <- c(id_keys(id_cols), 'col.count', if (estimates) 'col.n_value' else 'col.n_quant', 'col.mean',
                   'col.sd', 'col.cv', 'col.cv_limit', 'col.precision')
         if (estimates) {
@@ -223,14 +227,6 @@ quality_tables <- function(quality, lang = 'en', highlight = FALSE, rounding = N
                                conc(d$overall[first]),
                                fail(pct_limit(d$cv[first], criteria$dilution_cv), cv_failed),
                                fail(verdict, !d$pass[first]))
-            counts <- function(col) if (col %in% names(d)) as.character(d[[col]]) else rep('', nrow(d))
-            dilution_detail <- name(data.frame(as_text(d[id_cols]), as.character(d$dilution),
-                                               counts('n'), counts('n.quantified'), conc(d$mean), conc(d$overall),
-                                               fail(pct_limit(d$deviation, criteria$dilution_bias),
-                                                    exceeds_limit(d$deviation, criteria$dilution_bias))),
-                                    c(id_keys(id_cols), 'col.df', 'col.count', 'col.n_quant', 'col.mean_replicates',
-                                      'col.mean_dilutions', 'col.deviation_short'))
-            rownames(dilution_detail) <- NULL
         }
         if (!is.null(lost) && all(id_cols %in% names(lost))) {
             empty <- rep('', nrow(lost))
@@ -240,6 +236,26 @@ quality_tables <- function(quality, lang = 'en', highlight = FALSE, rounding = N
         }
         dilution <- name(rows, c(id_keys(id_cols), 'col.df', 'col.mean_dilutions', 'col.cv_between', 'col.pass'))
         rownames(dilution) <- NULL
+
+        # Each dilution of the samples above: the dilutions compared with their deviation, and those
+        # measured but not compared with the reason (no value, or a single dilution with values)
+        x <- dilution_detail_rows(d, lost, quality$samples, key_cols)
+        if (!is.null(x) && all(id_cols %in% names(x))) {
+            exceeds <- x$compared & exceeds_limit(x$deviation, criteria$dilution_bias)
+            deviation <- pct_limit(x$deviation, criteria$dilution_bias)
+            none <- !x$compared & !is.na(x$n.quantified) & x$n.quantified == 0
+            unassessed <- !x$compared & !none & is.na(x$mean)
+            deviation[none] <- no_value_text(x$flag[none], !is.null(quality$samples$sources), lang)
+            deviation[unassessed] <- t('value.not_assessable')
+            if (highlight) deviation[!x$compared] <- html_escape(deviation[!x$compared])
+            counts <- function(v) ifelse(is.na(v), '', as.character(v))
+            dilution_detail <- name(data.frame(as_text(x[id_cols]), as.character(x$dilution),
+                                               counts(x$n), counts(x$n.quantified), conc(x$mean), conc(x$overall),
+                                               fail(deviation, exceeds)),
+                                    c(id_keys(id_cols), 'col.df', 'col.count', 'col.n_quant', 'col.mean_replicates',
+                                      'col.mean_dilutions', 'col.deviation_short'))
+            rownames(dilution_detail) <- NULL
+        }
     }
 
     curve <- NULL
@@ -253,6 +269,29 @@ quality_tables <- function(quality, lang = 'en', highlight = FALSE, rounding = N
 
     list(standards = standards, wells = wells, wells_deviating = wells_deviating, qc = qc, samples = samples,
          dilution = dilution, dilution_detail = dilution_detail, curve = curve)
+}
+
+
+#' Reason Why a Replicate Set Has No Value
+#'
+#' The range status of its wells (see [FLAGS]) without the statuses of the
+#' set and of the sample (`High CV`, `Dilution non-linear`).
+#'
+#' @param flags Flags of the sets (codes separated by `"; "`).
+#' @param estimates `TRUE` for the exploratory values (see
+#'   [assess_estimates()]): "no value" instead of "no result".
+#' @param lang Language code.
+#'
+#' @return Character vector, one text per set, e.g. `"No result (< LLOQ)"`.
+#' @keywords internal
+no_value_text <- function(flags, estimates = FALSE, lang = 'en') {
+    label <- tr(if (estimates) 'summary.no_value' else 'summary.no_result', lang)
+    set_level <- c(FLAGS$ok, FLAGS$high_cv, FLAGS$nonlinear)
+    vapply(as.character(flags), function(f) {
+        codes <- if (is.na(f)) character(0) else strsplit(f, '; ', fixed = TRUE)[[1]]
+        codes <- unique(codes[!codes %in% set_level])
+        if (length(codes) == 0) label else paste0(label, ' (', translate_flags(paste(codes, collapse = '; '), lang), ')')
+    }, '', USE.NAMES = FALSE)
 }
 
 

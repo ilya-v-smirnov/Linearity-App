@@ -28,44 +28,38 @@ NULL
 
 #' Tables of a Sample Assessment
 #'
-#' Only the technical replicate sets with a value (`n.quantified > 0`: a
-#' value within the accepted range for the sample result, any value for the
-#' exploratory values) are shown; a sample whose dilutions cannot be compared
-#' is listed only when one of its sets has a value. The assessment itself is
-#' not changed.
+#' Every technical replicate set is shown: a set without a value (no well
+#' within the accepted range for the sample result, no value from the curve
+#' for the exploratory values) says why in its precision, so that a sample
+#' measured without a result is not mistaken for a sample not measured. The
+#' dilutions not compared are listed in the details with the reason (see
+#' [dilution_detail_rows()]). A sample whose dilutions cannot be compared is
+#' listed among the dilutions only when one of its sets has a value. The
+#' assessment itself is not changed.
 #'
 #' @param assessment Output of [assess_samples()] or [assess_estimates()].
 #' @param criteria See [qc_criteria()].
 #' @param lang Language code.
 #' @param highlight,rounding See [quality_tables()].
 #'
-#' @return A list with `replicates` (`NULL` when no set has a value),
-#'   `dilution` (one row per sample; `NULL` when no sample with a value is
-#'   measured at two or more dilutions), `dilution_detail` (one row per
-#'   sample and dilution compared, see [quality_tables()]) and `hidden` (the
-#'   sets left out: their number `n` and the names of their samples, or
-#'   `NULL` for none); `NULL` without an assessment.
+#' @return A list with `replicates` (one row per set), `dilution` (one row per
+#'   sample; `NULL` when no sample with a value is measured at two or more
+#'   dilutions) and `dilution_detail` (one row per sample and dilution, see
+#'   [quality_tables()]); `NULL` without an assessment.
 #' @keywords internal
 sample_tables <- function(assessment, criteria, lang = 'en', highlight = FALSE, rounding = NULL) {
-    if (is.null(assessment) || is.null(assessment$samples)) return(NULL)
-    all_sets <- assessment$samples
-    with_value <- all_sets$n.quantified > 0
-    samples <- all_sets[with_value, , drop = FALSE]
+    if (is.null(assessment) || is.null(assessment$samples) || nrow(assessment$samples) == 0) return(NULL)
+    samples <- assessment$samples
+    with_value <- samples[samples$n.quantified > 0, , drop = FALSE]
     lost <- assessment$dilution_na
     if (!is.null(lost)) {
-        lost <- lost[row_keys(lost, names(lost)) %in% row_keys(samples, names(lost)), , drop = FALSE]
+        lost <- lost[row_keys(lost, names(lost)) %in% row_keys(with_value, names(lost)), , drop = FALSE]
         if (nrow(lost) == 0) lost <- NULL
     }
-    tables <- quality_tables(list(samples = if (nrow(samples) > 0) samples, dilution = assessment$dilution,
-                                  dilution_na = lost, criteria = criteria),
+    tables <- quality_tables(list(samples = samples, dilution = assessment$dilution, dilution_na = lost,
+                                  criteria = criteria),
                              lang, highlight = highlight, rounding = rounding)
-    hidden <- NULL
-    if (any(!with_value)) {
-        names <- if ('sample.name' %in% names(all_sets)) unique(as.character(all_sets$sample.name[!with_value]))
-        hidden <- list(n = sum(!with_value), samples = names)
-    }
-    list(replicates = tables$samples, dilution = tables$dilution, dilution_detail = tables$dilution_detail,
-         hidden = hidden)
+    list(replicates = tables$samples, dilution = tables$dilution, dilution_detail = tables$dilution_detail)
 }
 
 
@@ -147,23 +141,16 @@ mod_summary_server <- function(id, lang, curve, rounding) {
         empty_state <- function(key = 'summary.no_samples') {
             shiny::div(class = 'empty-state', shiny::icon('vials', class = 'fa-2x'), shiny::p(t(key)))
         }
-        # The table of the replicates, then the dilutions when a sample is measured at several; the sets
-        # without a value are left out (see sample_tables()), and a note says which
+        # The table of the replicates (every set, those without a value with the reason, see sample_tables()),
+        # then the dilutions when a sample is measured at several
         tables_ui <- function(x, prefix) {
             if (is.null(x)) return(empty_state())
-            if (is.null(x$replicates)) return(empty_state(paste0('summary.none_', prefix)))
             cr <- criteria()
-            hidden <- x$hidden
             shiny::tagList(
                 shiny::h5(class = 'mt-2', with_tooltip(t('summary.replicates_table'),
                                                        t('summary.replicates_help', cv = cr$sample_cv,
                                                          cv_edge = cr$sample_cv_edge))),
                 shiny::tableOutput(ns(paste0(prefix, '_replicates'))),
-                if (!is.null(hidden)) {
-                    shiny::p(class = 'text-muted small',
-                             t(paste0('summary.hidden_', prefix), n = hidden$n,
-                               samples = paste(hidden$samples, collapse = ', ')))
-                },
                 if (!is.null(x$dilution)) {
                     shiny::tagList(shiny::h5(class = 'mt-4', with_tooltip(t('summary.dilution_table'),
                                                                           t('summary.dilution_table_help',

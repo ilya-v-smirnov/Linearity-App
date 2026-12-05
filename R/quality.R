@@ -732,6 +732,72 @@ dilution_not_assessable <- function(samples, dilution, key_cols) {
 }
 
 
+#' Dilutions of the Samples Compared, Row by Row
+#'
+#' The rows of [dilution_linearity()], then, for the same samples and those of
+#' [dilution_not_assessable()], the dilutions measured but not compared: those
+#' without a value and, for a sample with a single dilution with values, that
+#' dilution too. Without them a dilution measured below the range could not be
+#' told from a dilution not measured.
+#'
+#' @param dilution Output of [dilution_linearity()], or `NULL`.
+#' @param dilution_na Output of [dilution_not_assessable()], or `NULL`.
+#' @param samples Technical replicate sets (see [summarise_samples()]), or
+#'   `NULL` for the rows of `dilution` only.
+#' @param key_cols Columns identifying a sample.
+#'
+#' @return A data.frame with the `key_cols`, `dilution`, `n`, `n.quantified`,
+#'   `mean`, `overall`, `deviation` (`NA` for the dilutions not compared),
+#'   `flag` (the flags of the sets at a dilution not compared) and `compared`;
+#'   the samples in the order of `dilution`, then of `dilution_na`, each by
+#'   increasing dilution. `NULL` for no row.
+#' @keywords internal
+dilution_detail_rows <- function(dilution, dilution_na, samples, key_cols) {
+    pick <- function(x, col, default) if (col %in% names(x)) x[[col]] else rep(default, nrow(x))
+    rows <- NULL
+    if (!is.null(dilution) && nrow(dilution) > 0) {
+        rows <- dilution[key_cols]
+        rows$dilution <- dilution$dilution
+        rows$n <- pick(dilution, 'n', NA_integer_)
+        rows$n.quantified <- pick(dilution, 'n.quantified', NA_integer_)
+        rows$mean <- dilution$mean
+        rows$overall <- dilution$overall
+        rows$deviation <- dilution$deviation
+        rows$flag <- NA_character_
+        rows$compared <- TRUE
+    }
+    order_keys <- unique(c(if (!is.null(dilution)) row_keys(dilution, key_cols),
+                           if (!is.null(dilution_na)) row_keys(dilution_na, key_cols)))
+    if (!is.null(samples) && length(order_keys) > 0 && all(c(key_cols, 'dilution') %in% names(samples))) {
+        s <- samples[row_keys(samples, key_cols) %in% order_keys, , drop = FALSE]
+        done <- if (!is.null(rows)) row_keys(rows, c(key_cols, 'dilution')) else character(0)
+        s <- s[!row_keys(s, c(key_cols, 'dilution')) %in% done, , drop = FALSE]
+        if (nrow(s) > 0) {
+            group <- row_keys(s, c(key_cols, 'dilution'))
+            extra <- do.call(rbind, lapply(split(seq_len(nrow(s)), factor(group, levels = unique(group))), function(i) {
+                out <- s[i[1], c(key_cols, 'dilution'), drop = FALSE]
+                means <- s$mean[i][!is.na(s$mean[i])]
+                flags <- pick(s, 'flag', NA_character_)[i]
+                flags <- unique(unlist(strsplit(flags[!is.na(flags)], '; ', fixed = TRUE)))
+                out$n <- as.integer(sum(pick(s, 'n', NA_integer_)[i]))
+                out$n.quantified <- as.integer(sum(pick(s, 'n.quantified', NA_integer_)[i]))
+                out$mean <- if (length(means) > 0) mean(means) else NA_real_
+                out$overall <- NA_real_
+                out$deviation <- NA_real_
+                out$flag <- if (length(flags) > 0) paste(flags, collapse = '; ') else NA_character_
+                out$compared <- FALSE
+                out
+            }))
+            rows <- if (is.null(rows)) extra else rbind(rows, extra)
+        }
+    }
+    if (is.null(rows) || nrow(rows) == 0) return(NULL)
+    rows <- rows[order(match(row_keys(rows, key_cols), order_keys), rows$dilution), , drop = FALSE]
+    rownames(rows) <- NULL
+    rows
+}
+
+
 #' Agreement Between Dilutions for Each Well
 #'
 #' @param result Well-level sample results.

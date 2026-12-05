@@ -22,18 +22,19 @@ sample_tables(
 \item{highlight, rounding}{See \code{\link[=quality_tables]{quality_tables()}}.}
 }
 \value{
-A list with \code{replicates} (\code{NULL} when no set has a value),
-\code{dilution} (one row per sample; \code{NULL} when no sample with a value is
-measured at two or more dilutions), \code{dilution_detail} (one row per
-sample and dilution compared, see \code{\link[=quality_tables]{quality_tables()}}) and \code{hidden} (the
-sets left out: their number \code{n} and the names of their samples, or
-\code{NULL} for none); \code{NULL} without an assessment.
+A list with \code{replicates} (one row per set), \code{dilution} (one row per
+sample; \code{NULL} when no sample with a value is measured at two or more
+dilutions) and \code{dilution_detail} (one row per sample and dilution, see
+\code{\link[=quality_tables]{quality_tables()}}); \code{NULL} without an assessment.
 }
 \description{
-Only the technical replicate sets with a value (\code{n.quantified > 0}: a
-value within the accepted range for the sample result, any value for the
-exploratory values) are shown; a sample whose dilutions cannot be compared
-is listed only when one of its sets has a value. The assessment itself is
-not changed.
+Every technical replicate set is shown: a set without a value (no well
+within the accepted range for the sample result, no value from the curve
+for the exploratory values) says why in its precision, so that a sample
+measured without a result is not mistaken for a sample not measured. The
+dilutions not compared are listed in the details with the reason (see
+\code{\link[=dilution_detail_rows]{dilution_detail_rows()}}). A sample whose dilutions cannot be compared is
+listed among the dilutions only when one of its sets has a value. The
+assessment itself is not changed.
 }
 \keyword{internal}

@@ -368,6 +368,18 @@ test_that('a value next to its verdict is never shown equal to the limit it is n
     expect_equal(quality_tables(list(samples = s), 'en')$samples[['CV, %']], sprintf('%.1f', s$cv))
 })
 
+test_that('a replicate set without a value gives the range status of its wells', {
+    s <- data.frame(sample.name = c('A', 'B', 'C'), dilution = 1, n = 2, n.quantified = c(0, 0, 0),
+                    mean = NA_real_, sd = NA_real_, cv = NA_real_, cv.limit = 20, cv.status = 'not_assessable',
+                    flag = c('OD <= blank', 'High CV; Dilution non-linear; > ULOQ', NA))
+    expect_equal(quality_tables(list(samples = s), 'en')$samples$Precision,
+                 c('No result (OD <= blank)', 'No result (Above)', 'No result'))
+    expect_equal(quality_tables(list(samples = s), 'en', highlight = TRUE)$samples$Precision[1],
+                 'No result (OD &lt;= blank)')
+    s$sources <- '2 Subst'
+    expect_equal(quality_tables(list(samples = s), 'en')$samples[['Precision']][3], 'No value')
+})
+
 test_that('quality tables and summary are translated', {
     qc <- data.frame(id = 'QC-M', nominal = 10, od = 0.2)
     samples <- data.frame(name = c('A', 'A'), dilution = c(1, 2), od = c(0.4, 0.2))
