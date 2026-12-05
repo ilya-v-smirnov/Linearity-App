@@ -787,8 +787,12 @@ test_that('a rejected calibration gives exploratory values and no accepted range
 test_that('sample and QC results show the OD as measured, before the blank is subtracted', {
     data <- load_sample('griess')
     r <- calculate(data, 'LRM')
-    expect_equal(r$result$OD, round(data$OD[data$type == 'sample'], 4))
+    expect_equal(r$result$OD, data$OD[data$type == 'sample'])
     expect_gt(r$nc_value, 0)
+    # both at full precision: a signal just above the background stays positive
+    expect_equal(r$result$OD.corrected, r$result$OD - r$nc_value)
+    data$OD[data$type == 'sample'][1] <- r$nc_value + 4e-5
+    expect_equal(calculate(data, 'LRM')$result$OD.corrected[1], 4e-5, tolerance = 1e-9)
     expect_false('.od_raw' %in% c(names(r$result), names(r$standard_data)))
 })
 

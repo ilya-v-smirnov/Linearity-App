@@ -22,8 +22,11 @@ assess_samples(
 per technical replicate set (see \code{\link[=replicate_groups]{replicate_groups()}}).}
 }
 \value{
-A list with \code{samples} (see \code{\link[=summarise_samples]{summarise_samples()}}), \code{dilution} (see
-\code{\link[=dilution_linearity]{dilution_linearity()}}), \code{dilution_na} (see \code{\link[=dilution_not_assessable]{dilution_not_assessable()}}),
+A list with \code{samples} (see \code{\link[=summarise_samples]{summarise_samples()}}), \code{sets} (the
+technical replicate sets, one per sample and dilution, whatever
+\code{group_vars}: the dilutions measured, see \code{\link[=dilution_detail_rows]{dilution_detail_rows()}}),
+\code{dilution} (see \code{\link[=dilution_linearity]{dilution_linearity()}}), \code{dilution_na} (see
+\code{\link[=dilution_not_assessable]{dilution_not_assessable()}}),
 \code{included} (see \code{\link[=included_wells]{included_wells()}}, in the order of \code{result}) and
 \code{warnings} (list of messages).
 }

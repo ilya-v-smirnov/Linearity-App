@@ -184,11 +184,14 @@ test_that('dilution linearity is checked across dilutions of a sample', {
     # wells behind each mean, also in the table
     expect_equal(d$n, c(1, 1, 1, 1))
     expect_equal(d$n.quantified, c(1, 1, 1, 1))
-    # one row per sample: the dilutions compared, the mean over them, the CV between them and the verdict
+    # one row per sample: the dilutions measured and compared, the mean over them, the CV between them and the
+    # verdict
     tabs <- quality_tables(r$quality, 'en')
-    expect_equal(names(tabs$dilution), c('Sample', 'DF', 'Mean over dilutions', 'CV.between', 'Accepted'))
+    expect_equal(names(tabs$dilution), c('Sample', 'Measured dilutions', 'Compared dilutions', 'Mean over dilutions',
+                                         'CV.between', 'Accepted'))
     expect_equal(tabs$dilution$Sample, c('A', 'B'))
-    expect_equal(tabs$dilution$DF, c('2–4 (2)', '2–4 (2)'))
+    expect_equal(tabs$dilution[['Measured dilutions']], c('2–4 (2)', '2–4 (2)'))
+    expect_equal(tabs$dilution[['Compared dilutions']], c('2', '2'))
     # the dilutions as a range with their number, whatever their order and count
     expect_equal(LinearityApp:::dilution_range(c(1000, 10, 100, 50)), '10–1000 (4)')
     expect_equal(LinearityApp:::dilution_range(c(4, NA, 2, 2)), '2–4 (2)')
@@ -278,6 +281,9 @@ test_that('the rounding shown cannot change the status of a quality control or a
     expect_equal(round_result(r$qc, signif, 3)$recovery, 120)
     expect_equal(round_result(r$qc, round, 1)$recovery, 120)
     expect_null(round_result(NULL))
+    # the report shows the OD with four significant digits
+    expect_equal(round_result(data.frame(OD = 0.30004, OD.corrected = 4.00004e-5))$OD.corrected, 4e-5)
+    expect_equal(round_result(data.frame(OD = 0.30004))$OD, 0.3)
 
     # duplicates of 9.9996 and 13.294: CV 20.001 % fails the limit of 20 %; shown with four significant
     # digits (10 and 13.29) they would pass

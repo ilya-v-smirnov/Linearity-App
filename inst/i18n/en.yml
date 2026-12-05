@@ -71,7 +71,7 @@ rounding:
   to: "Round concentrations to"
   signif: "significant figures"
   round: "decimal places"
-  help: "How concentrations are rounded in the results, the summary, the report and the model parameters. Rounding is applied once, to the final dilution-corrected values. Significant figures keep the same relative precision for any value: 3 gives 0.0123, 1.23, 123 and 12300. Decimal places fix the number of digits after the decimal point: 2 gives 0.01, 1.23 and 123.46; a negative number rounds to tens, hundreds, ... (-1: 123 becomes 120). OD is always shown with 4 decimal places."
+  help: "How concentrations are rounded in the results, the summary, the report and the model parameters. Rounding is applied once, to the final dilution-corrected values. Significant figures keep the same relative precision for any value: 3 gives 0.0123, 1.23, 123 and 12300. Decimal places fix the number of digits after the decimal point: 2 gives 0.01, 1.23 and 123.46; a negative number rounds to tens, hundreds, ... (-1: 123 becomes 120). OD is shown with 4 significant figures. In the Results tables and in their Excel export rounding only changes what is shown: the values, and the cells of the workbook, keep full precision (the cell shows the rounded number, the formula bar the exact one). Excel cannot show fewer digits than the integer part has: there 12345 with 3 significant figures and 123 rounded to tens are shown as integers."
 
 tab:
   template: "Template"
@@ -252,6 +252,8 @@ col:
   precision: "Precision"
   sources: "Value sources"
   df: "DF"
+  df_measured: "Measured dilutions"
+  n_compared: "Compared dilutions"
   mean_replicates: "Mean of replicates"
   mean_dilutions: "Mean over dilutions"
   deviation_short: "Deviation"
@@ -383,7 +385,7 @@ summary:
   tab_infographics: "Infographics"
   dilution_help: "Each line is a sample (its name, date and additional columns) measured at two or more dilutions; its colour and name are in the legend on the right. A point is the mean concentration at a dilution, corrected for the dilution, shown as its deviation (%) from the mean over all dilutions of the sample. The grey band is the allowed deviation (±{bias} %). Solid lines with circles: the dilutions agree. Dashed lines with triangles (also in the legend): a deviation outside the band or a CV between dilutions above {cv} %."
   dilution_table: "Agreement between sample dilutions"
-  dilution_table_help: "One row per sample measured at two or more dilutions (DF: the lowest and highest dilution factors compared, with their number in brackets; each dilution is in the table below). Mean over dilutions: the mean of the dilution-corrected means of the replicates at each dilution. The dilutions agree if the CV between them (CV.between) is at most {cv} % and each dilution deviates from the mean over dilutions by at most ±{bias} %; the verdict names the criterion failed, the deviations are in the table below. Samples with fewer than two dilutions with values are not assessable. A sample is identified by its name, date and additional columns."
+  dilution_table_help: "One row per sample measured at two or more dilutions. Measured dilutions: the lowest and highest dilution factors measured, with their number in brackets; compared dilutions: how many of them have values and are compared (each dilution, with the reason when it is not compared, is in the table below). Mean over dilutions: the mean of the dilution-corrected means of the replicates at each dilution compared. The dilutions agree if the CV between them (CV.between) is at most {cv} % and each dilution deviates from the mean over dilutions by at most ±{bias} %; the verdict names the criterion failed, the deviations are in the table below. Samples with fewer than two dilutions with values are not assessable; a sample without a value at any of its dilutions says why. A sample is identified by its name, date and additional columns."
   columns_help: "Additional columns of the data, beyond those of the format, with one value for each sample (e.g. a note on the sample). An unticked column is left out of the tables on this page and of the download; the report keeps it. Columns whose values differ within a sample tell its rows apart and are always shown."
   columns_fixed: "Always shown (they tell the rows of a sample apart): {columns}"
   dilution_detail: "Deviations of dilutions"

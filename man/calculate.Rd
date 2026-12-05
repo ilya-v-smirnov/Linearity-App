@@ -163,10 +163,11 @@ The background is the arithmetic mean of the wells of the chosen roles
 control are kept apart. Columns \code{well} and \code{id} are kept in the results
 when they contain values.
 
-Concentrations and recoveries are kept at full precision, so that the
-rounding chosen for display cannot change the assessment of the quality
-controls and the samples; tables round them for display and export (see
-\code{\link[=round_result]{round_result()}}).
+Optical densities, concentrations and recoveries are kept at full
+precision, so that the rounding chosen for display cannot change the
+assessment of the quality controls and the samples; the tables only show
+them rounded (see \code{\link[=value_formats]{value_formats()}}), and the text of the report rounds them
+(see \code{\link[=round_result]{round_result()}}).
 }
 \description{
 Subtracts the background, fits the calibration curve OD = f(conc) on the

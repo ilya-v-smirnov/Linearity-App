@@ -11,8 +11,9 @@ dilution_detail_rows(dilution, dilution_na, samples, key_cols)
 
 \item{dilution_na}{Output of \code{\link[=dilution_not_assessable]{dilution_not_assessable()}}, or \code{NULL}.}
 
-\item{samples}{Technical replicate sets (see \code{\link[=summarise_samples]{summarise_samples()}}), or
-\code{NULL} for the rows of \code{dilution} only.}
+\item{samples}{Technical replicate sets, one per sample and dilution
+(\code{sets} of \code{\link[=assess_samples]{assess_samples()}}), or \code{NULL} for the rows of \code{dilution}
+only.}
 
 \item{key_cols}{Columns identifying a sample.}
 }

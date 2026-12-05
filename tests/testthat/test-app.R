@@ -298,6 +298,9 @@ test_that('a sample planned at several dilutions is listed among them, also with
     # A with a single dilution with a value; B, planned at two dilutions, without any value says why
     expect_equal(tabs$dilution$Sample, c('A', 'B'))
     expect_equal(tabs$dilution$Accepted, c('Not assessable', 'No result (Below)'))
+    # both measured at two dilutions, none compared: told apart from a sample measured at one dilution
+    expect_equal(tabs$dilution[['Measured dilutions']], c('2–4 (2)', '2–4 (2)'))
+    expect_equal(tabs$dilution[['Compared dilutions']], c('0', '0'))
     # every dilution in the details: those without a value with the reason
     expect_equal(tabs$dilution_detail$Sample, c('A', 'A', 'B', 'B'))
     expect_equal(tabs$dilution_detail$DF, c('2', '4', '2', '4'))
@@ -309,6 +312,15 @@ test_that('a sample planned at several dilutions is listed among them, also with
                                          r$quality$criteria, 'en')
     expect_equal(nrow(none$replicates), 2)
     expect_equal(none$dilution$Accepted, 'No result (Below)')
+    expect_equal(none$dilution[['Compared dilutions']], '0')
+    expect_equal(none$dilution_detail$DF, c('2', '4'))
+    # grouped without the dilution: the dilutions measured are still listed, each with the reason
+    grouped <- assess_samples(r$result, r$calibration_range, r$quality$criteria, 'sample.name')
+    expect_false('dilution' %in% names(grouped$samples))
+    g <- LinearityApp:::sample_tables(grouped, r$quality$criteria, 'en')
+    expect_equal(g$dilution[['Measured dilutions']], c('2–4 (2)', '2–4 (2)'))
+    expect_equal(paste(g$dilution_detail$Sample, g$dilution_detail$DF), c('A 2', 'A 4', 'B 2', 'B 4'))
+    expect_equal(g$dilution_detail[[ncol(g$dilution_detail)]], c('', rep('No result (Below)', 3)))
     # highlighted for the page: the reason is escaped
     marked <- LinearityApp:::sample_tables(a, r$quality$criteria, 'en', highlight = TRUE)
     expect_match(marked$dilution[[ncol(marked$dilution)]][2], 'No result (Below)', fixed = TRUE)
@@ -329,8 +341,9 @@ test_that('a dilution without a value stays in the summary and its export', {
     tabs <- LinearityApp:::sample_tables(a, r$quality$criteria, 'en')
     expect_equal(paste(tabs$replicates$Sample, tabs$replicates$DF), c('A 2', 'A 4', 'A 8', 'B 2'))
     expect_equal(tabs$replicates$Precision[3:4], rep('No result (Below)', 2))
-    # the dilutions compared are those with a value; the third is listed with the reason
-    expect_equal(tabs$dilution$DF, '2–4 (2)')
+    # the dilutions compared are those with a value; the third is measured and listed with the reason
+    expect_equal(tabs$dilution[['Measured dilutions']], '2–8 (3)')
+    expect_equal(tabs$dilution[['Compared dilutions']], '2')
     detail <- tabs$dilution_detail
     expect_equal(detail$DF, c('2', '4', '8'))
     expect_equal(detail[[3]], c('2', '2', '2'))
@@ -624,27 +637,65 @@ test_that('results module shows quality controls', {
     })
 })
 
-test_that('the rounding changes the cells of the results, not the calculation', {
+test_that('the rounding changes what the cells show, not the values', {
     curve <- fake_curve()
     r <- shiny::isolate(curve$result())
-    r$qc <- data.frame(id = 'QC-M', nominal = 10, conc = 12.004, recovery = 120.04, OD = 0.3, flag = 'OK')
+    r$qc <- data.frame(id = 'QC-M', nominal = 10, conc = 12.004, recovery = 120.04, OD = 0.30004, flag = 'OK')
     r$result$conc <- r$result$conc + 1e-4
+    r$result$OD.corrected <- 4e-5
     exact <- r$result$conc
     curve$result <- shiny::reactive(r)
     rounding <- shiny::reactiveVal(list(fun = signif, par = 3))
+    # the number format of each cell of a column of a sheet
+    formats <- function(path, sheet, column) {
+        wb <- openxlsx::loadWorkbook(path)
+        names <- names(readxl::read_excel(path, sheet = sheet))
+        styles <- Filter(function(s) s$sheet == sheet && match(column, names) %in% s$cols, wb$styleObjects)
+        unique(vapply(styles, function(s) s$style$numFmt$formatCode, ''))
+    }
     shiny::testServer(LinearityApp:::mod_results_server,
                       args = list(lang = 'en', curve = curve, rounding = rounding), {
-        qc_cell <- function() readxl::read_excel(output$download, sheet = 'Quality controls')
-        expect_equal(qc_cell()$C, 12)
-        expect_equal(qc_cell()$Rec, 120)
-        expect_equal(sort(session$returned()$C), sort(signif(exact, 3)))
-        rounding(list(fun = signif, par = 5))
+        path <- output$download
+        qc_cell <- readxl::read_excel(path, sheet = 'Quality controls')
+        cells <- readxl::read_excel(path, sheet = 'Results')
+        # the cells keep the values at full precision...
+        expect_equal(qc_cell$C, 12.004)
+        expect_equal(qc_cell$Rec, 120.04)
+        expect_equal(qc_cell$OD, 0.30004)
+        expect_equal(sort(cells$C), sort(exact))
+        expect_equal(unique(cells$OD.net), 4e-5)
+        expect_equal(sort(session$returned()$C), sort(exact))
+        # ...and show them rounded: the OD to four significant digits, the concentrations as chosen
+        expect_equal(formats(path, 'Quality controls', 'OD'), '0.0000')
+        expect_equal(formats(path, 'Quality controls', 'C'), '0.0')
+        expect_equal(formats(path, 'Quality controls', 'Rec'), '0.0')
+        # a signal just above the background reads 4.000E-05, not 0.0000
+        expect_equal(formats(path, 'Results', 'OD.net'), '0.000E+00')
+        rounding(list(fun = round, par = 2))
         session$flushReact()
-        expect_equal(qc_cell()$C, 12.004)
-        expect_equal(sort(session$returned()$C), sort(signif(exact, 5)))
+        path <- output$download
+        expect_equal(readxl::read_excel(path, sheet = 'Quality controls')$C, 12.004)
+        expect_equal(formats(path, 'Quality controls', 'C'), '0.00')
+        # the table on the screen rounds the same way
+        defs <- output$qc_table
+        expect_match(defs, 'toFixed(n)', fixed = TRUE)
         # the result itself keeps full precision
         expect_equal(shiny::isolate(curve$result())$result$conc, exact)
     })
+})
+
+test_that('the formats show the significant digits, e-notation at the extremes', {
+    excel_formats <- LinearityApp:::excel_formats
+    expect_equal(excel_formats(c(0.10004, 4e-4, 1.2345, 0.99996, 0, 12345, 4e-5, 2e5, NA), 'signif', 4),
+                 c('0.0000', '0.0000000', '0.000', '0.000', '0.000', '0', '0.000E+00', '0.000E+00', NA))
+    expect_equal(excel_formats(c(1.5, NA, 120.04), 'round', c(2, 2, 0)), c('0.00', NA, '0'))
+    expect_equal(excel_formats(123, 'round', -1), '0')
+    expect_equal(LinearityApp:::signif_decimals(c(0.001, 1000, 0.1, 0), 3), c(5L, 0L, 3L, 2L))
+    formats <- LinearityApp:::value_formats(data.frame(OD = 1, OD.corrected = 1, conc = 1, recovery = c(1, 2),
+                                                       .digits = c(1, 2)), round, 2)
+    expect_equal(formats$OD, list(fun = 'signif', digits = 4L))
+    expect_equal(formats$conc, list(fun = 'round', digits = 2))
+    expect_equal(formats$recovery$digits, c(1L, 2L))
 })
 
 test_that('results are ordered by well, columns are chosen and exported to Excel', {
@@ -1099,16 +1150,25 @@ test_that('no background subtraction is an explicit choice; an unavailable backg
     })
 })
 
-test_that('very small and very large concentrations are shown in e-notation', {
+test_that('the interactive table rounds what it shows, not the values', {
     table <- data.frame(well = c('A1', 'A2'), conc = c(0.0000541, 2.5), conc.lower = c(1e-6, 2), OD = c(0.06, 0.2),
-                        flag = 'OK')
-    defs <- LinearityApp:::results_datatable(table, 'en')$x$options$columnDefs
+                        Rec = c(101, 120.04), flag = 'OK')
+    formats <- list(conc = list(fun = 'signif', digits = 3), conc.lower = list(fun = 'signif', digits = 3),
+                    OD = list(fun = 'signif', digits = 4L), Rec = list(fun = 'round', digits = c(1L, 2L)))
+    widget <- LinearityApp:::results_datatable(table, 'en', formats = formats)
+    expect_equal(widget$x$data$conc, table$conc)
+    defs <- widget$x$options$columnDefs
     render <- Filter(function(d) !is.null(d$render), defs)
-    expect_length(render, 1)
-    # conc and conc.lower (0-based), not the OD
-    expect_equal(unlist(render[[1]]$targets), c(1, 2))
-    expect_match(render[[1]]$render, 'toExponential', fixed = TRUE)
-    # no concentrations: nothing to render
+    # conc, conc.lower, OD and Rec (0-based)
+    expect_equal(vapply(render, function(d) d$targets, 0), c(1, 2, 3, 4))
+    expect_match(render[[1]]$render, 'toExponential(n - 1)', fixed = TRUE)
+    expect_match(render[[3]]$render, 'n = 4;', fixed = TRUE)
+    # the decimals of the recovery differ between the rows: read from a hidden column
+    expect_match(render[[4]]$render, 'Number(row[7])', fixed = TRUE)
+    expect_equal(widget$x$data$.digits.Rec, c(1L, 2L))
+    hidden <- Filter(function(d) isFALSE(d$visible), defs)
+    expect_equal(unlist(hidden[[1]]$targets), c(6, 7))
+    # no formats: nothing to render
     defs <- LinearityApp:::results_datatable(data.frame(well = 'A1', OD = 0.1), 'en')$x$options$columnDefs
     expect_length(Filter(function(d) !is.null(d$render), defs), 0)
 })

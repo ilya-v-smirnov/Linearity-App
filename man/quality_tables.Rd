@@ -14,8 +14,9 @@ quality_tables(
 }
 \arguments{
 \item{quality}{The \code{quality} element of \code{\link[=calculate]{calculate()}}, or a list with the
-same elements (e.g. \code{samples}, \code{dilution} and \code{dilution_na} from
-\code{\link[=assess_samples]{assess_samples()}} or \code{\link[=assess_estimates]{assess_estimates()}}).}
+same elements (e.g. \code{samples}, \code{sets}, \code{dilution} and \code{dilution_na} from
+\code{\link[=assess_samples]{assess_samples()}} or \code{\link[=assess_estimates]{assess_estimates()}}); without \code{sets} the
+dilutions measured are read from \code{samples}.}
 
 \item{lang}{Language code.}
 
@@ -39,8 +40,9 @@ told apart by them.}
 A named list of data.frames (\code{standards}, \code{wells},
 \code{wells_deviating}, \code{qc}, \code{samples}, \code{dilution}, \code{dilution_detail},
 \code{curve}); absent parts are \code{NULL}. \code{dilution} has one row per sample (the
-dilutions compared, the mean over them, the CV between them and the
-verdict with the criterion failed) and \code{dilution_detail} one row per
+dilutions measured, as a range with their number, and the number
+compared, the mean over them, the CV between them and the verdict with
+the criterion failed) and \code{dilution_detail} one row per
 sample and dilution (the mean of the replicates, the mean over the
 dilutions and the deviation from it). The standards are sorted by decreasing concentration.
 \code{wells} has the wells of every standard level against the plan (planned,

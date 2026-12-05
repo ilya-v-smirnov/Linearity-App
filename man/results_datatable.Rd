@@ -4,7 +4,7 @@
 \alias{results_datatable}
 \title{Interactive Result Table}
 \usage{
-results_datatable(table, lang, page_length = 25)
+results_datatable(table, lang, page_length = 25, formats = NULL)
 }
 \arguments{
 \item{table}{Result table (see \code{\link[=order_result]{order_result()}}) with translated flags.}
@@ -12,15 +12,19 @@ results_datatable(table, lang, page_length = 25)
 \item{lang}{Language code.}
 
 \item{page_length}{Rows per page.}
+
+\item{formats}{Display formats named by the column names of \code{table} (see
+\code{\link[=value_formats]{value_formats()}}); \code{NULL} shows the values as they are.}
 }
 \value{
 A DT widget.
 }
 \description{
 Wells are sorted in the order of the plate rather than alphabetically, and
-flags are coloured like the infographic of the flags above the table.
-Concentrations below 1e-4 or from 1e5 in absolute value are shown in
-e-notation (\code{5.41e-5} instead of \code{0.0000541}); the table keeps the numbers,
-so that sorting and filtering are not affected.
+flags are coloured like the infographic of the flags above the table. The
+table keeps the numbers at full precision, so that sorting and filtering
+work on the exact values; the cells show them rounded (see
+\code{\link[=value_formats]{value_formats()}}): \code{0.0000541} with three significant digits reads
+\code{5.41e-5}.
 }
 \keyword{internal}

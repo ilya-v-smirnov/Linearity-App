@@ -2,7 +2,7 @@
 % Please edit documentation in R/aggregate.R
 \name{round_result}
 \alias{round_result}
-\title{Round a Result Table for Display and Export}
+\title{Round a Result Table for the Report}
 \usage{
 round_result(result, round_fun = signif, round_par = 3, bias_limit = NULL)
 }
@@ -10,8 +10,9 @@ round_result(result, round_fun = signif, round_par = 3, bias_limit = NULL)
 \item{result}{Result or QC table from \code{\link[=calculate]{calculate()}}.}
 
 \item{round_fun, round_par}{Rounding of the concentrations (\code{conc},
-\code{conc.est}, \code{conc.lower}, \code{conc.upper}); the recovery of the quality
-controls is rounded to 0.1 \%.}
+\code{conc.est}, \code{conc.lower}, \code{conc.upper}); the optical densities (\code{OD},
+\code{OD.corrected}) keep \code{\link[=od_digits]{od_digits()}} significant digits and the recovery of
+the quality controls 0.1 \%.}
 
 \item{bias_limit}{Allowed bias (\%) of each quality control, in the order
 of the rows (\code{bias.limit} of the wells of \code{\link[=assess_qc]{assess_qc()}}): a recovery that
@@ -22,8 +23,9 @@ would read as 100 \% +- the limit while it is not gets more decimals (see
 The table with rounded values; \code{NULL} for \code{NULL}.
 }
 \description{
-\code{\link[=calculate]{calculate()}} keeps the concentrations at full precision, on which the
-quality controls and the samples are assessed; the rounding chosen by the
-user applies only to what the tables show and export, so that it cannot
-change a status.
+\code{\link[=calculate]{calculate()}} keeps the optical densities and the concentrations at full
+precision, on which the quality controls and the samples are assessed. The
+report shows its tables as text: they are rounded here, as the interactive
+tables and the workbooks show them (see \code{\link[=value_formats]{value_formats()}}), so that the
+rounding cannot change a status.
 }

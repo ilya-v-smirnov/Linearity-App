@@ -13,10 +13,12 @@
 #' @param by Reactive with the filling direction of the plate (`"column"` or
 #'   `"row"`): the initial order of the wells.
 #' @param rounding Reactive from [mod_rounding_server()]: the rounding of the
-#'   concentrations shown and exported (see [round_result()]).
+#'   concentrations shown in the table and in the cells of the workbook (see
+#'   [value_formats()]); the values themselves keep full precision.
 #'
 #' @return `mod_results_server()` returns a reactive with the translated result
-#'   table, with the short column names (see [column_abbreviations()]).
+#'   table at full precision, with the short column names (see
+#'   [column_abbreviations()]).
 #' @name mod_results
 #' @keywords internal
 NULL
@@ -55,51 +57,75 @@ order_result <- function(result, by = 'column') {
 }
 
 
-#' Concentration Columns of the Interactive Tables
+#' Display of the Numbers of an Interactive Table
 #'
-#' Columns shown in e-notation when their values are very small or very large
-#' (see [results_datatable()]): the concentrations of the Results step and the
-#' QC.
+#' @param fun `"signif"` or `"round"` (see [value_formats()]).
+#' @param digits Significant digits or decimals of the whole column, or
+#'   `NULL` with `column`.
+#' @param column Index (0-based) of a hidden column with the digits of each
+#'   row.
 #'
-#' @return Character vector.
+#' @return A JavaScript render function: the cell shown rounded, as in the
+#'   workbooks (see [excel_formats()]), with its value kept for sorting and
+#'   filtering.
 #' @keywords internal
-concentration_columns <- function() {
-    full <- c('conc', 'conc.est', 'conc.lower', 'conc.upper', 'nominal')
-    c(full, unname(column_abbreviations()[full]))
+number_render_js <- function(fun, digits = NULL, column = NULL) {
+    n <- if (is.null(column)) as.character(as.integer(digits)) else sprintf('Number(row[%d])', column)
+    body <- if (fun == 'round') {
+        c('  if (n >= 0) return x.toFixed(n);',
+          '  var f = Math.pow(10, -n);',
+          '  return String(Math.round(x / f) * f);')
+    } else {
+        c('  var v = Number(x.toPrecision(n)), a = Math.abs(v);',
+          '  if (v === 0) return v.toFixed(Math.max(0, n - 1));',
+          '  if (a < 1e-4 || a >= 1e5) return v.toExponential(n - 1);',
+          '  return v.toFixed(Math.max(0, n - 1 - Math.floor(Math.log10(a) + 1e-9)));')
+    }
+    DT::JS(c('function(data, type, row) {',
+             '  if (type !== "display" || data === null || data === "" || isNaN(data)) return data;',
+             sprintf('  var x = Number(data), n = %s;', n),
+             body,
+             '}'))
 }
 
 
 #' Interactive Result Table
 #'
 #' Wells are sorted in the order of the plate rather than alphabetically, and
-#' flags are coloured like the infographic of the flags above the table.
-#' Concentrations below 1e-4 or from 1e5 in absolute value are shown in
-#' e-notation (`5.41e-5` instead of `0.0000541`); the table keeps the numbers,
-#' so that sorting and filtering are not affected.
+#' flags are coloured like the infographic of the flags above the table. The
+#' table keeps the numbers at full precision, so that sorting and filtering
+#' work on the exact values; the cells show them rounded (see
+#' [value_formats()]): `0.0000541` with three significant digits reads
+#' `5.41e-5`.
 #'
 #' @param table Result table (see [order_result()]) with translated flags.
 #' @param lang Language code.
 #' @param page_length Rows per page.
+#' @param formats Display formats named by the column names of `table` (see
+#'   [value_formats()]); `NULL` shows the values as they are.
 #'
 #' @return A DT widget.
 #' @keywords internal
-results_datatable <- function(table, lang, page_length = 25) {
-    col_defs <- list()
-    if ('well' %in% names(table)) {
-        table$.order <- seq_len(nrow(table))
-        well <- match('well', names(table)) - 1
-        hidden <- ncol(table) - 1
-        col_defs <- list(list(targets = well, orderData = hidden),
-                         list(targets = hidden, visible = FALSE, searchable = FALSE))
+results_datatable <- function(table, lang, page_length = 25, formats = NULL) {
+    formats <- formats[intersect(names(formats), names(table))]
+    shown <- names(table)
+    if ('well' %in% shown) table$.order <- seq_len(nrow(table))
+    # Digits that differ between the rows (the recovery) are read from a hidden column
+    for (col in names(formats)) {
+        if (length(formats[[col]]$digits) > 1) table[[paste0('.digits.', col)]] <- formats[[col]]$digits
     }
-    conc <- unname(which(names(table) %in% concentration_columns() & vapply(table, is.numeric, logical(1)))) - 1
-    if (length(conc) > 0) {
-        col_defs <- c(col_defs, list(list(targets = as.list(conc), render = DT::JS(
-            'function(data, type) {',
-            '  if (type !== "display" || data === null || data === "" || isNaN(data)) return data;',
-            '  var x = Number(data), a = Math.abs(x);',
-            '  return x !== 0 && (a < 1e-4 || a >= 1e5) ? x.toExponential() : data;',
-            '}'))))
+    index <- function(col) match(col, names(table)) - 1
+    col_defs <- list()
+    if ('well' %in% shown) col_defs <- list(list(targets = index('well'), orderData = index('.order')))
+    for (col in names(formats)) {
+        f <- formats[[col]]
+        render <- if (length(f$digits) > 1) number_render_js(f$fun, column = index(paste0('.digits.', col)))
+                  else number_render_js(f$fun, f$digits)
+        col_defs <- c(col_defs, list(list(targets = index(col), render = render)))
+    }
+    extra <- setdiff(names(table), shown)
+    if (length(extra) > 0) {
+        col_defs <- c(col_defs, list(list(targets = as.list(index(extra)), visible = FALSE, searchable = FALSE)))
     }
     widget <- DT::datatable(
         table, rownames = FALSE, filter = 'top', selection = 'none', style = 'auto',
@@ -360,13 +386,23 @@ mod_results_server <- function(id, lang, curve, by = shiny::reactive('column'),
     shiny::moduleServer(id, function(input, output, session) {
         ns <- session$ns
 
-        # Rounded for display and export only: the statuses are assessed at full precision
+        # The values at full precision, as the statuses were assessed on them; the formats round only what the
+        # table and the workbook show (see value_formats()), named by the short column names
         shown <- function(tab, bias_limit = NULL) {
+            if (is.null(tab)) return(NULL)
             r <- rounding()
-            abbreviate_columns(order_result(localize_result(round_result(tab, r$fun, r$par, bias_limit), lang), by()))
+            if ('recovery' %in% names(tab)) tab$.digits <- recovery_digits(tab$recovery, bias_limit)
+            out <- order_result(localize_result(tab, lang), by())
+            formats <- value_formats(out, r$fun, r$par)
+            out$.digits <- NULL
+            short <- short_columns(names(out))
+            names(formats) <- short[match(names(formats), names(out))]
+            list(table = abbreviate_columns(out), formats = formats)
         }
-        full <- shiny::reactive(shown(curve$result()$result))
-        qc <- shiny::reactive(shown(curve$result()$qc, curve$result()$quality$qc$wells$bias.limit))
+        full_shown <- shiny::reactive(shown(curve$result()$result))
+        qc_shown <- shiny::reactive(shown(curve$result()$qc, curve$result()$quality$qc$wells$bias.limit))
+        full <- shiny::reactive(full_shown()$table)
+        qc <- shiny::reactive(qc_shown()$table)
 
         # Column choices follow the data: a column unticked by the user stays unticked, the others are
         # shown, also one that comes back (C.est when the exploration is switched on again)
@@ -396,9 +432,9 @@ mod_results_server <- function(id, lang, curve, by = shiny::reactive('column'),
         })
         # Counts of the flags: the same whatever the options for out-of-range samples
         output$flags <- shiny::renderUI(flags_ui(curve$result()$result$flag, lang))
-        output$table <- DT::renderDT(results_datatable(table(), lang))
+        output$table <- DT::renderDT(results_datatable(table(), lang, formats = full_shown()$formats))
         output$legend <- shiny::renderUI(abbreviations_ui(names(table()), lang))
-        output$qc_table <- DT::renderDT(results_datatable(qc(), lang, page_length = 10))
+        output$qc_table <- DT::renderDT(results_datatable(qc(), lang, page_length = 10, formats = qc_shown()$formats))
         output$qc_legend <- shiny::renderUI(abbreviations_ui(names(qc()), lang))
 
         # The quality controls on a sub-tab of their own, only when the plate has some; the sub-tab chosen
@@ -425,11 +461,17 @@ mod_results_server <- function(id, lang, curve, by = shiny::reactive('column'),
                 shiny::req(is.null(curve$export_lock()))
                 sheets <- list(table())
                 names(sheets) <- tr('tab.results', lang)
-                if (!is.null(qc())) sheets[[tr('results.qc', lang)]] <- qc()
+                formats <- list(full_shown()$formats)
+                names(formats) <- names(sheets)
+                if (!is.null(qc())) {
+                    sheets[[tr('results.qc', lang)]] <- qc()
+                    formats[[tr('results.qc', lang)]] <- qc_shown()$formats
+                }
                 # On a sheet of its own: rows under the table would break its import and filters
                 legend <- abbreviations_table(c(names(table()), names(qc())), lang)
                 if (!is.null(legend)) sheets[[tr('abbr.sheet', lang)]] <- legend
-                openxlsx::write.xlsx(sheets, file, rowNames = FALSE, overwrite = TRUE)
+                # The cells keep the values at full precision and show them rounded
+                write_result_xlsx(sheets, formats, file)
             }
         )
 

@@ -57,8 +57,9 @@ NULL
 #' @keywords internal
 sample_tables <- function(assessment, criteria, lang = 'en', highlight = FALSE, rounding = NULL, hide = NULL) {
     if (is.null(assessment) || is.null(assessment$samples) || nrow(assessment$samples) == 0) return(NULL)
-    tables <- quality_tables(list(samples = assessment$samples, dilution = assessment$dilution,
-                                  dilution_na = assessment$dilution_na, criteria = criteria),
+    tables <- quality_tables(list(samples = assessment$samples, sets = assessment$sets,
+                                  dilution = assessment$dilution, dilution_na = assessment$dilution_na,
+                                  criteria = criteria),
                              lang, highlight = highlight, rounding = rounding, hide = hide)
     list(replicates = tables$samples, dilution = tables$dilution, dilution_detail = tables$dilution_detail)
 }

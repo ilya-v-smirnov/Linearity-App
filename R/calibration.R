@@ -800,10 +800,11 @@ get_coef_ci <- function(fit, round_fun = NULL, round_par = NULL) {
 #' control are kept apart. Columns `well` and `id` are kept in the results
 #' when they contain values.
 #'
-#' Concentrations and recoveries are kept at full precision, so that the
-#' rounding chosen for display cannot change the assessment of the quality
-#' controls and the samples; tables round them for display and export (see
-#' [round_result()]).
+#' Optical densities, concentrations and recoveries are kept at full
+#' precision, so that the rounding chosen for display cannot change the
+#' assessment of the quality controls and the samples; the tables only show
+#' them rounded (see [value_formats()]), and the text of the report rounds them
+#' (see [round_result()]).
 #' @export
 #' @examples
 #' path <- system.file('extdata', 'bca_plate.xlsx', package = 'LinearityApp')
@@ -1015,9 +1016,10 @@ calculate <- function(data, model = 'LRM', linear = FALSE, weights = 'none', exc
             flag <- rep(FLAGS$no_background, nrow(rows))
             at_blank_well <- rep(NA, nrow(rows))
         }
+        # Full precision, as the flag was assessed on it: the tables only show them rounded (see value_formats())
         corrected <- rows$OD
-        rows$OD <- round(rows$.od_raw, 4)
-        rows$OD.corrected <- if (bg$empty) NA_real_ else round(corrected, 4)
+        rows$OD <- rows$.od_raw
+        rows$OD.corrected <- if (bg$empty) NA_real_ else corrected
         rows$.od_raw <- NULL
         rows$flag <- flag
         # The signal at or below the background is kept apart from the flag, when it occurs
@@ -1072,7 +1074,7 @@ calculate <- function(data, model = 'LRM', linear = FALSE, weights = 'none', exc
 
     manual <- std$excluded[std$excluded$reason == FLAGS$excluded, , drop = FALSE]
     exclusions <- data.frame(standard = standard_names(manual$conc, level_map), key = manual$.key,
-                             conc = manual$conc, OD = round(manual$OD, 4), reason = manual$comment)
+                             conc = manual$conc, OD = manual$OD, reason = manual$comment)
 
     # With points excluded by the user, the fit on all standards is kept for comparison
     original_fit <- NULL

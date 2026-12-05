@@ -802,8 +802,9 @@ dilution_not_assessable <- function(samples, dilution, key_cols) {
 #'
 #' @param dilution Output of [dilution_linearity()], or `NULL`.
 #' @param dilution_na Output of [dilution_not_assessable()], or `NULL`.
-#' @param samples Technical replicate sets (see [summarise_samples()]), or
-#'   `NULL` for the rows of `dilution` only.
+#' @param samples Technical replicate sets, one per sample and dilution
+#'   (`sets` of [assess_samples()]), or `NULL` for the rows of `dilution`
+#'   only.
 #' @param key_cols Columns identifying a sample.
 #'
 #' @return A data.frame with the `key_cols`, `dilution`, `n`, `n.quantified`,
@@ -907,14 +908,18 @@ well_linearity <- function(result, dilution = NULL, dilution_na = NULL, key_cols
 #' @param group_vars Columns defining a row of the summary; `NULL` for one row
 #'   per technical replicate set (see [replicate_groups()]).
 #'
-#' @return A list with `samples` (see [summarise_samples()]), `dilution` (see
-#'   [dilution_linearity()]), `dilution_na` (see [dilution_not_assessable()]),
+#' @return A list with `samples` (see [summarise_samples()]), `sets` (the
+#'   technical replicate sets, one per sample and dilution, whatever
+#'   `group_vars`: the dilutions measured, see [dilution_detail_rows()]),
+#'   `dilution` (see [dilution_linearity()]), `dilution_na` (see
+#'   [dilution_not_assessable()]),
 #'   `included` (see [included_wells()], in the order of `result`) and
 #'   `warnings` (list of messages).
 #' @export
 assess_samples <- function(result, range = NULL, criteria = qc_criteria(), group_vars = NULL) {
     if (is.null(result) || nrow(result) == 0) {
-        return(list(samples = NULL, dilution = NULL, dilution_na = NULL, included = logical(0), warnings = list()))
+        return(list(samples = NULL, sets = NULL, dilution = NULL, dilution_na = NULL, included = logical(0),
+                    warnings = list()))
     }
     # The technical replicate sets: their precision, and the means compared between dilutions
     sets <- summarise_samples(result, range, criteria)
@@ -946,8 +951,8 @@ assess_samples <- function(result, range = NULL, criteria = qc_criteria(), group
         warnings <- c(warnings, list(lin_message('quality.warn_split', n = split$n,
                                                  columns = paste(split$columns, collapse = ', '))))
     }
-    list(samples = samples, dilution = dilution, dilution_na = dilution_na, included = included_wells(result, criteria),
-         warnings = warnings)
+    list(samples = samples, sets = sets, dilution = dilution, dilution_na = dilution_na,
+         included = included_wells(result, criteria), warnings = warnings)
 }
 
 
@@ -1070,8 +1075,8 @@ assess_qc <- function(qc, range, criteria = qc_criteria()) {
 #'   missing background (the other criteria are assessed on the OD as
 #'   measured and would mislead).
 #'
-#' @return A list with `standards`, `calibration`, `samples`, `dilution`,
-#'   `dilution_na` (see [assess_samples()]), `qc`, `curve` (R2, residual SE, lack-of-fit p) , `accepted` (logical),
+#' @return A list with `standards`, `calibration`, `samples`, `sets`,
+#'   `dilution`, `dilution_na` (see [assess_samples()]), `qc`, `curve` (R2, residual SE, lack-of-fit p) , `accepted` (logical),
 #'   `background` (the status) and `reasons` (list of `lin_message`
 #'   explaining a rejection or warnings).
 #' @keywords internal
@@ -1105,7 +1110,7 @@ assess_run <- function(fit, standards, calibration, result, qc, range, lack_of_f
     # R2 is descriptive: no criterion of the methods is set on it, so it gives no warning
     if (identical(background, 'unavailable')) warnings <- list()
 
-    list(standards = standards, calibration = calibration, samples = samples, dilution = dilution,
-         dilution_na = sample_assessment$dilution_na, qc = qc_assessment, curve = curve, accepted = accepted, background = background, reasons = reasons,
+    list(standards = standards, calibration = calibration, samples = samples, sets = sample_assessment$sets,
+         dilution = dilution, dilution_na = sample_assessment$dilution_na, qc = qc_assessment, curve = curve, accepted = accepted, background = background, reasons = reasons,
          warnings = warnings, criteria = criteria)
 }

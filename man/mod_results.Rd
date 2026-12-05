@@ -27,11 +27,13 @@ mod_results_server(
 \code{"row"}): the initial order of the wells.}
 
 \item{rounding}{Reactive from \code{\link[=mod_rounding_server]{mod_rounding_server()}}: the rounding of the
-concentrations shown and exported (see \code{\link[=round_result]{round_result()}}).}
+concentrations shown in the table and in the cells of the workbook (see
+\code{\link[=value_formats]{value_formats()}}); the values themselves keep full precision.}
 }
 \value{
 \code{mod_results_server()} returns a reactive with the translated result
-table, with the short column names (see \code{\link[=column_abbreviations]{column_abbreviations()}}).
+table at full precision, with the short column names (see
+\code{\link[=column_abbreviations]{column_abbreviations()}}).
 }
 \description{
 The sidebar holds the handling of samples outside the quantification range
