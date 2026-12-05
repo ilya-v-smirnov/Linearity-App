@@ -389,6 +389,16 @@ test_that('UI is built in every language and the language comes from the URL', {
     expect_s3_class(run_app(lang = 'ru'), 'shiny.appobj')
 })
 
+test_that('the page is built once per language', {
+    ui <- LinearityApp:::cached_ui(default_lang = 'ru')
+    ru <- ui(list(QUERY_STRING = ''))
+    expect_identical(ui(list(QUERY_STRING = '?lang=ru')), ru)
+    expect_match(as.character(ru), tr('tab.results', 'ru'), fixed = TRUE)
+    en <- ui(list(QUERY_STRING = '?lang=en'))
+    expect_match(as.character(en), tr('tab.results', 'en'), fixed = TRUE)
+    expect_identical(ui(list(QUERY_STRING = '?lang=en')), en)
+})
+
 test_that('unit choices use the micro sign', {
     units <- LinearityApp:::unit_choices('en')
     expect_equal(units[['ug/ml']], ', μg/ml')

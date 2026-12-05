@@ -13,10 +13,31 @@
 run_app <- function(lang = 'en', ...) {
     lang <- match_lang(lang)
     shiny::shinyApp(
-        ui = function(request) app_ui(request, default_lang = lang),
+        ui = cached_ui(default_lang = lang),
         server = function(input, output, session) app_server(input, output, session, default_lang = lang),
         options = list(...)
     )
+}
+
+
+#' User Interface Built Once per Language
+#'
+#' The page depends on the request only through its language, and building it
+#' takes a noticeable time. The interface is built at the first request in a
+#' language and reused for the next ones, so that opening the page, and
+#' repeated requests such as health checks, do not keep R busy.
+#'
+#' @param default_lang Language used when the URL has no `lang` parameter.
+#'
+#' @return A function of the request that returns the shiny UI.
+#' @keywords internal
+cached_ui <- function(default_lang = 'en') {
+    cache <- new.env(parent = emptyenv())
+    function(request) {
+        lang <- request_lang(request, default_lang)
+        if (is.null(cache[[lang]])) cache[[lang]] <- app_ui(request, default_lang = default_lang)
+        cache[[lang]]
+    }
 }
 
 
