@@ -37,15 +37,16 @@ triplet(4, 10, 'X20')                    # P10, dilution 10
 triplet(5, 10, 'QC-L')
 triplet(6, 10, 'QC-M')
 triplet(7, 10, 'QC-H')
+triplet(8, 10, 'X21')                    # P11, dilution 2
 
 # --- Samples: true concentrations and scenarios ----------------------------------
 samples <- data.frame(
-    name = sprintf('P%02d', 1:10),
+    name = sprintf('P%02d', 1:11),
     group = c('Control', 'Control', 'Treated', 'Control', 'Treated',
-              'Treated', 'Control', 'Control', 'Treated', 'Treated'),
+              'Treated', 'Control', 'Control', 'Treated', 'Treated', 'Control'),
     date = c('02.12.2026', '02.12.2026', '02.12.2026', '02.12.2026', '03.12.2026',
-             '03.12.2026', '03.12.2026', '03.12.2026', '03.12.2026', '03.12.2026'),
-    conc = c(1500, 600, 900, 1200, 2000, 5000, 100, 10, 20000, 36),
+             '03.12.2026', '03.12.2026', '03.12.2026', '03.12.2026', '03.12.2026', '03.12.2026'),
+    conc = c(1500, 600, 900, 1200, 2000, 5000, 100, 10, 20000, 36, 2000),
     case = c('Typical: within range at both dilutions',
              'Typical; one well at 1:10 has no OD (Missing OD)',
              'Typical: within range at both dilutions',
@@ -55,18 +56,19 @@ samples <- data.frame(
              'Within range at 1:2, below LLOQ at 1:10',
              'Below LLOQ at both dilutions, OD <= blank at 1:10',
              'Above the plateau at 1:2 (no solution), above ULOQ at 1:10',
-             'Near LLOQ at 1:2 (edge CV limit), below LLOQ at 1:10')
+             'Near LLOQ at 1:2 (edge CV limit), below LLOQ at 1:10',
+             'One dilution only; one replicate within range, two above ULOQ')
 )
-codes <- data.frame(id = paste0('X', 1:20),
-                    sample = c(1:8, 1:8, 9, 10, 9, 10),
-                    dilution = c(rep(2, 8), rep(10, 8), 2, 2, 10, 10))
+codes <- data.frame(id = paste0('X', 1:21),
+                    sample = c(1:8, 1:8, 9, 10, 9, 10, 11),
+                    dilution = c(rep(2, 8), rep(10, 8), 2, 2, 10, 10, 2))
 
 # --- Optical densities ------------------------------------------------------------
 od <- matrix(NA_real_, 8, 12, dimnames = dimnames(layout))
 std_conc <- standard_series(1000, 2, 8)
 for (k in 1:8) od[k, 1:2] <- measure(od_true(rep(std_conc[k], 2)))
 od[, 3] <- c(measure(rep(blank, 4)), measure(rep(blank + 0.004, 2)), measure(rep(blank + 0.010, 2)))
-for (i in seq_len(nrow(codes))) {
+for (i in which(codes$id != 'X21')) {   # X21 is set below, so the random draws stay as they were
     s <- codes$sample[i]
     well_conc <- samples$conc[s] / codes$dilution[i]
     if (s == 5 && codes$dilution[i] == 2) well_conc <- well_conc * 0.6   # matrix effect
@@ -85,6 +87,7 @@ od[which(layout == 'X16')] <- blank + c(-0.004, 0.002, -0.001)   # P08 at 1:10: 
 od[which(layout == 'X17')] <- c(3.96, 4.00, 3.93)          # P09 at 1:2: reader saturation
 od[which(layout == 'X18')] <- od_true(c(15.7, 15.9, 23.0)) + 0.0075   # P10 at 1:2: spread near LLOQ (default background 0.0575)
 od[which(layout == 'QC-H')][3] <- od_true(600 * 1.3)       # QC-H: one well 30 % high
+od[which(layout == 'X21')] <- od_true(c(880, 1120, 1160))   # P11 at 1:2: one replicate below ULOQ (S1, kept by every exclusion)
 od <- round(od, 3)
 
 # --- Workbook -------------------------------------------------------------------
@@ -101,7 +104,7 @@ openxlsx::writeData(wb, 'QC', qc)
 
 scenarios <- data.frame(
     part = c('Standards', 'Standards', 'Standards', 'Background', 'Background', 'QC',
-             rep('Samples', 10)),
+             rep('Samples', 11)),
     what = c('S1 (1000 pg/mL) near the plateau',
              'S3: second well about 25 % above the first',
              'S8 (7.8 pg/mL): the replicates disagree',
@@ -124,7 +127,8 @@ scenarios <- data.frame(
                  '< LLOQ at 1:10 (not included); result from 1:2',
                  'No result. At 1:10 No solution with the 4PL (below the lower asymptote), OD <= blank with the log-log models. Exploration mode: extrapolation and substitution below the LOD',
                  'No solution at 1:2, > ULOQ at 1:10: no result',
-                 'CV between 20 and 25 % not flagged near LLOQ; < LLOQ at 1:10')
+                 'CV between 20 and 25 % not flagged near LLOQ; < LLOQ at 1:10',
+                 'With the 4PL or 5PL: > ULOQ in 2/3 wells. Result summary, rule for one usable replicate: Report the value gives P11 a result with precision not assessable; Withhold the result gives P11 no result')
 )
 openxlsx::addWorksheet(wb, 'Scenarios')
 openxlsx::writeData(wb, 'Scenarios', scenarios,
