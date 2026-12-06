@@ -148,6 +148,11 @@
 .well-ncc_sample   { background: #ffe599; }
 .well-ncc_standard { background: #f9cb9c; }
 .background-panel { max-width: 720px; }
+.bg-compare-title { margin: 0 0 0.2rem; font-weight: 600; }
+/* The parts of the Background sub-tab, set apart by space */
+.bg-part { margin-bottom: 2rem; }
+.step-view > .bg-part:last-child { margin-bottom: 0; }
+.bg-part > .form-group:last-child, .bg-part > .level-toggles:last-child { margin-bottom: 0; }
 
 /* Tables of wells: a double click on a row excludes or restores the well */
 .dblclick-table tbody tr { cursor: pointer; user-select: none; }

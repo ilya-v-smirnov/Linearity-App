@@ -474,36 +474,56 @@ mod_curve_ui <- function(id, lang) {
         selected = 'curve',
         bslib::nav_panel(
             t('bg.group'), value = 'background', icon = shiny::icon('fill-drip'),
+            # The parts of the tab (choice of the mode, comparison of the roles, wells subtracted, plot, table
+            # of the wells) are set apart by space
             shiny::div(class = 'step-view',
-                       shiny::h5(with_tooltip(t('bg.section'), t('bg.help'))),
-                       # No subtraction is an explicit choice; with subtraction, the roles are ticked and
-                       # single wells are excluded on the plot below
-                       shiny::radioButtons(ns('bg_mode'), NULL, inline = TRUE,
-                                           choices = stats::setNames(c('subtract', 'none'),
-                                                                     c(t('bg.mode_subtract'), t('bg.mode_none')))),
+                       shiny::div(class = 'bg-part',
+                                  shiny::h5(with_tooltip(t('bg.section'), t('bg.help'))),
+                                  # No subtraction is an explicit choice; with subtraction, the roles are ticked
+                                  # and single wells are excluded on the plot below
+                                  shiny::radioButtons(ns('bg_mode'), NULL, inline = TRUE,
+                                                      choices = stats::setNames(c('subtract', 'none'),
+                                                                                c(t('bg.mode_subtract'),
+                                                                                  t('bg.mode_none'))))),
+                       # With two or more background roles on the plate: do they differ? Before the roles are ticked
                        shiny::conditionalPanel(
-                           condition = "input.bg_mode != 'none'", ns = ns,
-                           shiny::checkboxGroupInput(ns('background'), t('bg.roles'), choices = character(0),
-                                                     inline = TRUE)
+                           "output.bg_compare_shown == 'TRUE'", ns = ns,
+                           shiny::div(class = 'bg-part',
+                                      shiny::h6(class = 'bg-compare-title',
+                                                with_tooltip(t('bg.compare_section'), t('bg.compare_help'))),
+                                      shiny::div(class = 'background-panel',
+                                                 shiny::plotOutput(ns('background_compare_plot'), height = '260px',
+                                                                   click = ns('background_compare_click'))),
+                                      shiny::uiOutput(ns('background_compare_notes')))
                        ),
-                       shiny::tableOutput(ns('background_table')),
-                       shiny::uiOutput(ns('background_warning')),
-                       shiny::uiOutput(ns('background_notes')),
-                       shiny::h5(with_tooltip(t('bg.plot_section'), t('bg.click_hint'))),
-                       shiny::div(class = 'background-panel',
-                                  shiny::plotOutput(ns('background_plot'), height = '300px',
-                                                    click = ns('background_click'))),
-                       # Calibrators shown on the plot: hiding the strong ones rescales the OD axis to the blanks
-                       shiny::div(class = 'level-toggles',
-                                  shiny::checkboxGroupInput(ns('bg_levels'),
-                                                            with_tooltip(t('bg.levels_shown'), t('bg.levels_help')),
-                                                            choices = character(0), inline = TRUE)),
-                       shiny::h5(with_tooltip(t('bg.wells_section'), t('bg.table_help'))),
-                       # A double click on a row excludes or restores the well
-                       shiny::div(class = 'dblclick-table', `data-input` = ns('background_dblclick'),
-                                  shiny::tableOutput(ns('background_wells'))),
-                       # Under all the tables, while wells are excluded
-                       shiny::uiOutput(ns('background_restore')))
+                       shiny::div(class = 'bg-part',
+                                  shiny::conditionalPanel(
+                                      condition = "input.bg_mode != 'none'", ns = ns,
+                                      shiny::checkboxGroupInput(ns('background'), t('bg.roles'),
+                                                                choices = character(0), inline = TRUE)
+                                  ),
+                                  shiny::tableOutput(ns('background_table')),
+                                  shiny::uiOutput(ns('background_warning')),
+                                  shiny::uiOutput(ns('background_notes'))),
+                       shiny::div(class = 'bg-part',
+                                  shiny::h5(with_tooltip(t('bg.plot_section'), t('bg.click_hint'))),
+                                  shiny::div(class = 'background-panel',
+                                             shiny::plotOutput(ns('background_plot'), height = '300px',
+                                                               click = ns('background_click'))),
+                                  # Calibrators shown on the plot: hiding the strong ones rescales the OD axis
+                                  # to the blanks
+                                  shiny::div(class = 'level-toggles',
+                                             shiny::checkboxGroupInput(ns('bg_levels'),
+                                                                       with_tooltip(t('bg.levels_shown'),
+                                                                                    t('bg.levels_help')),
+                                                                       choices = character(0), inline = TRUE))),
+                       shiny::div(class = 'bg-part',
+                                  shiny::h5(with_tooltip(t('bg.wells_section'), t('bg.table_help'))),
+                                  # A double click on a row excludes or restores the well
+                                  shiny::div(class = 'dblclick-table', `data-input` = ns('background_dblclick'),
+                                             shiny::tableOutput(ns('background_wells'))),
+                                  # Under all the tables, while wells are excluded
+                                  shiny::uiOutput(ns('background_restore'))))
         ),
         bslib::nav_panel(
             with_tooltip(t('curve.title'), t('curve.click_hint'), placement = 'bottom'), value = 'curve',
@@ -795,6 +815,21 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
             shiny::req(p)
             p
         })
+        # All the background roles of the plate compared, whatever is ticked
+        background_compare <- shiny::reactive(background_comparison(background_info()))
+        # Not on the page: read by the condition of the block, hence sent also while hidden
+        output$bg_compare_shown <- shiny::renderText(!is.null(background_compare()))
+        shiny::outputOptions(output, 'bg_compare_shown', suspendWhenHidden = FALSE)
+        output$background_compare_plot <- shiny::renderPlot({
+            p <- plot_background_comparison(background_compare(), lang)
+            shiny::req(p)
+            p
+        })
+        output$background_compare_notes <- shiny::renderUI({
+            lines <- background_comparison_notes(background_compare(), lang)
+            if (length(lines) == 0) return(NULL)
+            shiny::tagList(lapply(lines, function(x) shiny::p(class = 'text-muted small', x)))
+        })
         output$background_warning <- shiny::renderUI({
             bg <- background_info()
             if (isTRUE(bg$empty)) return(unavailable_ui())
@@ -915,7 +950,8 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
             point_dialog(point_text(p), if (p$excluded) exclusions()$reason[exclusions()$key == p$key],
                          context = point_context_ui(result(), p$key, p$excluded, lang))
         }
-        # Background wells: those subtracted and those excluded by the user, not those of a role left out
+        # Background wells of any role, subtracted or not: the comparison of the roles may call for an
+        # exclusion before a role is ticked
         open_background <- function(w) {
             if (is.null(w) || nrow(w) == 0) return()
             w <- w[1, ]
@@ -924,10 +960,7 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
             point_dialog(text, if (w$kind == 'excluded') bg_exclusions()$reason[bg_exclusions()$key == w$key],
                          codes = background_exclusion_reasons(), section = 'bg')
         }
-        clickable_background <- function() {
-            pts <- background_points(background_info(), NULL, lang)
-            pts[pts$kind %in% c('used', 'excluded'), , drop = FALSE]
-        }
+        clickable_background <- function() background_points(background_info(), NULL, lang)
 
         shiny::observeEvent(input$curve_click, {
             open_standard(shiny::nearPoints(standard_points(result()), input$curve_click, xvar = 'conc',
@@ -949,6 +982,16 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
         shiny::observeEvent(input$background_click, {
             open_background(shiny::nearPoints(clickable_background(), input$background_click, xvar = 'x',
                                               yvar = 'OD', threshold = 10, maxpoints = 1))
+        })
+        shiny::observeEvent(input$background_compare_click, {
+            cmp <- background_compare()
+            shiny::req(cmp)
+            # The roles are a discrete axis, the wells are at numeric positions on it: without the levels
+            # nearPoints takes x as the number it is
+            click <- input$background_compare_click
+            click$domain$discrete_limits <- NULL
+            open_background(shiny::nearPoints(comparison_points(cmp), click, xvar = 'x', yvar = 'OD',
+                                              threshold = 10, maxpoints = 1))
         })
         shiny::observeEvent(input$background_dblclick, {
             pts <- clickable_background()

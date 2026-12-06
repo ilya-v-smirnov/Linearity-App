@@ -1062,7 +1062,7 @@ test_that('the background has its own sub-tab, first, while the curve opens', {
 
 test_that('a double click on a row excludes or restores a well, the rows keep their order', {
     plate <- load_sample('bca')
-    # a negative control: its role is not ticked, its row cannot be excluded
+    # a negative control: its role is not ticked, its well can still be excluded
     nc <- plate[plate$type == 'blank', ][1, ]
     nc$type <- 'NC'
     nc$OD <- 0.3
@@ -1085,9 +1085,23 @@ test_that('a double click on a row excludes or restores a well, the rows keep th
         session$setInputs(background_dblclick = list(key = blanks[1], nonce = 2))
         session$setInputs(confirm_restore = 1)
         expect_equal(nrow(session$returned$background_exclusions()), 0)
-        # the negative control is not used: nothing happens
-        session$setInputs(background_dblclick = list(key = keys[plate$type == 'NC'], nonce = 3))
+        # the negative control is not subtracted: excluded all the same, the background does not change and
+        # the report does not list it
+        nc_key <- keys[plate$type == 'NC']
+        value <- background_info()$value
+        session$setInputs(background_dblclick = list(key = nc_key, nonce = 3))
         session$setInputs(reason_choice = 'outlier', reason = '', confirm_exclude = 2)
+        expect_equal(session$returned$background_exclusions()$key, nc_key)
+        expect_equal(background_info()$value, value)
+        expect_match(output$background_wells, 'excluded: Outlier', fixed = TRUE)
+        expect_false(grepl('excluded by the user', LinearityApp:::background_text(background_info(), 'en')))
+        # ticked, its role keeps the exclusion: it is listed
+        session$setInputs(background = c('blank', 'NC'))
+        expect_equal(background_info()$n, length(blanks))
+        expect_match(LinearityApp:::background_text(background_info(), 'en'), nc_key, fixed = TRUE)
+        session$setInputs(background = 'blank')
+        session$setInputs(background_dblclick = list(key = nc_key, nonce = 6))
+        session$setInputs(confirm_restore = 3)
         expect_equal(nrow(session$returned$background_exclusions()), 0)
 
         # a standard point: excluded and restored from its row, which stays in place
@@ -1438,5 +1452,107 @@ test_that('template samples have replicates and the calibrator is placed by leve
         grid <- session$returned$layout()
         expect_equal(unname(grid[1:2, 3]), c('X1', 'X1'))
         expect_true(is.na(grid[['H', 12]]))
+    })
+})
+
+test_that('the background roles of the plate are compared before the choice', {
+    html <- as.character(LinearityApp:::mod_curve_ui('curve', 'en'))
+    # between the title of the section and the choice of the wells subtracted
+    expect_match(html, 'Background correction.*id="curve-bg_mode".*id="curve-background_compare_plot".*id="curve-background"')
+    expect_match(html, "data-display-if=\"output.bg_compare_shown == &#39;TRUE&#39;\"", fixed = TRUE)
+
+    plate <- data.frame(type = c(rep('blank', 3), rep('zero', 3), 'NC', 'chromogen_blank', 'chromogen_blank',
+                                 'standard', 'standard'),
+                        OD = c(0.050, 0.052, 0.051, 0.090, 0.093, 0.091, 0.06, 0.051, 0.053, 0.2, 0.4),
+                        conc = c(rep(NA, 9), 1, 2), .key = paste0('A', 1:11))
+    bg <- LinearityApp:::background_summary(plate, 'blank')
+    cmp <- LinearityApp:::background_comparison(bg)
+    # all the roles of the plate, ticked or not; NC has a single well and is left out of the test
+    expect_equal(cmp$roles, c('blank', 'chromogen_blank', 'zero', 'NC'))
+    expect_equal(cmp$untested, 'NC')
+    expect_equal(cmp$status, 'ok')
+    expect_equal(nrow(cmp$pairs), 3)
+    ref <- stats::TukeyHSD(stats::aov(OD ~ factor(type, c('blank', 'chromogen_blank', 'zero')),
+                                      data = plate[!plate$type %in% c('NC', 'standard'), ]))[[1]]
+    expect_equal(sort(cmp$pairs$p), sort(unname(ref[, 'p adj'])))
+    zero <- cmp$pairs[cmp$pairs$role2 == 'zero', ]
+    expect_true(all(zero$p < 0.001) && all(zero$stars == '***'))
+    expect_equal(cmp$pairs$stars[cmp$pairs$role1 == 'blank' & cmp$pairs$role2 == 'chromogen_blank'], '')
+    expect_equal(LinearityApp:::background_comparison_notes(cmp, 'en'),
+                 'Not compared, fewer than two wells with an OD: Negative control.')
+    p <- LinearityApp:::plot_background_comparison(cmp, 'en')
+    expect_s3_class(p, 'ggplot')
+    # one colour for all the wells compared: no legend
+    expect_equal(p$theme$legend.position, 'none')
+    # only the significant pairs get a bracket
+    signif <- ggplot2::layer_data(p, length(p$layers))
+    expect_s3_class(p$layers[[length(p$layers)]]$geom, 'GeomSignif')
+    expect_equal(sort(unique(signif$annotation)), '***')
+    expect_equal(length(unique(signif$group)), 2)
+
+    # an excluded well is left out of the test, still shown
+    ex <- LinearityApp:::background_summary(plate, 'blank', exclude = data.frame(key = 'A1', reason = 'Outlier'))
+    cmp_ex <- LinearityApp:::background_comparison(ex)
+    expect_equal(cmp_ex$summary$n[cmp_ex$summary$role == 'blank'], 2)
+    expect_true(cmp_ex$points$excluded[cmp_ex$points$key == 'A1'])
+    # the points keep their positions when a well is excluded: a click finds the same well
+    pos <- LinearityApp:::comparison_points(cmp)
+    pos_ex <- LinearityApp:::comparison_points(cmp_ex)
+    expect_equal(pos_ex$x, pos$x)
+    expect_equal(pos_ex$kind[pos_ex$key == 'A1'], 'excluded')
+    expect_equal(unique(pos$kind[pos$role == 'NC']), 'untested')
+    expect_true(all(abs(pos$x - match(pos$role, cmp$roles)) < 0.2))
+    # the plot is clickable
+    expect_match(html, 'data-click-id="curve-background_compare_click" id="curve-background_compare_plot"', fixed = TRUE)
+
+    # no significant difference: said under the plot, no bracket
+    same <- LinearityApp:::background_comparison(LinearityApp:::background_summary(plate[c(1:3, 8:11), ], 'blank'))
+    expect_equal(LinearityApp:::background_comparison_notes(same, 'en'),
+                 "No significant differences between the background roles (Tukey's HSD, p ≥ 0.05).")
+    p <- LinearityApp:::plot_background_comparison(same, 'ru')
+    expect_false(any(vapply(p$layers, function(l) inherits(l$geom, 'GeomSignif'), TRUE)))
+
+    # too few wells: the comparison planned is shown absent
+    few <- LinearityApp:::background_comparison(LinearityApp:::background_summary(plate[c(1:3, 7, 10:11), ], 'blank'))
+    expect_equal(few$status, 'too_few')
+    expect_null(few$pairs)
+    expect_match(LinearityApp:::background_comparison_notes(few, 'en'), '^Not compared: fewer than two roles')
+    # a single role on the plate: no comparison planned
+    expect_null(LinearityApp:::background_comparison(LinearityApp:::background_summary(plate[c(1:3, 10:11), ], 'blank')))
+    data <- load_sample('bca')
+    expect_null(LinearityApp:::background_comparison(calculate(data, 'LRM')$background))
+})
+
+test_that('a click on the comparison of the background roles excludes a well of any role', {
+    conc <- c(0.5, 1, 2, 4, 8)
+    data <- data.frame(sample.name = c(rep(NA, 18), 'A'), sample.date = NA,
+                       type = c(rep('standard', 10), rep('blank', 3), rep('zero', 3), 'chromogen_blank',
+                                'chromogen_blank', 'sample'),
+                       conc = c(conc, conc, rep(NA, 9)), dilution = c(rep(NA, 18), 1),
+                       OD = c(0.1 * conc + 0.05, 0.1 * conc + 0.052, 0.040, 0.039, 0.041, 0.070, 0.074, 0.069,
+                              0.041, 0.044, 0.3))
+    data <- check_assay(normalize_table(data))
+    shiny::testServer(LinearityApp:::mod_curve_server,
+                      args = list(lang = 'en', data = shiny::reactive(data), rounding = rounding_3()), {
+        session$setInputs(model = 'LIN', weights = 'none', xtitle = 'x', xunits = '', ytitle = 'y')
+        pts <- LinearityApp:::comparison_points(background_compare())
+        target <- pts[pts$role == 'zero' & pts$OD == 0.074, ]
+        # a click as the browser sends it on a discrete axis: the levels of the roles come along
+        px <- function(x) (x - 0.4) / 4.2 * 420
+        py <- function(y) 100 - y / 0.1 * 100
+        click <- list(x = target$x, y = target$OD,
+                      coords_css = list(x = px(target$x), y = py(target$OD)),
+                      coords_img = list(x = px(target$x), y = py(target$OD)), img_css_ratio = list(x = 1, y = 1),
+                      mapping = list(x = '.data$x', y = '.data$OD'),
+                      domain = list(left = 0.4, right = 4.6, bottom = 0, top = 0.1,
+                                    discrete_limits = list(x = as.list(background_compare()$roles))),
+                      range = list(left = 0, right = 420, bottom = 100, top = 0), log = list(x = NULL, y = NULL))
+        session$setInputs(background_compare_click = click)
+        expect_equal(clicked()$key, target$key)
+        session$setInputs(reason_choice = 'outlier', reason = '', confirm_exclude = 1)
+        # the zero calibrator is not ticked: excluded from the comparison, the background is the same
+        expect_equal(session$returned$background_exclusions()$key, target$key)
+        expect_equal(background_compare()$summary$n[background_compare()$summary$role == 'zero'], 2)
+        expect_equal(background_info()$value, 0.04)
     })
 })

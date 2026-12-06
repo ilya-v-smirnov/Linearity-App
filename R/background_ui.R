@@ -39,7 +39,7 @@ roles_text <- function(counts, lang) {
 #' Wells Excluded by the User as Text
 #' @keywords internal
 excluded_text <- function(bg) {
-    w <- bg$wells[bg$wells$excluded, , drop = FALSE]
+    w <- bg$wells[bg$wells$excluded & bg$wells$role %in% bg$roles, , drop = FALSE]
     paste0(w$key, ' (', w$reason, ')', collapse = ', ')
 }
 
@@ -111,7 +111,10 @@ background_text <- function(bg, lang = 'en') {
               mean = if (is.na(bg$mean)) '\u2014' else sprintf('%.4f', bg$mean),
               sd = if (is.na(bg$sd)) '\u2014' else sprintf('%.4f', bg$sd),
               value = sprintf('%.4f', bg$value))
-    if (any(bg$wells$excluded)) out <- paste0(out, '; ', tr('bg.report_excluded', lang, wells = excluded_text(bg)))
+    # Wells excluded from a role not subtracted do not change the calculation
+    if (any(bg$wells$excluded & bg$wells$role %in% bg$roles)) {
+        out <- paste0(out, '; ', tr('bg.report_excluded', lang, wells = excluded_text(bg)))
+    }
     out
 }
 
@@ -287,13 +290,198 @@ plot_background <- function(bg, standards = NULL, lang = 'en', shown = NULL) {
                                     limits = c(0.5, length(labels) + 0.5), expand = c(0, 0)) +
         ggplot2::labs(x = NULL, y = tr('bg.od_measured', lang)) +
         lin_theme() +
-        ggplot2::theme(legend.position = 'bottom', axis.text.x = ggplot2::element_text(size = 9),
+        ggplot2::theme(legend.position = 'bottom', axis.text.x = ggplot2::element_text(size = 11),
+                       legend.text = ggplot2::element_text(size = 12),
                        panel.grid.minor.x = ggplot2::element_blank())
     if (n_roles < length(labels)) {
         plot <- plot + ggplot2::geom_vline(xintercept = n_roles + 0.5, colour = 'grey60')
     }
     if (identical(bg$status, 'ok')) {
         plot <- plot + ggplot2::geom_hline(yintercept = bg$value, linetype = 'dashed', colour = 'blue')
+    }
+    plot
+}
+
+
+#' Comparison of the Background Roles
+#'
+#' The wells of every background role on the plate, whether ticked or not,
+#' compared by a one-way ANOVA with Tukey's HSD, so that the user can see
+#' whether the roles differ before choosing the wells subtracted. Wells
+#' without an OD and wells excluded by the user are left out of the test.
+#' Only roles with at least two wells take part; with fewer than two such
+#' roles, or without scatter within the roles, there is no test.
+#'
+#' @inheritParams background_table
+#'
+#' @return `NULL` with fewer than two background roles on the plate (the
+#'   design does not plan a comparison); otherwise a list with `roles` (the
+#'   roles of the plate, in the order of [background_roles()]), `points`
+#'   (`role`, `key`, `OD`, `excluded`: the wells with an OD), `summary`
+#'   (`role`, `n`, `mean`, `sd` of the wells in the test), `pairs` (`role1`,
+#'   `role2`, `diff`, `p`, `stars`; all pairs of the roles tested, `NULL`
+#'   without a test), `untested` (roles with fewer than two wells) and
+#'   `status` (`"ok"`, `"too_few"`: fewer than two roles with two wells, or
+#'   `"no_variance"`).
+#' @keywords internal
+background_comparison <- function(bg) {
+    w <- bg$wells
+    if (is.null(w)) return(NULL)
+    roles <- intersect(background_roles(), w$role)
+    if (length(roles) < 2) return(NULL)
+    pts <- w[!is.na(w$OD), c('role', 'key', 'OD', 'excluded'), drop = FALSE]
+    test <- pts[!pts$excluded, , drop = FALSE]
+    n <- vapply(roles, function(r) sum(test$role == r), 0)
+    stat <- function(f) {
+        vapply(roles, function(r) {
+            x <- test$OD[test$role == r]
+            if (length(x) == 0) NA_real_ else f(x)
+        }, 0)
+    }
+    summary <- data.frame(role = roles, n = n, mean = stat(mean),
+                          sd = stat(function(x) if (length(x) >= 2) stats::sd(x) else NA_real_),
+                          row.names = NULL)
+    tested <- roles[n >= 2]
+    out <- list(roles = roles, points = pts, summary = summary, pairs = NULL,
+                untested = setdiff(roles, tested), status = 'too_few')
+    if (length(tested) < 2) return(out)
+    test <- test[test$role %in% tested, , drop = FALSE]
+    test$role <- factor(test$role, levels = tested)
+    fit <- stats::aov(OD ~ role, data = test)
+    if (sum(stats::residuals(fit)^2) <= 0) {
+        out$status <- 'no_variance'
+        return(out)
+    }
+    hsd <- stats::TukeyHSD(fit, 'role')$role
+    # The rows are named "role2-role1" (the roles have no hyphen)
+    parts <- do.call(rbind, strsplit(rownames(hsd), '-', fixed = TRUE))
+    p <- unname(hsd[, 'p adj'])
+    out$pairs <- data.frame(role1 = parts[, 2], role2 = parts[, 1], diff = unname(hsd[, 'diff']), p = p,
+                            stars = significance_stars(p))
+    out$status <- 'ok'
+    out
+}
+
+
+#' Stars of Significance
+#'
+#' @param p P-values.
+#'
+#' @return `"***"` (p < 0.001), `"**"` (p < 0.01), `"*"` (p < 0.05) or
+#'   `""`.
+#' @keywords internal
+significance_stars <- function(p) {
+    as.character(cut(p, c(-Inf, 0.001, 0.01, 0.05, Inf), labels = c('***', '**', '*', ''), right = FALSE))
+}
+
+
+#' Notes Under the Comparison of the Background Roles
+#'
+#' @param cmp See [background_comparison()].
+#' @param lang Language code.
+#'
+#' @return Character vector: all differences not significant, no test, or
+#'   the roles left out of the test.
+#' @keywords internal
+background_comparison_notes <- function(cmp, lang = 'en') {
+    if (is.null(cmp)) return(character(0))
+    out <- character(0)
+    if (identical(cmp$status, 'ok') && !any(cmp$pairs$p < 0.05)) out <- tr('bg.compare_ns', lang)
+    if (identical(cmp$status, 'too_few')) out <- tr('bg.compare_too_few', lang)
+    if (identical(cmp$status, 'no_variance')) out <- tr('bg.compare_no_variance', lang)
+    if (length(cmp$untested) > 0 && !identical(cmp$status, 'too_few')) {
+        out <- c(out, tr('bg.compare_untested', lang, roles = paste(role_labels(cmp$untested, lang), collapse = ', ')))
+    }
+    out
+}
+
+
+#' Points of the Plot of the Comparison of the Background Roles
+#'
+#' The wells of each role spread around its position on the x axis, like a
+#' jitter, but by a fixed sequence in the order of the plate: a click finds
+#' the well it is on, and an exclusion does not move the other points.
+#'
+#' @param cmp See [background_comparison()].
+#'
+#' @return A data.frame with `role`, `key`, `OD`, `excluded`, `x` (the
+#'   position: index of the role plus the spread) and `kind` (`"used"`:
+#'   in the test, `"untested"`: of a role not compared, `"excluded"`: by the
+#'   user).
+#' @keywords internal
+comparison_points <- function(cmp) {
+    pts <- cmp$points
+    # The fractional parts of multiples of the golden ratio: spread evenly, irregular to the eye
+    spread <- stats::ave(seq_len(nrow(pts)), pts$role,
+                         FUN = function(i) ((seq_along(i) * 0.618034) %% 1 - 0.5) * 0.3)
+    pts$x <- match(pts$role, cmp$roles) + spread
+    pts$kind <- ifelse(pts$excluded, 'excluded', ifelse(pts$role %in% cmp$untested, 'untested', 'used'))
+    pts
+}
+
+
+#' Plot of the Comparison of the Background Roles
+#'
+#' Every well of every background role on the plate (spread as by a jitter,
+#' see [comparison_points()]), the mean and SD of the wells in the test
+#' (wells of roles not compared are open), and a bracket with stars over each
+#' pair of roles that differ significantly (Tukey's HSD, see
+#' [background_comparison()]). Wells excluded by the user are red crosses. A
+#' click on a well excludes or restores it.
+#'
+#' @param cmp See [background_comparison()].
+#' @param lang Language code.
+#'
+#' @return A ggplot2 object, or `NULL` without a comparison or without any OD.
+#' @keywords internal
+plot_background_comparison <- function(cmp, lang = 'en') {
+    if (is.null(cmp) || nrow(cmp$points) == 0) return(NULL)
+    roles <- cmp$roles
+    # A discrete axis (ggsignif places its brackets on the groups of x); the points at their own
+    # positions on it, so that a click finds the well
+    pts <- comparison_points(cmp)
+    # The mean and the SD of the roles compared only
+    sm <- cmp$summary[cmp$summary$n >= 2, , drop = FALSE]
+    sm$x <- factor(sm$role, levels = roles)
+    labels <- sub(' ', '\n', role_labels(roles, lang))
+    plot <- ggplot2::ggplot(pts, ggplot2::aes(factor(.data$role, levels = roles), .data$OD)) +
+        ggplot2::geom_point(ggplot2::aes(x = .data$x, shape = .data$kind, colour = .data$kind), size = 2.6,
+                            stroke = 1) +
+        ggplot2::scale_shape_manual(values = c(used = 16, untested = 1, excluded = 4)) +
+        ggplot2::scale_colour_manual(values = c(used = 'grey30', untested = 'grey30', excluded = 'red')) +
+        ggplot2::scale_x_discrete(labels = stats::setNames(labels, roles), drop = FALSE) +
+        ggplot2::labs(x = NULL, y = tr('bg.od_measured', lang)) +
+        lin_theme() +
+        # The kinds of wells (filled, open, red crosses) are told in the help of the plot
+        ggplot2::theme(legend.position = 'none')
+    if (nrow(sm) > 0) {
+        # The mean as a bar, the SD as whiskers
+        plot <- plot +
+            ggplot2::geom_errorbar(data = sm, ggplot2::aes(x = .data$x, ymin = .data$mean, ymax = .data$mean),
+                                   width = 0.4, linewidth = 0.8, colour = '#3d85c6', inherit.aes = FALSE)
+        sd <- sm[!is.na(sm$sd), , drop = FALSE]
+        if (nrow(sd) > 0) {
+            plot <- plot +
+                ggplot2::geom_errorbar(data = sd, ggplot2::aes(x = .data$x, ymin = .data$mean - .data$sd,
+                                                               ymax = .data$mean + .data$sd),
+                                       width = 0.15, colour = '#3d85c6', inherit.aes = FALSE)
+        }
+    }
+    sig <- cmp$pairs[!is.na(cmp$pairs$p) & cmp$pairs$p < 0.05, , drop = FALSE]
+    if (nrow(sig) > 0) {
+        sig$xmin <- pmin(match(sig$role1, roles), match(sig$role2, roles))
+        sig$xmax <- pmax(match(sig$role1, roles), match(sig$role2, roles))
+        # Narrow brackets lowest, each one a step above the previous
+        sig <- sig[order(sig$xmax - sig$xmin, sig$xmin), , drop = FALSE]
+        top <- max(pts$OD, sm$mean + ifelse(is.na(sm$sd), 0, sm$sd))
+        span <- diff(range(c(pts$OD, top)))
+        step <- if (span > 0) 0.1 * span else 0.1 * abs(top) + 0.01
+        sig$y <- top + step * seq_len(nrow(sig))
+        # The p-values are those of Tukey's HSD: ggsignif draws the brackets given, it does not test
+        plot <- plot +
+            ggplot2::expand_limits(y = max(sig$y) + step * 0.6) +
+            ggsignif::geom_signif(xmin = sig$xmin, xmax = sig$xmax, annotations = sig$stars, y_position = sig$y,
+                                  tip_length = 0.02, textsize = 5, vjust = 0.4)
     }
     plot
 }
