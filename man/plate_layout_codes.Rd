@@ -11,7 +11,8 @@ plate_layout_codes(
   n.sample,
   sample_reps = 1,
   by = c("column", "row"),
-  standards = c("before", "after")
+  standards = c("before", "after"),
+  series_blank = c("B", "Z")
 )
 }
 \arguments{
@@ -28,13 +29,16 @@ plate_layout_codes(
 \item{by}{Filling direction: \code{"column"} or \code{"row"}.}
 
 \item{standards}{Position of the standards: \code{"before"} or \code{"after"} the samples.}
+
+\item{series_blank}{Code of the well after each standard series: \code{"B"}
+(wash-buffer blank) or \code{"Z"} (zero calibrator).}
 }
 \value{
 A character matrix of well codes with row and column names.
 }
 \description{
-Each standard series (levels \code{S1...Sn} followed by a blank \code{B}) starts in a
-new column (\code{by = "column"}) or row (\code{by = "row"}). Samples are numbered
-\code{X1...XN} in the order of filling.
+Each standard series (levels \code{S1...Sn} followed by a wash-buffer blank \code{B} or
+a zero calibrator \code{Z}) starts in a new column (\code{by = "column"}) or row
+(\code{by = "row"}). Samples are numbered \code{X1...XN} in the order of filling.
 }
 \keyword{internal}

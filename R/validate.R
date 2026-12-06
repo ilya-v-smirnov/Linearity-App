@@ -35,6 +35,9 @@ validate_assay <- function(data) {
     err <- function(location, key, ...) {
         acc$problems <- add_problem(acc$problems, 'error', location, key, ...)
     }
+    warn <- function(location, key, ...) {
+        acc$problems <- add_problem(acc$problems, 'warning', location, key, ...)
+    }
 
     for (mc in c('type', 'OD')) {
         if (!mc %in% names(data)) err(NULL, 'error.mandatory_column', column = mc)
@@ -47,7 +50,7 @@ validate_assay <- function(data) {
     if (length(acc$problems) > 0) return(acc$problems)
 
     type <- data$type
-    allowed <- c('standard', 'sample', 'QC', background_roles())
+    allowed <- c('standard', 'sample', 'QC', background_roles(), control_types())
     bad <- which(!type %in% allowed)
     if (length(bad) > 0) {
         err(rows_location(data, bad), 'error.type_not_allowed', values = unique(type[bad]))
@@ -76,6 +79,15 @@ validate_assay <- function(data) {
     check_rows(is_std & !is.na(conc) & conc <= 0, 'error.std_conc_positive')
     check_rows(is_qc & is.na(conc), 'error.qc_conc_missing')
     check_rows(is_qc & !is.na(conc) & conc <= 0, 'error.qc_conc_positive')
+
+    # A no-capture control names its sample (name and dilution) or its calibrator level (concentration)
+    name <- if ('sample.name' %in% names(data)) as.character(data$sample.name) else rep(NA_character_, nrow(data))
+    sample_key <- paste(name, dilution)
+    ncc_sample <- type %in% 'ncc_sample'
+    i <- which(ncc_sample & !sample_key %in% sample_key[is_sample])
+    if (length(i) > 0) warn(rows_location(data, i), 'warning.ncc_sample_unmatched')
+    i <- which(type %in% 'ncc_standard' & !(!is.na(conc) & conc %in% conc[is_std]))
+    if (length(i) > 0) warn(rows_location(data, i), 'warning.ncc_standard_unmatched')
 
     n_standard <- sum(is_std)
     if (n_standard > 0 && n_standard <= 4) {

@@ -4,9 +4,13 @@
 #' column of the data set. The sheet name is the column name: `type`, `conc`,
 #' `sample.name`, `sample.date`, `dilution`, `OD` or any other name, which
 #' becomes an additional column. The `type` sheet is required: every well with
-#' a type is a row of the data set (`standard`, `blank`, `NC`, `QC`,
-#' `sample`). Cells that still contain the placeholder `X` are treated as empty.
-#' Sheets without a grid are ignored.
+#' a type is a row of the data set (`standard`, `chromogen blank`, `wash buffer
+#' blank`, `blank sample`, `zero`, `no-capture wash`, `no-capture sample`,
+#' `no-capture calibrator`, `QC`, `sample`; see [type_names()] and
+#' [normalize_table()]). A no-capture control with a sample takes the name,
+#' date and dilution of its sample (formulas in the template); one with a
+#' calibrator the concentration of its level. Cells that still contain the
+#' placeholder `X` are treated as empty. Sheets without a grid are ignored.
 #'
 #' The template is written by [make_plate_maps()] and read by [read_assay()].
 #'
@@ -22,8 +26,9 @@ NULL
 #' @param qc_conc Nominal concentrations of the quality controls (`QC1`,
 #'   `QC2`, ...); missing values stay empty.
 #'
-#' @return A data.frame with `well`, `code`, `type` and `conc`, one row per
-#'   used well.
+#' @return A data.frame with `well`, `code`, `type`, `conc` and `target`
+#'   (the row of the sample of a no-capture control with a sample, `NA`
+#'   otherwise), one row per used well.
 #' @keywords internal
 layout_wells <- function(layout, conc, by = 'column', qc_conc = numeric(0)) {
     order <- fill_order(layout, by)
@@ -31,9 +36,20 @@ layout_wells <- function(layout, conc, by = 'column', qc_conc = numeric(0)) {
     well_names <- outer(rownames(layout), colnames(layout), paste0)
     code <- layout[order]
     type <- classify_codes(code)
-    level <- suppressWarnings(as.integer(sub('^S', '', code)))
+    std_code <- sub('^NCC-', '', code)
+    level <- suppressWarnings(as.integer(sub('^S', '', std_code)))
+    target <- ifelse(type %in% 'ncc_sample', match(sub('^NCC-', '', code), code), NA_integer_)
     data.frame(well = well_names[order], code = code, type = type,
-               conc = ifelse(type %in% 'standard', conc[level], qc_nominal(code, qc_conc)))
+               conc = ifelse(type %in% c('standard', 'ncc_standard'), conc[level], qc_nominal(code, qc_conc)),
+               target = target)
+}
+
+
+#' Excel Formula Repeating a Cell Unless It Is Empty
+#' @keywords internal
+link_formula <- function(col, row) {
+    cell <- paste0(openxlsx::int2col(col), row)
+    sprintf('IF(%s="","",%s)', cell, cell)
 }
 
 
@@ -42,21 +58,53 @@ layout_wells <- function(layout, conc, by = 'column', qc_conc = numeric(0)) {
 #' @inheritParams layout_wells
 #'
 #' @return A data.frame with one row per used well: `well`, `sample.name`,
-#'   `sample.date`, `type`, `dilution` (1 for samples and quality controls),
-#'   `conc` (standards and quality controls) and `OD` (empty).
+#'   `sample.date`, `type` (see [type_names()]), `dilution` (1 for samples,
+#'   quality controls and no-capture controls with a sample), `conc`
+#'   (standards, quality controls and no-capture controls with a calibrator)
+#'   and `OD` (empty). The attribute `links` gives, for each row, the row of
+#'   the sample of a no-capture control with a sample (see
+#'   [write_long_table()]).
 #' @export
 #' @examples
 #' layout <- LinearityApp:::plate_layout_codes(96, n.levels = 7, n.standard = 2, n.sample = 10)
 #' head(make_long_table(layout, conc = 100 / 2^(0:6)))
 make_long_table <- function(layout, conc, by = 'column', qc_conc = numeric(0)) {
     w <- layout_wells(layout, conc, by, qc_conc)
-    data.frame(well = w$well,
-               sample.name = NA_character_,
-               sample.date = NA_character_,
-               type = w$type,
-               dilution = ifelse(w$type %in% c('sample', 'QC'), 1, NA_real_),
-               conc = w$conc,
-               OD = NA_real_)
+    out <- data.frame(well = w$well,
+                      sample.name = NA_character_,
+                      sample.date = NA_character_,
+                      type = type_names(w$type),
+                      dilution = ifelse(w$type %in% c('sample', 'QC', 'ncc_sample'), 1, NA_real_),
+                      conc = w$conc,
+                      OD = NA_real_)
+    attr(out, 'links') <- w$target
+    out
+}
+
+
+#' Write a Long Table Template
+#'
+#' Writes [make_long_table()] to an Excel workbook; the name, date and
+#' dilution of a no-capture control with a sample are formulas repeating
+#' those of its sample, so they are filled in once.
+#'
+#' @param table Output of [make_long_table()].
+#' @param file Output `.xlsx` path.
+#'
+#' @return The path, invisibly.
+#' @keywords internal
+write_long_table <- function(table, file) {
+    links <- attr(table, 'links')
+    wb <- openxlsx::buildWorkbook(table)
+    sheet <- 1
+    for (i in which(!is.na(links))) {
+        for (column in c('sample.name', 'sample.date', 'dilution')) {
+            col <- match(column, names(table))
+            openxlsx::writeFormula(wb, sheet, link_formula(col, links[i] + 1), startCol = col, startRow = i + 1)
+        }
+    }
+    openxlsx::saveWorkbook(wb, file, overwrite = TRUE)
+    invisible(file)
 }
 
 
@@ -82,19 +130,23 @@ make_long_table <- function(layout, conc, by = 'column', qc_conc = numeric(0)) {
 make_plate_maps <- function(file, layout, conc, qc_conc = numeric(0)) {
     used <- !is.na(layout)
     type <- matrix(classify_codes(layout), nrow = nrow(layout))
-    level <- suppressWarnings(as.integer(sub('^S', '', layout)))
-    conc_grid <- matrix(ifelse(type %in% 'standard', conc[level], qc_nominal(layout, qc_conc)),
+    level <- suppressWarnings(as.integer(sub('^S', '', sub('^NCC-', '', layout))))
+    conc_grid <- matrix(ifelse(type %in% c('standard', 'ncc_standard'), conc[level], qc_nominal(layout, qc_conc)),
                         nrow = nrow(layout))
     qc_todo <- !is.na(type) & type == 'QC' & is.na(conc_grid)
     mark <- function(where) matrix(ifelse(where, 'X', NA_character_), nrow = nrow(layout))
     is_sample <- !is.na(type) & type == 'sample'
+    # A no-capture control with a sample repeats the cell of its sample
+    is_link <- which(!is.na(type) & type == 'ncc_sample')
+    link_to <- match(sub('^NCC-', '', layout[is_link]), layout)
 
     wb <- openxlsx::createWorkbook()
     header <- openxlsx::createStyle(textDecoration = 'bold', halign = 'center',
                                     fgFill = '#DDEBF7', border = 'TopBottomLeftRight')
     cell <- openxlsx::createStyle(halign = 'center', border = 'TopBottomLeftRight')
-    fills <- c(standard = '#CFE2F3', blank = '#E3E3E3', NC = '#D9D2E9', QC = '#FCE5CD',
-               sample = '#D9EAD3', todo = '#FFF2CC')
+    fills <- c(standard = '#CFE2F3', blank = '#E3E3E3', chromogen_blank = '#CCCCCC', blank_sample = '#DDD5C7',
+               zero = '#D0E0E3', NC = '#EAD1DC', ncc_wash = '#E6B8AF', ncc_sample = '#FFE599',
+               ncc_standard = '#F9CB9C', QC = '#FCE5CD', sample = '#D9EAD3', todo = '#FFF2CC')
 
     add_grid <- function(sheet, values, colour) {
         openxlsx::addWorksheet(wb, sheet)
@@ -114,11 +166,25 @@ make_plate_maps <- function(file, layout, conc, qc_conc = numeric(0)) {
         openxlsx::setColWidths(wb, sheet, cols = seq_len(ncol(layout) + 1), widths = 10)
     }
     todo <- function(where) matrix(ifelse(where, 'todo', NA_character_), nrow = nrow(layout))
+    linked <- function(sheet) {
+        for (j in seq_along(is_link)) {
+            k <- is_link[j]
+            target <- link_to[j]
+            if (is.na(target)) next
+            openxlsx::writeFormula(wb, sheet, link_formula((target - 1) %/% nrow(layout) + 2,
+                                                           (target - 1) %% nrow(layout) + 2),
+                                   startCol = (k - 1) %/% nrow(layout) + 2, startRow = (k - 1) %% nrow(layout) + 2)
+        }
+    }
+    sample_colour <- ifelse(is_sample, 'todo', ifelse(!is.na(type) & type == 'ncc_sample', 'ncc_sample', NA))
 
-    add_grid('sample.name', mark(is_sample), todo(is_sample))
-    add_grid('sample.date', mark(is_sample), todo(is_sample))
-    add_grid('type', type, type)
-    add_grid('dilution', mark(is_sample), todo(is_sample))
+    add_grid('sample.name', mark(is_sample), sample_colour)
+    linked('sample.name')
+    add_grid('sample.date', mark(is_sample), sample_colour)
+    linked('sample.date')
+    add_grid('type', matrix(ifelse(is.na(type), NA_character_, type_names(type)), nrow = nrow(layout)), type)
+    add_grid('dilution', mark(is_sample), sample_colour)
+    linked('dilution')
     add_grid('conc', conc_grid, ifelse(qc_todo, 'todo', type))
     for (k in which(qc_todo)) {
         openxlsx::writeData(wb, 'conc', 'X', startRow = (k - 1) %% nrow(layout) + 2,

@@ -31,7 +31,8 @@ background_choices <- function(type, lang = 'en') {
 #' Roles with Their Number of Wells as Text
 #' @keywords internal
 roles_text <- function(counts, lang) {
-    paste0(role_labels(names(counts), lang), ' (', tr('bg.n_wells', lang, n = unname(counts)), ')', collapse = ', ')
+    wells <- vapply(unname(counts), function(n) tr('bg.n_wells', lang, n = n), '')
+    paste0(role_labels(names(counts), lang), ' (', wells, ')', collapse = ', ')
 }
 
 
@@ -127,19 +128,47 @@ background_text <- function(bg, lang = 'en') {
 #' @keywords internal
 background_import_ui <- function(data, lang = 'en') {
     role <- default_background(data$type)
-    if (length(role) == 0) {
-        return(shiny::p(class = 'text-muted', shiny::icon('circle-info'), ' ', tr('bg.import_none', lang)))
-    }
+    controls <- control_wells_text(data$type, lang)
     count <- function(roles) stats::setNames(vapply(roles, function(r) sum(data$type %in% r), 0), roles)
     unused <- count(setdiff(background_roles(), role))
     unused <- unused[unused > 0]
+    if (length(role) == 0) {
+        # Background wells subtracted only when chosen (chromogen blank, blank sample)
+        if (length(unused) > 0) {
+            return(shiny::div(class = 'alert alert-light background-import', shiny::icon('fill-drip'), ' ',
+                              tr('bg.import_optional', lang, roles = roles_text(unused, lang)),
+                              paste0(' ', tr('bg.import_hint', lang)),
+                              if (!is.null(controls)) paste0(' ', controls)))
+        }
+        return(shiny::p(class = 'text-muted', shiny::icon('circle-info'), ' ', tr('bg.import_none', lang),
+                        if (!is.null(controls)) paste0(' ', controls)))
+    }
     legacy <- identical(role, 'NC')
     shiny::div(class = paste('alert', if (legacy) 'alert-warning' else 'alert-light', 'background-import'),
                shiny::icon('fill-drip'), ' ',
                tr('bg.import_used', lang, roles = roles_text(count(role), lang)),
                if (legacy) paste0(' ', tr('bg.import_legacy', lang)),
                if (length(unused) > 0) paste0(' ', tr('bg.unused', lang, roles = roles_text(unused, lang))),
-               paste0(' ', tr('bg.import_hint', lang)))
+               paste0(' ', tr('bg.import_hint', lang)),
+               if (!is.null(controls)) paste0(' ', controls))
+}
+
+
+#' No-Capture Controls of a Plate
+#'
+#' The no-capture controls planned on the plate are recognised, neither
+#' subtracted as background nor analysed yet: the text says so.
+#'
+#' @param type Vector of well types.
+#' @param lang Language code.
+#'
+#' @return Character string, or `NULL` without no-capture controls.
+#' @keywords internal
+control_wells_text <- function(type, lang = 'en') {
+    counts <- vapply(control_types(), function(r) sum(type %in% r), 0)
+    counts <- counts[counts > 0]
+    if (length(counts) == 0) return(NULL)
+    tr('bg.controls_pending', lang, roles = roles_text(counts, lang))
 }
 
 

@@ -10,8 +10,8 @@ is_background(type)
 \item{type}{Vector of well types.}
 }
 \value{
-Logical vector: \code{TRUE} for reagent blanks, zero calibrators and
-negative controls (see \code{\link[=background_roles]{background_roles()}}).
+Logical vector: \code{TRUE} for the wells of a background role (see
+\code{\link[=background_roles]{background_roles()}}).
 }
 \description{
 Wells of a Background Role

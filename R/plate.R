@@ -4,9 +4,13 @@
 #'
 #' * `OD` - optical densities as a plate grid (rows A, B, ...; columns 1, 2, ...),
 #'   pasted from the plate reader export;
-#' * `Layout` - the same grid with well codes: `S1`...`Sn` standards, `B` blank,
-#'   `NC` negative control, `QC...` quality controls (e.g. `QC-L`), `X1`...`Xn`
-#'   samples (or any id listed on the `Samples` sheet); empty cells are not used;
+#' * `Layout` - the same grid with well codes: `S1`...`Sn` standards, `B`
+#'   wash-buffer blank, `CB` chromogen blank, `BS` blank sample, `Z`
+#'   zero calibrator, `NC` negative control (files of earlier versions),
+#'   `NCC-W`, `NCC-X3`, `NCC-S3` no-capture controls with wash buffer, with a
+#'   sample (here `X3`) or with a calibrator level (here `S3`), `QC...` quality
+#'   controls (e.g. `QC-L`), `X1`...`Xn` samples (or any id listed on the
+#'   `Samples` sheet); empty cells are not used (see [well_types()]);
 #' * `Standards` - columns `level` (`S1` or `1`) and `conc`;
 #' * `Samples` - columns `id`, `name`, `dilution` and any metadata (e.g. `date`);
 #' * `QC` - columns `id` and `conc` (nominal concentration).
@@ -171,12 +175,70 @@ classify_codes <- function(code, sample_ids = character(0)) {
     type <- rep(NA_character_, length(code))
     type[grepl('^X[0-9]+$', code) | code %in% sample_ids] <- 'sample'
     type[grepl('^QC', code)] <- 'QC'
-    # Reagent blank, zero calibrator and negative control are separate roles
+    # The blanks, the zero calibrator and the negative control are separate roles
     type[code %in% c('B', 'BLANK')] <- 'blank'
+    type[code == 'BS'] <- 'blank_sample'
+    type[code == 'CB'] <- 'chromogen_blank'
     type[code == 'NC'] <- 'NC'
     type[grepl('^S[0-9]+$', code)] <- 'standard'
     type[code %in% c('Z', 'ZERO', 'S0')] <- 'zero'
+    # No-capture controls: with the wash buffer, with a sample or with a calibrator level named in the code
+    target <- sub('^NCC-', '', code)
+    is_ncc <- !is.na(code) & grepl('^NCC-', code)
+    type[is_ncc & (grepl('^X[0-9]+$', target) | target %in% sample_ids)] <- 'ncc_sample'
+    type[is_ncc & grepl('^S[0-9]+$', target)] <- 'ncc_standard'
+    type[is_ncc & target == 'W'] <- 'ncc_wash'
     type
+}
+
+
+#' Types of Wells
+#'
+#' The types of the wells a plate can hold, in the order of the legends and
+#' tables:
+#'
+#' * `standard`, `QC` and `sample`;
+#' * background roles (see [background_roles()]): `blank` (wash-buffer blank:
+#'   the full assay with the wash buffer at the sample step; in colorimetric
+#'   assays the reagents without sample), `chromogen_blank` (the chromogen and
+#'   the stop solution, the background of the reading step), `blank_sample`
+#'   (matrix without analyte taken through the assay), `zero` (zero calibrator)
+#'   and `NC` (negative control, files of earlier versions);
+#' * no-capture controls (see [control_types()]).
+#'
+#' @return Character vector of well types.
+#' @keywords internal
+well_types <- function() {
+    c('standard', background_roles(), control_types(), 'QC', 'sample')
+}
+
+
+#' Types of the No-Capture Controls
+#'
+#' Wells on a blocked surface without the capture antibody: `ncc_wash` (the
+#' detection system with the wash buffer instead of a sample), `ncc_sample`
+#' (with a sample) and `ncc_standard` (with a calibrator level). They are
+#' neither background nor calibration wells; their analysis is not done yet.
+#'
+#' @return Character vector of well types.
+#' @keywords internal
+control_types <- function() c('ncc_wash', 'ncc_sample', 'ncc_standard')
+
+
+#' Names of the Well Types in the Templates
+#'
+#' The names written in the column `type` of a long table and on the sheet
+#' `type` of a plate maps workbook, read back by [normalize_table()].
+#'
+#' @param type Well types (see [well_types()]).
+#'
+#' @return Character vector of names.
+#' @keywords internal
+type_names <- function(type) {
+    names <- c(blank = 'wash buffer blank', chromogen_blank = 'chromogen blank', blank_sample = 'blank sample',
+               ncc_wash = 'no-capture wash', ncc_sample = 'no-capture sample', ncc_standard = 'no-capture calibrator')
+    out <- unname(names[type])
+    ifelse(is.na(out), type, out)
 }
 
 
@@ -266,6 +328,9 @@ read_plate <- function(path) {
                                     'error.sheet_columns', columns = c('level', 'conc'))
         }
         out$conc[is_std] <- unname(std_conc[out$id[is_std]])
+        # A no-capture control with a calibrator takes the concentration of its level
+        is_ncc_std <- out$type %in% 'ncc_standard'
+        out$conc[is_ncc_std] <- unname(std_conc[sub('^NCC-', '', out$id[is_ncc_std])])
     }
 
     # Quality controls
@@ -281,29 +346,35 @@ read_plate <- function(path) {
         out$sample.name[is_qc] <- out$id[is_qc]
     }
 
-    # Samples and their metadata
+    # Samples and their metadata; a no-capture control with a sample takes those of its sample
     is_sample <- out$type %in% 'sample'
-    out$dilution[is_sample] <- 1
-    out$sample.name[is_sample] <- out$id[is_sample]
+    is_ncc_sample <- out$type %in% 'ncc_sample'
+    linked <- is_sample | is_ncc_sample
+    link <- ifelse(is_ncc_sample, sub('^NCC-', '', out$id), out$id)
+    out$dilution[linked] <- 1
+    out$sample.name[linked] <- link[linked]
+    for (id in setdiff(unique(link[is_ncc_sample]), out$id[is_sample])) {
+        problems <- add_problem(problems, 'warning', NULL, 'warning.ncc_sample_not_on_plate', id = id)
+    }
     if (!is.null(samples) && 'id' %in% names(samples)) {
         samples$id <- sample_ids
         names(samples)[names(samples) == 'name'] <- 'sample.name'
         names(samples)[names(samples) == 'date'] <- 'sample.date'
-        idx <- match(out$id, samples$id)
+        idx <- match(link, samples$id)
         if ('sample.name' %in% names(samples)) {
             nm <- as.character(samples$sample.name[idx])
-            use <- is_sample & !is.na(nm) & nzchar(nm)
+            use <- linked & !is.na(nm) & nzchar(nm)
             out$sample.name[use] <- nm[use]
         }
         if ('dilution' %in% names(samples)) {
-            described <- is_sample & !is.na(idx)
+            described <- linked & !is.na(idx)
             dil <- suppressWarnings(as.numeric(samples$dilution[idx]))
             out$dilution[described] <- dil[described]
         }
         meta <- setdiff(names(samples), c('id', 'sample.name', 'dilution'))
         for (col in meta) {
             out[[col]] <- samples[[col]][idx]
-            out[[col]][!is_sample] <- NA
+            out[[col]][!linked] <- NA
         }
         for (id in setdiff(unique(out$id[is_sample]), samples$id)) {
             problems <- add_problem(problems, 'warning', NULL, 'warning.sample_not_described', id = id)
@@ -324,9 +395,9 @@ read_plate <- function(path) {
 
 #' Arrange Codes on a Plate
 #'
-#' Each standard series (levels `S1...Sn` followed by a blank `B`) starts in a
-#' new column (`by = "column"`) or row (`by = "row"`). Samples are numbered
-#' `X1...XN` in the order of filling.
+#' Each standard series (levels `S1...Sn` followed by a wash-buffer blank `B` or
+#' a zero calibrator `Z`) starts in a new column (`by = "column"`) or row
+#' (`by = "row"`). Samples are numbered `X1...XN` in the order of filling.
 #'
 #' @param size Plate size: 96 or 384.
 #' @param n.levels Number of standard levels.
@@ -335,13 +406,17 @@ read_plate <- function(path) {
 #' @param sample_reps Replicates per sample (wells with the same code).
 #' @param by Filling direction: `"column"` or `"row"`.
 #' @param standards Position of the standards: `"before"` or `"after"` the samples.
+#' @param series_blank Code of the well after each standard series: `"B"`
+#'   (wash-buffer blank) or `"Z"` (zero calibrator).
 #'
 #' @return A character matrix of well codes with row and column names.
 #' @keywords internal
 plate_layout_codes <- function(size, n.levels, n.standard, n.sample, sample_reps = 1,
-                               by = c('column', 'row'), standards = c('before', 'after')) {
+                               by = c('column', 'row'), standards = c('before', 'after'),
+                               series_blank = c('B', 'Z')) {
     by <- match.arg(by)
     standards <- match.arg(standards)
+    series_blank <- match.arg(series_blank)
     dims <- plate_dims(size)
     n_wells <- length(dims$rows) * length(dims$cols)
     # Reject absurd numbers before any vector of that length is built
@@ -354,7 +429,7 @@ plate_layout_codes <- function(size, n.levels, n.standard, n.sample, sample_reps
     line <- if (by == 'column') length(dims$rows) else length(dims$cols)
     pad <- function(x) c(x, rep(NA_character_, (-length(x)) %% line))
     # sprintf(), unlike paste0(), gives no code for zero levels or samples
-    series <- pad(c(sprintf('S%d', seq_len(n.levels)), 'B'))
+    series <- pad(c(sprintf('S%d', seq_len(n.levels)), series_blank))
     std <- rep(series, times = n.standard)
     smp <- rep(sprintf('X%d', seq_len(n.sample)), each = sample_reps)
     codes <- if (standards == 'before') c(std, smp) else c(pad(smp), std)
@@ -383,31 +458,45 @@ fill_order <- function(grid, by = 'column') {
 #' Edit Wells of a Plate Layout
 #'
 #' Selected wells become standards (levels `S1...Sn` assigned in the order of
-#' filling and repeated as needed), blanks, quality controls of one level
-#' (`QC1`, `QC2`, ...), samples or empty wells. Samples are then renumbered
-#' `X1...XN` in the order of filling.
+#' filling and repeated as needed), blanks of a kind (`B`, `CB`, `BS`), zero
+#' calibrators (`Z`), no-capture controls (`NCC-W`, `NCC-Xk` with sample `Xk`,
+#' `NCC-Sk` with calibrator level `Sk`), quality controls of one level (`QC1`,
+#' `QC2`, ...), samples or empty wells. Samples are then renumbered `X1...XN`
+#' in the order of filling, and the no-capture controls follow their sample.
 #'
 #' @param grid Character matrix of well codes (see [plate_layout_codes()]).
 #' @param wells Well names, e.g. `c("A1", "B1")`.
-#' @param action `"standard"`, `"blank"`, `"qc"`, `"sample"` or `"empty"`.
+#' @param action `"standard"`, `"blank"`, `"chromogen_blank"`, `"blank_sample"`,
+#'   `"zero"`, `"ncc_wash"`, `"ncc_sample"`, `"ncc_standard"`, `"qc"`,
+#'   `"sample"` or `"empty"`.
 #' @param n.levels Number of standard levels.
 #' @param by Filling direction: `"column"` or `"row"`.
-#' @param qc_level Level of the quality control (for `action = "qc"`).
+#' @param qc_level Level of the quality control (for `action = "qc"`), the
+#'   number of the sample (`"ncc_sample"`) or of the calibrator level
+#'   (`"ncc_standard"`).
 #'
 #' @return The edited matrix.
 #' @keywords internal
-edit_layout <- function(grid, wells, action = c('standard', 'blank', 'qc', 'sample', 'empty'),
+edit_layout <- function(grid, wells, action = c('standard', 'blank', 'chromogen_blank', 'blank_sample', 'zero',
+                                                'ncc_wash', 'ncc_sample', 'ncc_standard', 'qc', 'sample', 'empty'),
                         n.levels = 7, by = 'column', qc_level = 1) {
     action <- match.arg(action)
     well_names <- outer(rownames(grid), colnames(grid), paste0)
     order <- fill_order(grid, by)
     selected <- order[well_names[order] %in% wells]
+    n <- length(selected)
     grid[selected] <- switch(action,
                              standard = paste0('S', (seq_along(selected) - 1) %% n.levels + 1),
-                             blank = rep('B', length(selected)),
-                             qc = rep(paste0('QC', qc_level), length(selected)),
-                             sample = rep('X', length(selected)),
-                             empty = rep(NA_character_, length(selected)))
+                             blank = rep('B', n),
+                             chromogen_blank = rep('CB', n),
+                             blank_sample = rep('BS', n),
+                             zero = rep('Z', n),
+                             ncc_wash = rep('NCC-W', n),
+                             ncc_sample = rep(paste0('NCC-X', qc_level), n),
+                             ncc_standard = rep(paste0('NCC-S', qc_level), n),
+                             qc = rep(paste0('QC', qc_level), n),
+                             sample = rep('X', n),
+                             empty = rep(NA_character_, n))
     renumber_samples(grid, by)
 }
 
@@ -444,11 +533,21 @@ qc_nominal <- function(codes, qc_conc = numeric(0)) {
 
 
 #' Renumber Samples of a Layout in the Order of Filling
+#'
+#' The no-capture controls with a sample (`NCC-Xk`) follow the number of
+#' their sample; those of a sample no longer on the layout are emptied.
 #' @keywords internal
 renumber_samples <- function(grid, by = 'column') {
     order <- fill_order(grid, by)
     is_sample <- order[!is.na(grid[order]) & grepl('^X[0-9]*$', grid[order])]
-    grid[is_sample] <- paste0('X', seq_along(is_sample))
+    old <- grid[is_sample]
+    new <- paste0('X', seq_along(is_sample))
+    grid[is_sample] <- new
+    ncc <- which(!is.na(grid) & grepl('^NCC-X[0-9]+$', grid))
+    if (length(ncc) > 0) {
+        target <- new[match(sub('^NCC-', '', grid[ncc]), old)]
+        grid[ncc] <- ifelse(is.na(target), NA_character_, paste0('NCC-', target))
+    }
     grid
 }
 

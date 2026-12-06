@@ -339,3 +339,78 @@ test_that('wells with unusual names do not break the plate map', {
     expect_equal(sum(!is.na(grids$values)), 1)
     expect_equal(grids$values[['A', '1']], 1)
 })
+
+test_that('the blanks, the zero calibrator and the no-capture controls are told apart by their codes', {
+    codes <- c('B', 'CB', 'BS', 'Z', 'NC', 'NCC-W', 'NCC-X3', 'NCC-S2', 'NCC-P01', 'NCC-Q', 'S2', 'X3')
+    expect_equal(LinearityApp:::classify_codes(codes, sample_ids = 'P01'),
+                 c('blank', 'chromogen_blank', 'blank_sample', 'zero', 'NC', 'ncc_wash', 'ncc_sample', 'ncc_standard',
+                   'ncc_sample', NA, 'standard', 'sample'))
+    expect_setequal(LinearityApp:::well_types(),
+                    c('standard', background_roles(), LinearityApp:::control_types(), 'QC', 'sample'))
+    expect_equal(LinearityApp:::type_names(c('blank', 'zero', 'ncc_standard', 'sample')),
+                 c('wash buffer blank', 'zero', 'no-capture calibrator', 'sample'))
+})
+
+test_that('the well after each standard series is a blank or a zero calibrator', {
+    expect_equal(unname(LinearityApp:::plate_layout_codes(96, 7, 2, 4)[8, 1:2]), c('B', 'B'))
+    expect_equal(unname(LinearityApp:::plate_layout_codes(96, 7, 2, 4, series_blank = 'Z')[8, 1:2]), c('Z', 'Z'))
+    expect_error(LinearityApp:::plate_layout_codes(96, 7, 2, 4, series_blank = 'NC'))
+})
+
+which_well <- function(grid, code) {
+    k <- which(grid == code)[1]
+    paste0(rownames(grid)[(k - 1) %% nrow(grid) + 1], colnames(grid)[(k - 1) %/% nrow(grid) + 1])
+}
+
+test_that('the no-capture controls are placed and follow their sample', {
+    grid <- LinearityApp:::plate_layout_codes(96, 7, 1, 4)              # X1...X4 in A2:D2
+    edit <- function(g, wells, action, level = 1) LinearityApp:::edit_layout(g, wells, action, qc_level = level)
+    grid <- edit(grid, c('A5', 'B5'), 'chromogen_blank')
+    grid <- edit(grid, 'C5', 'blank_sample')
+    grid <- edit(grid, 'D5', 'zero')
+    grid <- edit(grid, 'E5', 'ncc_wash')
+    grid <- edit(grid, c('A6', 'B6'), 'ncc_sample', 3)
+    grid <- edit(grid, 'C6', 'ncc_standard', 2)
+    expect_equal(unname(grid[1:5, 5]), c('CB', 'CB', 'BS', 'Z', 'NCC-W'))
+    expect_equal(unname(grid[1:3, 6]), c('NCC-X3', 'NCC-X3', 'NCC-S2'))
+    expect_equal(LinearityApp:::count_samples(grid), 4)
+    # X1 removed: X3 becomes X2 and its controls follow; a control of a removed sample is emptied
+    x3 <- which(grid == 'X3')
+    grid <- edit(grid, which_well(grid, 'X1'), 'empty')
+    expect_equal(grid[x3], 'X2')
+    expect_equal(unname(grid[1:2, 6]), c('NCC-X2', 'NCC-X2'))
+    grid <- edit(grid, which_well(grid, 'X2'), 'empty')
+    expect_true(all(is.na(grid[1:2, 6])))
+    expect_equal(grid[['C', 6]], 'NCC-S2')
+})
+
+test_that('a plate workbook with no-capture controls is read with the sample and the level they name', {
+    grid <- LinearityApp:::plate_layout_codes(96, 6, 2, 3, series_blank = 'Z')
+    grid <- LinearityApp:::edit_layout(grid, c('A5', 'B5'), 'ncc_sample', qc_level = 2)
+    grid <- LinearityApp:::edit_layout(grid, 'C5', 'ncc_standard', qc_level = 3)
+    grid <- LinearityApp:::edit_layout(grid, 'D5', 'chromogen_blank')
+    path <- tempfile(fileext = '.xlsx')
+    make_plate_template(path, start = 32, step = 2, n.levels = 6, layout = grid)
+    conc <- c(32, 16, 8, 4, 2, 1)
+    od <- matrix(NA_real_, 8, 12)
+    od[1:7, 1:2] <- c(0.1 * conc + 0.05, 0.05)
+    od[1:3, 3] <- 0.5
+    od[1:4, 5] <- c(0.06, 0.07, 0.08, 0.04)
+    wb <- openxlsx::loadWorkbook(path)
+    openxlsx::writeData(wb, 'OD', as.data.frame(od), startRow = 2, startCol = 2, colNames = FALSE)
+    openxlsx::writeData(wb, 'Samples', data.frame(name = c('P1', 'P2', 'P3'), dilution = c(1, 4, 1)),
+                        startRow = 2, startCol = 2, colNames = FALSE)
+    openxlsx::saveWorkbook(wb, path, overwrite = TRUE)
+
+    data <- check_assay(read_assay(path))
+    ncc <- data[data$type == 'ncc_sample', ]
+    expect_equal(ncc$sample.name, c('P2', 'P2'))
+    expect_equal(ncc$dilution, c(4, 4))
+    expect_equal(data$conc[data$type == 'ncc_standard'], 8)
+    expect_equal(sum(data$type == 'chromogen_blank'), 1)
+    # the zero calibrators are subtracted by default; the controls take no part in the calculation
+    r <- calculate(data, 'LRM', linear = TRUE, criteria = accept_any())
+    expect_equal(r$background$roles, 'zero')
+    expect_equal(nrow(r$result), 3)
+    expect_length(attr(data, 'problems'), 0)
+})

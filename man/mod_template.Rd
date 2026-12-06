@@ -26,6 +26,8 @@ Step 1 of the analysis. The sidebar holds the parameters of the plate
 layout and the download of the template (a plate maps workbook, see
 \link{plate_maps_format}, or a long table); the main area shows the
 concentrations of the standard and the plate layout, which can be edited by
-selecting wells and choosing their type.
+selecting wells and choosing their type (buttons grouped by kind: samples
+and QC, blanks, no-capture controls), and under it what every type of well
+is (see \code{\link[=well_types_ui]{well_types_ui()}}).
 }
 \keyword{internal}

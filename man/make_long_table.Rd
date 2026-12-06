@@ -18,8 +18,12 @@ make_long_table(layout, conc, by = "column", qc_conc = numeric(0))
 }
 \value{
 A data.frame with one row per used well: \code{well}, \code{sample.name},
-\code{sample.date}, \code{type}, \code{dilution} (1 for samples and quality controls),
-\code{conc} (standards and quality controls) and \code{OD} (empty).
+\code{sample.date}, \code{type} (see \code{\link[=type_names]{type_names()}}), \code{dilution} (1 for samples,
+quality controls and no-capture controls with a sample), \code{conc}
+(standards, quality controls and no-capture controls with a calibrator)
+and \code{OD} (empty). The attribute \code{links} gives, for each row, the row of
+the sample of a no-capture control with a sample (see
+\code{\link[=write_long_table]{write_long_table()}}).
 }
 \description{
 Long Table Template from a Plate Layout

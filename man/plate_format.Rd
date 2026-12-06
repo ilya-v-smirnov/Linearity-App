@@ -10,9 +10,13 @@ The plate workbook has the sheets:
 \itemize{
 \item \code{OD} - optical densities as a plate grid (rows A, B, ...; columns 1, 2, ...),
 pasted from the plate reader export;
-\item \code{Layout} - the same grid with well codes: \code{S1}...\code{Sn} standards, \code{B} blank,
-\code{NC} negative control, \code{QC...} quality controls (e.g. \code{QC-L}), \code{X1}...\code{Xn}
-samples (or any id listed on the \code{Samples} sheet); empty cells are not used;
+\item \code{Layout} - the same grid with well codes: \code{S1}...\code{Sn} standards, \code{B}
+wash-buffer blank, \code{CB} chromogen blank, \code{BS} blank sample, \code{Z}
+zero calibrator, \code{NC} negative control (files of earlier versions),
+\code{NCC-W}, \code{NCC-X3}, \code{NCC-S3} no-capture controls with wash buffer, with a
+sample (here \code{X3}) or with a calibrator level (here \code{S3}), \code{QC...} quality
+controls (e.g. \code{QC-L}), \code{X1}...\code{Xn} samples (or any id listed on the
+\code{Samples} sheet); empty cells are not used (see \code{\link[=well_types]{well_types()}});
 \item \code{Standards} - columns \code{level} (\code{S1} or \code{1}) and \code{conc};
 \item \code{Samples} - columns \code{id}, \code{name}, \code{dilution} and any metadata (e.g. \code{date});
 \item \code{QC} - columns \code{id} and \code{conc} (nominal concentration).

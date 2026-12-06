@@ -809,7 +809,7 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
         })
         shiny::observeEvent(input$restore_background, bg_exclusions(no_exclusions))
         output$background_notes <- shiny::renderUI({
-            lines <- background_notes(background_info(), lang)
+            lines <- c(background_notes(background_info(), lang), control_wells_text(data()$type, lang))
             if (length(lines) == 0) return(NULL)
             shiny::tagList(lapply(lines, function(x) shiny::p(class = 'text-muted small', x)))
         })

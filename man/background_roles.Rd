@@ -11,7 +11,9 @@ Character vector of well types.
 }
 \description{
 \itemize{
-\item \code{blank}: reagent blank (plate codes \code{B}, \code{BLANK});
+\item \code{blank}: wash-buffer blank (plate codes \code{B}, \code{BLANK});
+\item \code{chromogen_blank}: chromogen blank (plate code \code{CB});
+\item \code{blank_sample}: blank sample, matrix without analyte (plate code \code{BS});
 \item \code{zero}: zero calibrator (plate codes \code{Z}, \code{ZERO}, \code{S0});
 \item \code{NC}: negative control (plate code \code{NC}).
 }
@@ -19,5 +21,7 @@ Character vector of well types.
 \details{
 The roles are kept apart: the wells subtracted as background are chosen
 explicitly (see \code{\link[=calculate]{calculate()}}, argument \code{background}), and roles are
-combined only when the method says so.
+combined only when the method says so. None of them is a calibrator of the
+fit. By default only the wash-buffer blank, the zero calibrator or the
+negative control is subtracted (see \code{\link[=default_background]{default_background()}}).
 }

@@ -159,8 +159,8 @@ concentration (see \code{\link[=curve_increasing]{curve_increasing()}});
 }
 
 The background is the arithmetic mean of the wells of the chosen roles
-(argument \code{background}): reagent blank, zero calibrator and negative
-control are kept apart. Columns \code{well} and \code{id} are kept in the results
+(argument \code{background}): the blanks, the zero calibrator and the
+negative control are kept apart. Columns \code{well} and \code{id} are kept in the results
 when they contain values.
 
 Optical densities, concentrations and recoveries are kept at full

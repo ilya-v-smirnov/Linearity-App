@@ -7,6 +7,7 @@
 renumber_samples(grid, by = "column")
 }
 \description{
-Renumber Samples of a Layout in the Order of Filling
+The no-capture controls with a sample (\code{NCC-Xk}) follow the number of
+their sample; those of a sample no longer on the layout are emptied.
 }
 \keyword{internal}

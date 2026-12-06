@@ -18,7 +18,7 @@ load_sample <- function(name) {
 # default number of levels, since a rejected calibration gives no value for the sample result
 accept_any <- function() qc_criteria(min_levels = 0, min_fraction = 0)
 
-# Synthetic data set: standards follow OD = f(conc) exactly, reagent blank = 0.05
+# Synthetic data set: standards follow OD = f(conc) exactly, wash-buffer blank = 0.05
 synthetic_data <- function(f, conc = c(1, 2, 4, 8, 16, 32), sample_od = 0.5,
                            nc = 0.05) {
     rbind(

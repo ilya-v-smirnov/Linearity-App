@@ -4,7 +4,9 @@
 #' layout and the download of the template (a plate maps workbook, see
 #' [plate_maps_format], or a long table); the main area shows the
 #' concentrations of the standard and the plate layout, which can be edited by
-#' selecting wells and choosing their type.
+#' selecting wells and choosing their type (buttons grouped by kind: samples
+#' and QC, blanks, no-capture controls), and under it what every type of well
+#' is (see [well_types_ui()]).
 #'
 #' @param id Module id.
 #' @param lang Language code.
@@ -75,6 +77,11 @@ mod_template_ui <- function(id, lang) {
                 shiny::column(6, shiny::numericInput(ns('replicates'), t('template.replicates'),
                                                      value = 2, min = 1, step = 1))
             ),
+            # The well after each standard series
+            shiny::radioButtons(ns('series_blank'), with_tooltip(t('template.series_blank'),
+                                                                 t('template.series_blank_help')),
+                                choices = choices(c('B', 'Z'), c('template.series_blank_b', 'template.series_blank_z')),
+                                selected = 'B', inline = TRUE),
             shiny::radioButtons(ns('position'), t('template.position'),
                                 choices = choices(c('before', 'after'),
                                                   c('template.position_before', 'template.position_after')),
@@ -107,6 +114,12 @@ mod_template_ui <- function(id, lang) {
         shiny::tags$button(type = 'button', class = paste0('btn btn-sm btn-well-', action),
                            `data-action` = action, disabled = NA, shiny::icon(icon), ' ', t(key))
     }
+    # The buttons of the well types in groups, each under its title
+    group <- function(key, ...) {
+        shiny::div(class = 'plate-tool-group',
+                   shiny::div(class = 'plate-tool-title', t(key)),
+                   shiny::div(class = 'plate-tool-buttons', ...))
+    }
 
     main <- bslib::card(
         full_screen = TRUE,
@@ -121,9 +134,21 @@ mod_template_ui <- function(id, lang) {
                     class = 'plate-editor', `data-input` = ns('edit'),
                     shiny::div(
                         class = 'plate-toolbar',
-                        button('blank', 'template.edit_blank', 'square'),
-                        button('sample', 'template.edit_sample', 'flask'),
-                        shiny::uiOutput(ns('qc_tool')),
+                        group('template.group_samples',
+                              button('sample', 'template.edit_sample', 'flask'),
+                              shiny::uiOutput(ns('qc_tool'), inline = TRUE)),
+                        group('template.group_blanks',
+                              button('blank', 'template.edit_blank', 'square'),
+                              button('chromogen_blank', 'template.edit_chromogen_blank', 'droplet'),
+                              button('blank_sample', 'template.edit_blank_sample', 'vial'),
+                              button('zero', 'template.edit_zero', 'circle')),
+                        group('template.group_controls',
+                              button('ncc_wash', 'template.edit_ncc_wash', 'ban'),
+                              shiny::uiOutput(ns('ncc_sample_tool'), inline = TRUE),
+                              shiny::uiOutput(ns('ncc_standard_tool'), inline = TRUE))
+                    ),
+                    shiny::div(
+                        class = 'plate-toolbar plate-toolbar-actions',
                         button('empty', 'template.edit_empty', 'eraser'),
                         shiny::span(class = 'plate-selection-count text-muted',
                                     `data-template` = t('template.selected'),
@@ -135,7 +160,9 @@ mod_template_ui <- function(id, lang) {
                     shiny::uiOutput(ns('plate')),
                     shiny::uiOutput(ns('shift'))
                 ),
-                shiny::uiOutput(ns('qc_preview'))
+                shiny::uiOutput(ns('qc_preview')),
+                # What every type of well is, always shown
+                well_types_ui(lang)
             )
         )
     )
@@ -158,6 +185,7 @@ mod_template_server <- function(id, lang) {
             list(size = as.numeric(or(input$size, 96)),
                  by = or(input$by, 'column'),
                  position = or(input$position, 'before'),
+                 series_blank = or(input$series_blank, 'B'),
                  start = input$start, step = input$step, levels = input$levels,
                  replicates = input$replicates, samples = input$samples)
         })
@@ -171,13 +199,15 @@ mod_template_server <- function(id, lang) {
         generated <- shiny::reactive({
             p <- params()
             tryCatch(list(grid = plate_layout_codes(p$size, p$levels, p$replicates, p$samples,
-                                                    by = p$by, standards = p$position),
+                                                    by = p$by, standards = p$position,
+                                                    series_blank = p$series_blank),
                           error = NULL),
                      error = function(e) list(grid = NULL, error = e))
         })
         edited <- shiny::reactiveVal(NULL)
         # New structure of the layout discards the edits; the number of samples does not
-        shiny::observeEvent(list(input$size, input$by, input$position, input$levels, input$replicates),
+        shiny::observeEvent(list(input$size, input$by, input$position, input$series_blank, input$levels,
+                                 input$replicates),
                             edited(NULL), ignoreInit = TRUE)
         shiny::observeEvent(input$reset, edited(NULL))
 
@@ -200,12 +230,52 @@ mod_template_server <- function(id, lang) {
             }
         }
 
+        actions <- c('blank', 'chromogen_blank', 'blank_sample', 'zero', 'ncc_wash', 'ncc_sample', 'ncc_standard',
+                     'qc', 'sample', 'empty')
         shiny::observeEvent(input$edit, {
             e <- input$edit
-            shiny::req(e$action %in% c('blank', 'qc', 'sample', 'empty'), length(e$wells) > 0)
+            shiny::req(e$action %in% actions, length(e$wells) > 0)
             level <- suppressWarnings(as.integer(or(e$level, NA)))
-            if (e$action == 'qc') shiny::req(!is.na(level), level >= 1, level <= qc_n())
+            # The level of a QC, the sample or the calibrator level of a no-capture control
+            limit <- switch(e$action, qc = qc_n(), ncc_standard = params()$levels, NA)
+            if (!is.na(limit)) shiny::req(!is.na(level), level >= 1, level <= limit)
+            if (e$action == 'ncc_sample') shiny::req(!is.na(level), paste0('X', level) %in% layout())
             set_layout(edit_layout(layout(), unlist(e$wells), e$action, by = params()$by, qc_level = level))
+        })
+
+        # The sample or the calibrator level of a no-capture control, chosen next to its button; the
+        # choice is kept when the list is drawn again
+        level_select <- function(id, action, label, options) {
+            selected <- shiny::isolate(input[[id]])
+            shiny::tags$select(id = session$ns(id), class = 'form-select form-select-sm plate-level',
+                               `data-level-for` = action, `aria-label` = label,
+                               lapply(options, function(o) {
+                                   shiny::tags$option(value = sub('^[A-Z]+', '', o), o,
+                                                      selected = if (identical(sub('^[A-Z]+', '', o), selected)) NA)
+                               }))
+        }
+        sample_codes <- shiny::reactive({
+            codes <- unique(layout()[!is.na(layout()) & grepl('^X[0-9]+$', layout())])
+            codes[order(as.integer(sub('^X', '', codes)))]
+        })
+        output$ncc_sample_tool <- shiny::renderUI({
+            codes <- sample_codes()
+            if (length(codes) == 0) return(NULL)
+            shiny::tagList(
+                shiny::tags$button(type = 'button', class = 'btn btn-sm btn-well-ncc_sample',
+                                   `data-action` = 'ncc_sample', disabled = NA, shiny::icon('flask'), ' ',
+                                   tr('template.edit_ncc_sample', lang)),
+                level_select('ncc_sample_level', 'ncc_sample', tr('data.type_ncc_sample', lang), codes)
+            )
+        })
+        output$ncc_standard_tool <- shiny::renderUI({
+            shiny::tagList(
+                shiny::tags$button(type = 'button', class = 'btn btn-sm btn-well-ncc_standard',
+                                   `data-action` = 'ncc_standard', disabled = NA, shiny::icon('vial'), ' ',
+                                   tr('template.edit_ncc_standard', lang)),
+                level_select('ncc_standard_level', 'ncc_standard', tr('data.type_ncc_standard', lang),
+                             paste0('S', seq_len(params()$levels)))
+            )
         })
 
         # Quality controls: levels QC1...QCn with nominal concentrations -------
@@ -245,9 +315,7 @@ mod_template_server <- function(id, lang) {
             shiny::tagList(
                 shiny::tags$button(type = 'button', class = 'btn btn-sm btn-well-qc', `data-action` = 'qc',
                                    disabled = NA, shiny::icon('clipboard-check'), ' ', tr('template.edit_qc', lang)),
-                shiny::tags$select(class = 'form-select form-select-sm plate-qc-level', `data-qc-level` = NA,
-                                   `aria-label` = tr('template.qc_title', lang),
-                                   lapply(seq_len(n), function(k) shiny::tags$option(value = k, paste0('QC', k))))
+                level_select('qc_level', 'qc', tr('template.qc_title', lang), paste0('QC', seq_len(n)))
             )
         })
 
@@ -313,7 +381,8 @@ mod_template_server <- function(id, lang) {
                     if (export() == 'maps') {
                         make_plate_maps(file, layout(), conc(), qc_conc = qc_conc())
                     } else {
-                        save_xlsx(make_long_table(layout(), conc(), by = params()$by, qc_conc = qc_conc()), file)
+                        write_long_table(make_long_table(layout(), conc(), by = params()$by, qc_conc = qc_conc()),
+                                         file)
                     }
                 }, error = notify_error)
             }

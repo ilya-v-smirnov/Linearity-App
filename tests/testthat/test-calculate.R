@@ -293,7 +293,7 @@ test_that('plots are built for all scenarios', {
 })
 
 test_that('the background is the mean of the chosen background wells', {
-    # standards OD = 0.02 * conc + 0.10 as measured; reagent blanks 0.04 and 0.16
+    # standards OD = 0.02 * conc + 0.10 as measured; wash-buffer blanks 0.04 and 0.16
     conc <- c(1, 2, 4, 8, 16)
     make <- function(bg_types, bg_od) {
         data.frame(type = c(rep('standard', 10), bg_types, 'sample'),
@@ -328,7 +328,7 @@ test_that('the background is the mean of the chosen background wells', {
     expect_match(message_text(nothing$notes), 'No background is subtracted', all = FALSE)
     expect_error(calculate(with_nc, 'LIN', background = 'buffer'), 'Unknown background roles')
 
-    # without a reagent blank the zero calibrator is the default; negative controls only alone
+    # without a wash-buffer blank the zero calibrator is the default; negative controls only alone
     expect_equal(default_background(c('standard', 'zero', 'NC')), 'zero')
     expect_equal(default_background(c('standard', 'NC')), 'NC')
     expect_equal(default_background('standard'), character(0))
@@ -391,7 +391,7 @@ test_that('single background wells are excluded from the background', {
     std <- data[data$type == 'standard', c('conc', 'OD')]
     pts <- LinearityApp:::background_points(bg, std, 'en')
     expect_equal(attr(pts, 'n_roles'), 1)
-    expect_equal(attr(pts, 'labels')[1:2], c('Reagent\nblank', 'S7\n0.031'))
+    expect_equal(attr(pts, 'labels')[1:2], c('Wash-buffer\nblank', 'S7\n0.031'))
     expect_equal(sort(unique(pts$kind)), c('excluded', 'standard', 'used'))
     expect_equal(sum(pts$kind == 'standard'), 14)
     expect_s3_class(LinearityApp:::plot_background(bg, std, 'ru'), 'ggplot')
@@ -405,7 +405,7 @@ test_that('an unavailable background suspends the verdict and the concentrations
     expect_equal(ok$background$status, 'ok')
     expect_true(ok$quality$accepted)
 
-    # every reagent blank excluded: the curve is fitted on the OD as measured for inspection only
+    # every wash-buffer blank excluded: the curve is fitted on the OD as measured for inspection only
     r <- calculate(data, 'LRM', exclude_background = all_out)
     bg <- r$background
     expect_equal(bg$status, 'unavailable')
@@ -544,13 +544,13 @@ test_that('the background correction is shown and reported', {
     r <- calculate(data, 'LIN')
     tab <- LinearityApp:::background_table(r$background, 'en')
     expect_equal(names(tab), c('Background wells', 'Used', 'Mean OD', 'SD', 'Subtracted'))
-    expect_equal(unlist(tab[1, ], use.names = FALSE), c('Reagent blank', '2/2', '0.0500', '0.0000', '0.0500'))
+    expect_equal(unlist(tab[1, ], use.names = FALSE), c('Wash-buffer blank', '2/2', '0.0500', '0.0000', '0.0500'))
     expect_equal(LinearityApp:::background_notes(r$background, 'en'), 'Not used: Negative control (1 well(s)).')
     expect_equal(LinearityApp:::background_text(r$background, 'en'),
-                 'Reagent blank, wells used 2/2, mean OD 0.0500, SD 0.0000; subtracted 0.0500')
+                 'Wash-buffer blank, wells used 2/2, mean OD 0.0500, SD 0.0000; subtracted 0.0500')
     wells <- LinearityApp:::background_wells_table(r$background, 'en')
     expect_equal(names(wells), c('Role', 'Position', 'OD', 'Deviation', 'Status'))
-    expect_equal(wells$Role, c('Reagent blank', 'Reagent blank', 'Negative control'))
+    expect_equal(wells$Role, c('Wash-buffer blank', 'Wash-buffer blank', 'Negative control'))
     expect_equal(wells$Status, c('\u2713', '\u2713', '\u2014'))
     expect_equal(wells$Deviation, c('+0.0000', '+0.0000', '+0.2500'))
     expect_s3_class(LinearityApp:::plot_background(r$background, lang = 'en'), 'ggplot')

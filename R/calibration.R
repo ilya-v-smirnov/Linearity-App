@@ -157,25 +157,29 @@ detection_limit <- function(fit, lod, bg, lloq, increasing) {
 
 #' Roles of Background Wells
 #'
-#' * `blank`: reagent blank (plate codes `B`, `BLANK`);
+#' * `blank`: wash-buffer blank (plate codes `B`, `BLANK`);
+#' * `chromogen_blank`: chromogen blank (plate code `CB`);
+#' * `blank_sample`: blank sample, matrix without analyte (plate code `BS`);
 #' * `zero`: zero calibrator (plate codes `Z`, `ZERO`, `S0`);
 #' * `NC`: negative control (plate code `NC`).
 #'
 #' The roles are kept apart: the wells subtracted as background are chosen
 #' explicitly (see [calculate()], argument `background`), and roles are
-#' combined only when the method says so.
+#' combined only when the method says so. None of them is a calibrator of the
+#' fit. By default only the wash-buffer blank, the zero calibrator or the
+#' negative control is subtracted (see [default_background()]).
 #'
 #' @return Character vector of well types.
 #' @export
-background_roles <- function() c('blank', 'zero', 'NC')
+background_roles <- function() c('blank', 'chromogen_blank', 'blank_sample', 'zero', 'NC')
 
 
 #' Wells of a Background Role
 #'
 #' @param type Vector of well types.
 #'
-#' @return Logical vector: `TRUE` for reagent blanks, zero calibrators and
-#'   negative controls (see [background_roles()]).
+#' @return Logical vector: `TRUE` for the wells of a background role (see
+#'   [background_roles()]).
 #' @keywords internal
 is_background <- function(type) {
     type %in% background_roles()
@@ -184,9 +188,10 @@ is_background <- function(type) {
 
 #' Default Background Roles
 #'
-#' The reagent blanks; without them the zero calibrators. Negative controls
-#' are used by default only when the plate has neither (files of earlier
-#' versions, where `NC` meant the blank).
+#' The wash-buffer blanks; without them the zero calibrators. Negative
+#' controls are used by default only when the plate has neither (files of
+#' earlier versions, where `NC` meant the blank). The chromogen blanks and
+#' the blank samples are subtracted only when chosen.
 #'
 #' @param type Vector of well types.
 #'
@@ -194,7 +199,7 @@ is_background <- function(type) {
 #'   background wells.
 #' @export
 default_background <- function(type) {
-    for (role in background_roles()) {
+    for (role in c('blank', 'zero', 'NC')) {
         if (any(type %in% role)) return(role)
     }
     character(0)
@@ -796,8 +801,8 @@ get_coef_ci <- function(fit, round_fun = NULL, round_par = NULL) {
 #'     [standard_level_map()]), used by every table, plot and message.
 #'
 #' The background is the arithmetic mean of the wells of the chosen roles
-#' (argument `background`): reagent blank, zero calibrator and negative
-#' control are kept apart. Columns `well` and `id` are kept in the results
+#' (argument `background`): the blanks, the zero calibrator and the
+#' negative control are kept apart. Columns `well` and `id` are kept in the results
 #' when they contain values.
 #'
 #' Optical densities, concentrations and recoveries are kept at full
@@ -852,7 +857,14 @@ calculate <- function(data, model = 'LRM', linear = FALSE, weights = 'none', exc
     notes <- list()
     if (bg$status == 'none') {
         no_wells <- defaulted && !any(is_background(data$type))
-        notes <- c(notes, list(lin_message(if (no_wells) 'note.no_background_wells' else 'note.no_background')))
+        # Background wells subtracted only when chosen (chromogen blank, blank sample), no choice made
+        optional <- defaulted && is.null(subtract_background) && !no_wells &&
+            length(default_background(data$type)) == 0
+        notes <- c(notes, list(if (optional) {
+            lin_message('note.background_optional')
+        } else {
+            lin_message(if (no_wells) 'note.no_background_wells' else 'note.no_background')
+        }))
     } else if (bg$status == 'ok' && defaulted && identical(background, 'NC')) {
         notes <- c(notes, list(lin_message('note.background_nc_legacy', n = bg$n)))
     }

@@ -7,7 +7,8 @@
 edit_layout(
   grid,
   wells,
-  action = c("standard", "blank", "qc", "sample", "empty"),
+  action = c("standard", "blank", "chromogen_blank", "blank_sample", "zero", "ncc_wash",
+    "ncc_sample", "ncc_standard", "qc", "sample", "empty"),
   n.levels = 7,
   by = "column",
   qc_level = 1
@@ -18,21 +19,27 @@ edit_layout(
 
 \item{wells}{Well names, e.g. \code{c("A1", "B1")}.}
 
-\item{action}{\code{"standard"}, \code{"blank"}, \code{"qc"}, \code{"sample"} or \code{"empty"}.}
+\item{action}{\code{"standard"}, \code{"blank"}, \code{"chromogen_blank"}, \code{"blank_sample"},
+\code{"zero"}, \code{"ncc_wash"}, \code{"ncc_sample"}, \code{"ncc_standard"}, \code{"qc"},
+\code{"sample"} or \code{"empty"}.}
 
 \item{n.levels}{Number of standard levels.}
 
 \item{by}{Filling direction: \code{"column"} or \code{"row"}.}
 
-\item{qc_level}{Level of the quality control (for \code{action = "qc"}).}
+\item{qc_level}{Level of the quality control (for \code{action = "qc"}), the
+number of the sample (\code{"ncc_sample"}) or of the calibrator level
+(\code{"ncc_standard"}).}
 }
 \value{
 The edited matrix.
 }
 \description{
 Selected wells become standards (levels \code{S1...Sn} assigned in the order of
-filling and repeated as needed), blanks, quality controls of one level
-(\code{QC1}, \code{QC2}, ...), samples or empty wells. Samples are then renumbered
-\code{X1...XN} in the order of filling.
+filling and repeated as needed), blanks of a kind (\code{B}, \code{CB}, \code{BS}), zero
+calibrators (\code{Z}), no-capture controls (\code{NCC-W}, \code{NCC-Xk} with sample \code{Xk},
+\code{NCC-Sk} with calibrator level \code{Sk}), quality controls of one level (\code{QC1},
+\code{QC2}, ...), samples or empty wells. Samples are then renumbered \code{X1...XN}
+in the order of filling, and the no-capture controls follow their sample.
 }
 \keyword{internal}

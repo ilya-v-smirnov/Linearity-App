@@ -40,7 +40,7 @@ plate_map <- function(codes, values = NULL, types = NULL, lang = 'en', editable 
         shiny::tags$tr(shiny::tags$th(class = 'plate-row', `data-row` = row, row), cells)
     })
 
-    legend_types <- c('standard', 'blank', 'zero', 'NC', 'QC', 'sample')
+    legend_types <- well_types()
     counts <- vapply(legend_types, function(x) sum(types == x, na.rm = TRUE), 0)
     legend <- lapply(legend_types[counts > 0], function(type) {
         shiny::span(class = paste0('legend-item well-', tolower(type)),
@@ -58,6 +58,46 @@ plate_map <- function(codes, values = NULL, types = NULL, lang = 'en', editable 
                                         if (editable) 'editable'),
                           shiny::tags$thead(header), shiny::tags$tbody(rows)),
         shiny::div(class = 'plate-legend', legend)
+    )
+}
+
+
+#' Types of Wells Explained
+#'
+#' What each type of well the template editor places is, its code and what
+#' the app does with it: the samples and quality controls, the blanks and the
+#' zero calibrator, the no-capture controls (see [well_types()]).
+#'
+#' @param lang Language code.
+#'
+#' @return A shiny tag.
+#' @keywords internal
+well_types_ui <- function(lang = 'en') {
+    groups <- list(
+        list(key = 'template.group_samples', types = c('sample', 'QC'), codes = c('X1, X2, ...', 'QC1, QC2, ...')),
+        list(key = 'template.group_blanks', types = c('blank', 'chromogen_blank', 'blank_sample', 'zero'),
+             codes = c('B', 'CB', 'BS', 'Z')),
+        list(key = 'template.group_controls', types = control_types(), codes = c('NCC-W', 'NCC-X3', 'NCC-S3'))
+    )
+    item <- function(type, code) {
+        key <- tolower(type)
+        shiny::tags$li(
+            class = 'well-type-item',
+            shiny::span(class = paste0('legend-item well-', key), code),
+            shiny::div(class = 'well-type-text',
+                       shiny::strong(tr(paste0('data.type_', key), lang)), ' ',
+                       tr(paste0('wells.', key, '_about'), lang),
+                       shiny::div(class = 'well-type-use text-muted', tr(paste0('wells.', key, '_use'), lang)))
+        )
+    }
+    shiny::div(
+        class = 'well-types',
+        shiny::h5(tr('wells.title', lang)),
+        lapply(groups, function(g) {
+            shiny::tagList(shiny::div(class = 'well-types-group', tr(g$key, lang)),
+                           shiny::tags$ul(class = 'well-types-list', mapply(item, g$types, g$codes, SIMPLIFY = FALSE,
+                                                                            USE.NAMES = FALSE)))
+        })
     )
 }
 

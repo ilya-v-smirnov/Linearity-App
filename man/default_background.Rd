@@ -14,7 +14,8 @@ A role (see \code{\link[=background_roles]{background_roles()}}), or \code{chara
 background wells.
 }
 \description{
-The reagent blanks; without them the zero calibrators. Negative controls
-are used by default only when the plate has neither (files of earlier
-versions, where \code{NC} meant the blank).
+The wash-buffer blanks; without them the zero calibrators. Negative
+controls are used by default only when the plate has neither (files of
+earlier versions, where \code{NC} meant the blank). The chromogen blanks and
+the blank samples are subtracted only when chosen.
 }

@@ -8,9 +8,12 @@ A workbook with one plate grid (rows A, B, ...; columns 1, 2, ...) per
 column of the data set. The sheet name is the column name: \code{type}, \code{conc},
 \code{sample.name}, \code{sample.date}, \code{dilution}, \code{OD} or any other name, which
 becomes an additional column. The \code{type} sheet is required: every well with
-a type is a row of the data set (\code{standard}, \code{blank}, \code{NC}, \code{QC},
-\code{sample}). Cells that still contain the placeholder \code{X} are treated as empty.
-Sheets without a grid are ignored.
+a type is a row of the data set (\code{standard}, \verb{chromogen blank}, \verb{wash buffer blank}, \verb{blank sample}, \code{zero}, \verb{no-capture wash}, \verb{no-capture sample},
+\verb{no-capture calibrator}, \code{QC}, \code{sample}; see \code{\link[=type_names]{type_names()}} and
+\code{\link[=normalize_table]{normalize_table()}}). A no-capture control with a sample takes the name,
+date and dilution of its sample (formulas in the template); one with a
+calibrator the concentration of its level. Cells that still contain the
+placeholder \code{X} are treated as empty. Sheets without a grid are ignored.
 }
 \details{
 The template is written by \code{\link[=make_plate_maps]{make_plate_maps()}} and read by \code{\link[=read_assay]{read_assay()}}.

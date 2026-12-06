@@ -13,7 +13,7 @@ test_that('import module reads, validates and reports errors', {
 })
 
 test_that('a file without background wells is imported for the calculation without subtraction', {
-    # standards and samples, no reagent blank, zero calibrator or negative control (OD corrected before)
+    # standards and samples, no wash-buffer blank, zero calibrator or negative control (OD corrected before)
     lv <- c(1, 2, 4, 8, 16, 32)
     path <- tempfile(fileext = '.csv')
     utils::write.csv(data.frame(sample.name = c(rep(NA, 6), 'X'), type = c(rep('standard', 6), 'sample'),
@@ -541,7 +541,7 @@ test_that('quality controls are added to the template by level', {
         expect_true(is.na(session$returned$layout()[['A', 5]]))
 
         session$setInputs(qc_levels = 2, qc_conc_1 = 5, qc_conc_2 = NA)
-        expect_match(output$qc_tool$html, 'data-qc-level', fixed = TRUE)
+        expect_match(output$qc_tool$html, 'data-level-for="qc"', fixed = TRUE)
         expect_match(output$qc_inputs$html, 'Nominal concentrations', fixed = TRUE)
         expect_match(output$qc_inputs$html, '>QC2:</label>', fixed = TRUE)
         expect_match(output$qc_table, '<td> X </td>', fixed = TRUE)
@@ -1105,10 +1105,10 @@ test_that('calibrators can be hidden from the plot of the background wells', {
     bg <- calculate(data, 'LRM')$background
     std <- data[data$type == 'standard', c('conc', 'OD')]
     all <- LinearityApp:::background_points(bg, std, 'en')
-    expect_equal(attr(all, 'labels'), c('Reagent\nblank', paste0('S', 7:1, '\n', c(0.031, 0.063, 0.125, 0.25, 0.5, 1, 2))))
+    expect_equal(attr(all, 'labels'), c('Wash-buffer\nblank', paste0('S', 7:1, '\n', c(0.031, 0.063, 0.125, 0.25, 0.5, 1, 2))))
     # the strong levels hidden: the names stay those of all levels, the axis follows the points left
     low <- LinearityApp:::background_points(bg, std, 'en', shown = c('0.031', '0.063'))
-    expect_equal(attr(low, 'labels'), c('Reagent\nblank', 'S7\n0.031', 'S6\n0.063'))
+    expect_equal(attr(low, 'labels'), c('Wash-buffer\nblank', 'S7\n0.031', 'S6\n0.063'))
     expect_equal(sum(low$kind == 'standard'), 4)
     expect_lt(max(low$OD), max(all$OD))
     p <- LinearityApp:::plot_background(bg, std, 'en', shown = character(0))
@@ -1177,7 +1177,7 @@ test_that('no background subtraction is an explicit choice; an unavailable backg
         expect_equal(session$returned$result()$background$status, 'none')
         expect_null(session$returned$export_lock())
         expect_null(output$background_alert)
-        # back to subtraction with the reagent blank
+        # back to subtraction with the wash-buffer blank
         session$setInputs(bg_mode = 'subtract', background = 'blank')
         expect_equal(session$returned$result()$background$status, 'ok')
     })
@@ -1329,4 +1329,44 @@ test_that('the exploratory values have their tab once the exploration mode is on
                       args = list(lang = 'en', curve = curve, rounding = rounding_3()), {
         expect_false(exploring())
     })
+})
+
+test_that('the template places the blanks and the no-capture controls and explains every type', {
+    shiny::testServer(LinearityApp:::mod_template_server, args = list(lang = 'en'), {
+        session$setInputs(size = '96', by = 'column', position = 'before', series_blank = 'B',
+                          start = 100, step = 2, levels = 7, replicates = 2, samples = 4, qc_levels = 0)
+        expect_equal(session$returned$layout()[['H', 1]], 'B')
+        session$setInputs(edit = list(action = 'zero', wells = list('A5'), nonce = 1))
+        session$setInputs(edit = list(action = 'ncc_sample', wells = list('B5'), level = '3', nonce = 2))
+        session$setInputs(edit = list(action = 'ncc_standard', wells = list('C5'), level = '7', nonce = 3))
+        grid <- session$returned$layout()
+        expect_equal(unname(grid[1:3, 5]), c('Z', 'NCC-X3', 'NCC-S7'))
+        # a sample or a level that is not on the plate is refused
+        session$setInputs(edit = list(action = 'ncc_sample', wells = list('D5'), level = '9', nonce = 4))
+        session$setInputs(edit = list(action = 'ncc_standard', wells = list('D5'), level = '8', nonce = 5))
+        expect_true(is.na(session$returned$layout()[['D', 5]]))
+        # the samples and the levels to choose from, next to their buttons
+        expect_match(output$ncc_sample_tool$html, 'data-level-for="ncc_sample"', fixed = TRUE)
+        expect_match(output$ncc_sample_tool$html, '<option value="4">X4</option>', fixed = TRUE)
+        expect_match(output$ncc_standard_tool$html, '<option value="7">S7</option>', fixed = TRUE)
+
+        # the zero calibrator after each series instead of the blank: the edits are discarded
+        session$setInputs(series_blank = 'Z')
+        grid <- session$returned$layout()
+        expect_equal(unname(grid['H', 1:2]), c('Z', 'Z'))
+        expect_true(is.na(grid[['B', 5]]))
+    })
+    ui <- as.character(LinearityApp:::mod_template_ui('template', 'ru'))
+    for (key in c('template.group_samples', 'template.group_blanks', 'template.group_controls',
+                  'template.series_blank', 'wells.title', 'wells.ncc_sample_about', 'wells.blank_sample_use')) {
+        expect_match(ui, tr(key, 'ru'), fixed = TRUE, info = key)
+    }
+    for (action in c('blank', 'chromogen_blank', 'blank_sample', 'zero', 'ncc_wash', 'sample', 'empty')) {
+        expect_match(ui, sprintf('data-action="%s"', action), fixed = TRUE, info = action)
+    }
+    # the legend of an imported plate names the new types
+    map <- as.character(LinearityApp:::plate_map(matrix(c('BS', 'CB', 'NCC-W', 'S1'), 2,
+                                                        dimnames = list(c('A', 'B'), c('1', '2'))), lang = 'en'))
+    expect_match(map, 'Blank sample (1)', fixed = TRUE)
+    expect_match(map, 'No capture + buffer (1)', fixed = TRUE)
 })

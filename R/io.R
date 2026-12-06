@@ -111,12 +111,18 @@ normalize_table <- function(table) {
     if ('type' %in% names(table)) {
         type <- trimws(as.character(table$type))
         low <- tolower(type)
-        simple <- low %in% c('standard', 'sample', 'blank', 'zero')
+        # The names of the templates (see type_names()) and the internal names of the types
+        simple <- low %in% c('standard', 'sample', 'blank', 'zero', 'chromogen_blank', 'blank_sample', control_types())
         type[simple] <- low[simple]
-        # Reagent blank, zero calibrator and negative control are separate roles
-        type[low %in% c('reagent blank')] <- 'blank'
+        # The blanks, the zero calibrator and the negative control are separate roles
+        type[low %in% c('wash buffer blank', 'wash-buffer blank', 'reagent blank')] <- 'blank'
+        type[low == 'chromogen blank'] <- 'chromogen_blank'
+        type[low %in% 'blank sample'] <- 'blank_sample'
         type[low %in% c('zero calibrator')] <- 'zero'
         type[low %in% c('nc', 'negative control')] <- 'NC'
+        type[low %in% c('no-capture wash', 'no-capture control + wash buffer')] <- 'ncc_wash'
+        type[low %in% c('no-capture sample', 'no-capture control + sample')] <- 'ncc_sample'
+        type[low %in% c('no-capture calibrator', 'no-capture control + calibrator')] <- 'ncc_standard'
         type[low %in% 'qc'] <- 'QC'
         table$type <- type
         if (!'dilution' %in% names(table)) {

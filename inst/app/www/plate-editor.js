@@ -7,7 +7,8 @@
 // on a row or column header selects the whole row or column, the corner
 // selects the plate, Escape clears the selection. A button sends
 // {action, wells, level, nonce} to the shiny input named in data-input; the
-// level of a quality control comes from select[data-qc-level].
+// level (of a quality control, the sample or the calibrator level of a
+// no-capture control) comes from the select[data-level-for] of that action.
 (function () {
     'use strict';
 
@@ -101,7 +102,7 @@
             var editor = editorOf(button);
             var wells = selected(editor);
             if (wells.length === 0) return;
-            var level = editor.querySelector('[data-qc-level]');
+            var level = editor.querySelector('select[data-level-for="' + button.dataset.action + '"]');
             Shiny.setInputValue(editor.dataset.input,
                 { action: button.dataset.action, wells: wells, level: level ? level.value : null,
                   nonce: Date.now() },

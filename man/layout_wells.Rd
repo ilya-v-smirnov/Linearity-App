@@ -17,8 +17,9 @@ layout_wells(layout, conc, by = "column", qc_conc = numeric(0))
 \code{QC2}, ...); missing values stay empty.}
 }
 \value{
-A data.frame with \code{well}, \code{code}, \code{type} and \code{conc}, one row per
-used well.
+A data.frame with \code{well}, \code{code}, \code{type}, \code{conc} and \code{target}
+(the row of the sample of a no-capture control with a sample, \code{NA}
+otherwise), one row per used well.
 }
 \description{
 Columns of a Data Set Prepared from a Layout

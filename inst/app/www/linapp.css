@@ -110,9 +110,9 @@
 }
 
 .plate-map td {
-    width: 4.4rem;
-    min-width: 4.4rem;
-    height: 3.2rem;
+    width: 4.8rem;
+    min-width: 4.8rem;
+    height: 3.4rem;
     text-align: center;
     vertical-align: middle;
     border-radius: 0.5rem;
@@ -125,9 +125,9 @@
 }
 
 .plate-map.plate-384 td {
-    width: 2.8rem;
-    min-width: 2.8rem;
-    height: 2.2rem;
+    width: 3.4rem;
+    min-width: 3.4rem;
+    height: 2.4rem;
 }
 
 .plate-map .well-code {
@@ -142,6 +142,11 @@
 .well-empty    { background: transparent; border-style: dashed !important; }
 .well-standard { background: #cfe2f3; }
 .well-blank    { background: #e3e3e3; }
+.well-chromogen_blank   { background: #cccccc; }
+.well-blank_sample { background: #ddd5c7; }
+.well-ncc_wash     { background: #e6b8af; }
+.well-ncc_sample   { background: #ffe599; }
+.well-ncc_standard { background: #f9cb9c; }
 .background-panel { max-width: 720px; }
 
 /* Tables of wells: a double click on a row excludes or restores the well */
@@ -202,10 +207,26 @@
     margin-bottom: 0.5rem;
 }
 
-/* Buttons of well types and the QC level have the same width */
-.plate-toolbar [data-action],
-.plate-toolbar .plate-qc-level {
-    width: 7rem;
+/* The buttons of the well types in groups, each under its title */
+.plate-toolbar {
+    align-items: flex-start;
+    column-gap: 1.25rem;
+}
+.plate-tool-group { display: flex; flex-direction: column; gap: 0.25rem; }
+.plate-tool-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--bs-secondary-color);
+}
+.plate-tool-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.plate-tool-buttons .shiny-html-output { display: contents; }
+.plate-toolbar-actions { align-items: center; }
+
+/* The level of a QC, the sample or the calibrator level of a no-capture control, next to its button */
+.plate-toolbar .plate-level {
+    width: 5.5rem;
 }
 
 .plate-toolbar [data-action] {
@@ -217,6 +238,34 @@
 .btn-well-blank    { background: #e3e3e3; }
 .btn-well-sample   { background: #d9ead3; }
 .btn-well-qc       { background: #fce5cd; }
+.btn-well-zero         { background: #d0e0e3; }
+.btn-well-chromogen_blank   { background: #cccccc; }
+.btn-well-blank_sample { background: #ddd5c7; }
+.btn-well-ncc_wash     { background: #e6b8af; }
+.btn-well-ncc_sample   { background: #ffe599; }
+.btn-well-ncc_standard { background: #f9cb9c; }
+
+/* What every type of well is, under the plate */
+.well-types { margin-top: 1.5rem; max-width: 60rem; }
+.well-types-group {
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--bs-secondary-color);
+    margin: 0.75rem 0 0.35rem;
+}
+.well-types-list { list-style: none; padding: 0; margin: 0; }
+.well-type-item { display: flex; gap: 0.75rem; align-items: flex-start; margin-bottom: 0.5rem; font-size: 0.9rem; }
+.well-type-item > .legend-item {
+    flex: 0 0 6.5rem;
+    text-align: center;
+    font-weight: 600;
+    padding: 0.1rem 0.5rem;
+    border-radius: 0.4rem;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+}
+.well-type-use { font-size: 0.85em; margin-top: 0.1rem; }
 
 /* Nominal concentrations of the quality controls: "QC1: [input]" */
 .qc-conc {
