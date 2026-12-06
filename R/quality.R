@@ -144,10 +144,11 @@ single_replicate_rules <- function() c('report', 'withhold')
 
 #' Presets of the Acceptance Criteria
 #'
-#' * `ich_m10`: ICH M10 (2022) for ligand binding assays, the defaults of
-#'   [qc_criteria()];
-#' * `colorimetric`: tighter limits for colorimetric assays (BCA, Griess);
-#' * `custom`: editable values, starting from those of ICH M10.
+#' * `ich_m10`: ICH M10 (2022) for ligand binding assays (LBA), the defaults
+#'   of [qc_criteria()];
+#' * `colorimetric`: tighter limits for colorimetric assays (BCA, Griess).
+#'
+#' The custom criteria of a method start from those of `ich_m10`.
 #'
 #' @param part `"standards"` (the criteria of the standard curve step) or
 #'   `"samples"` (the replicates, quality controls and dilutions of the result
@@ -172,7 +173,35 @@ criteria_presets <- function(part = c('standards', 'samples')) {
         colorimetric <- list(std_bias = 15, std_bias_edge = 20, cv = 15, cv_edge = 20, min_fraction = 0.80,
                              min_levels = 5)
     }
-    list(ich_m10 = ich_m10, colorimetric = colorimetric, custom = ich_m10)
+    list(ich_m10 = ich_m10, colorimetric = colorimetric)
+}
+
+
+#' Types of Analysis
+#'
+#' The type of analysis chosen before the data are loaded sets the acceptance
+#' criteria: `none` (not chosen yet: no data can be loaded), the presets of
+#' [criteria_presets()] (`ich_m10` for LBA, `colorimetric`) and `custom` (the
+#' values of the method, edited by the user).
+#'
+#' @return Character vector of type codes.
+#' @keywords internal
+analysis_types <- function() c('none', 'ich_m10', 'colorimetric', 'custom')
+
+
+#' Acceptance Criteria of a Preset
+#'
+#' The limits of the standards and of the samples of a preset (see
+#' [criteria_presets()]), with the rules of [qc_criteria()] at their
+#' defaults.
+#'
+#' @param preset Preset code.
+#'
+#' @return A `lin_criteria` object.
+#' @keywords internal
+preset_criteria <- function(preset = c('ich_m10', 'colorimetric')) {
+    preset <- match.arg(preset)
+    do.call(qc_criteria, c(criteria_presets('standards')[[preset]], criteria_presets('samples')[[preset]]))
 }
 
 

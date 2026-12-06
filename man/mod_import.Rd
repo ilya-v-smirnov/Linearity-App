@@ -8,29 +8,38 @@
 \alias{mod_import_server}
 \title{Data Import Step Module}
 \usage{
-mod_import_ui(id, lang)
+mod_import_ui(id, lang, criteria_id = "criteria")
 
-mod_import_input_ui(id, lang)
+mod_import_input_ui(id, lang, criteria_id = "criteria")
 
 mod_import_table_ui(id, lang = "en")
 
-mod_import_server(id, lang, by = shiny::reactive("column"))
+mod_import_server(id, lang, by = shiny::reactive("column"), type = NULL)
 }
 \arguments{
 \item{id}{Module id.}
 
 \item{lang}{Language code.}
 
+\item{criteria_id}{Id of the module of the acceptance criteria.}
+
 \item{by}{Reactive with the filling direction of the plate (\code{"column"} or
 \code{"row"}): the order of the rows of the table.}
+
+\item{type}{Reactive with the code of the type of analysis (see
+\code{\link[=analysis_types]{analysis_types()}}); while it is \code{"none"} no data are passed on. \code{NULL}:
+the data are passed on without a type.}
 }
 \value{
 \code{mod_import_server()} returns a list of reactives: \code{data} (the
 validated data) and \code{file} (the uploaded file).
 }
 \description{
-Step 2 of the analysis: file input (sidebar) and the view of the imported
-data: summary, problems found in the file, plate map and table. Plate
+Step 2 of the analysis: the type of analysis and the file input (sidebar)
+and the view of the imported data: summary, problems found in the file,
+plate map and table. The type of analysis sets the acceptance criteria (see
+\link{mod_criteria}): the file input is shown once a type is chosen, and the
+custom criteria are edited in a tab of their own, next to the data. Plate
 workbooks and tables are recognised automatically (see \code{\link[=read_assay]{read_assay()}}).
 }
 \keyword{internal}

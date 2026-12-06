@@ -1,13 +1,20 @@
 #' Data Import Step Module
 #'
-#' Step 2 of the analysis: file input (sidebar) and the view of the imported
-#' data: summary, problems found in the file, plate map and table. Plate
+#' Step 2 of the analysis: the type of analysis and the file input (sidebar)
+#' and the view of the imported data: summary, problems found in the file,
+#' plate map and table. The type of analysis sets the acceptance criteria (see
+#' [mod_criteria]): the file input is shown once a type is chosen, and the
+#' custom criteria are edited in a tab of their own, next to the data. Plate
 #' workbooks and tables are recognised automatically (see [read_assay()]).
 #'
 #' @param id Module id.
 #' @param lang Language code.
+#' @param criteria_id Id of the module of the acceptance criteria.
 #' @param by Reactive with the filling direction of the plate (`"column"` or
 #'   `"row"`): the order of the rows of the table.
+#' @param type Reactive with the code of the type of analysis (see
+#'   [analysis_types()]); while it is `"none"` no data are passed on. `NULL`:
+#'   the data are passed on without a type.
 #'
 #' @return `mod_import_server()` returns a list of reactives: `data` (the
 #'   validated data) and `file` (the uploaded file).
@@ -16,23 +23,35 @@
 NULL
 
 #' @rdname mod_import
-mod_import_ui <- function(id, lang) {
+mod_import_ui <- function(id, lang, criteria_id = 'criteria') {
+    ns <- shiny::NS(id)
     bslib::layout_sidebar(
-        sidebar = bslib::sidebar(width = 320, mod_import_input_ui(id, lang)),
-        bslib::card(
+        sidebar = bslib::sidebar(width = 320, mod_import_input_ui(id, lang, criteria_id)),
+        bslib::navset_card_underline(
+            id = ns('tabs'),
             full_screen = TRUE,
-            bslib::card_header(tr('data.imported', lang)),
-            bslib::card_body(mod_import_table_ui(id, lang))
+            bslib::nav_panel(tr('data.imported', lang), value = 'data', icon = shiny::icon('table'),
+                             mod_import_table_ui(id, lang)),
+            # Shown for the custom type only (by the server)
+            bslib::nav_panel(tr('crit.title', lang), value = 'criteria', icon = shiny::icon('sliders'),
+                             mod_criteria_edit_ui(criteria_id, lang))
         )
     )
 }
 
 #' @rdname mod_import
-mod_import_input_ui <- function(id, lang) {
+mod_import_input_ui <- function(id, lang, criteria_id = 'criteria') {
     ns <- shiny::NS(id)
+    # The file is loaded once the type of analysis (the acceptance criteria) is chosen
+    chosen <- sprintf("input['%s'] != 'none'", shiny::NS(criteria_id, 'type'))
     shiny::tagList(
-        shiny::fileInput(ns('file'), label = tr('import.choose', lang), accept = c('.csv', '.xlsx')),
-        shiny::helpText(tr('import.help', lang))
+        mod_criteria_type_ui(criteria_id, lang),
+        shiny::conditionalPanel(
+            chosen,
+            shiny::fileInput(ns('file'), label = tr('import.choose', lang), accept = c('.csv', '.xlsx')),
+            shiny::helpText(tr('import.help', lang))
+        ),
+        shiny::conditionalPanel(sprintf('!(%s)', chosen), shiny::helpText(tr('import.type_first', lang)))
     )
 }
 
@@ -51,14 +70,29 @@ mod_import_table_ui <- function(id, lang = 'en') {
 }
 
 #' @rdname mod_import
-mod_import_server <- function(id, lang, by = shiny::reactive('column')) {
+mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = NULL) {
     shiny::moduleServer(id, function(input, output, session) {
         ns <- session$ns
         t <- function(key) tr(key, lang)
 
+        # No type of analysis, no data: the file is kept for when a type is chosen again
+        chosen <- shiny::reactive(is.null(type) || !identical(type(), 'none'))
+
+        # The editor of the custom criteria opens when the type is chosen
+        if (!is.null(type)) {
+            shiny::observeEvent(type(), {
+                if (identical(type(), 'custom')) {
+                    bslib::nav_show('tabs', 'criteria', select = TRUE)
+                } else {
+                    bslib::nav_select('tabs', 'data')
+                    bslib::nav_hide('tabs', 'criteria')
+                }
+            })
+        }
+
         imported <- shiny::reactive({
             file <- input$file
-            shiny::req(file)
+            shiny::req(file, chosen())
             tryCatch({
                 data <- check_assay(read_assay(file$datapath))
                 list(data = data, problems = attr(data, 'problems'), error = NULL)
@@ -85,6 +119,11 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column')) {
         problems <- shiny::reactive(problems_table(imported()$problems, lang))
 
         output$empty <- shiny::renderUI({
+            if (!chosen()) {
+                return(shiny::div(class = 'empty-state',
+                                  shiny::icon('flask', class = 'fa-2x'),
+                                  shiny::p(t('data.no_type'))))
+            }
             if (!is.null(input$file)) return(NULL)
             shiny::div(class = 'empty-state',
                        shiny::icon('file-arrow-up', class = 'fa-2x'),

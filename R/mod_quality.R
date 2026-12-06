@@ -547,7 +547,7 @@ background_unavailable_ui <- function(lang) {
 
 #' Criteria Inputs: Codes, Defaults and Scaling
 #'
-#' The criteria of the standards are set in the standard curve step, those of
+#' The limits of the standards are used in the standard curve step, those of
 #' the samples, quality controls and dilutions in the result summary step.
 #' @keywords internal
 criteria_fields <- function() {
@@ -567,29 +567,48 @@ criteria_fields <- function() {
 
 #' Acceptance Criteria Module
 #'
-#' Inputs for the acceptance criteria. The inputs are split in two parts shown
-#' in different steps (`part = "standards"` in the standard curve step,
-#' `part = "samples"` in the result summary step) and read by one server.
-#'
-#' The criteria of each part come from a preset (see [criteria_presets()]):
-#' the fixed presets show their values, the custom one shows inputs starting
-#' from the values of ICH M10. The preset of the samples follows the one
-#' chosen for the standards and can then be changed on its own. The rule of
-#' a sample set with one usable replicate has a group of its own
-#' (`mod_single_replicate_ui()`), read by the same server.
+#' The type of analysis, chosen in the data import step before the file
+#' (`mod_criteria_type_ui()`), sets the acceptance criteria (see
+#' [analysis_types()]): the presets fix every limit and rule, the custom type
+#' takes them from an editor (`mod_criteria_edit_ui()`, a tab of the data
+#' import step shown for this type only), starting from the values of LBA.
+#' The standard curve and result summary steps show the criteria applied, for
+#' reference (`mod_criteria_view_ui()`, the standards or the samples part).
 #'
 #' @param id Module id.
 #' @param lang Language code.
 #' @param part `"standards"` or `"samples"`.
 #'
-#' @return `mod_criteria_server()` returns a reactive with a `lin_criteria` object.
+#' @return `mod_criteria_server()` returns a list of reactives: `criteria`
+#'   (a `lin_criteria` object; stops silently while no type is chosen) and
+#'   `type` (the code of the type of analysis).
 #' @name mod_criteria
 #' @keywords internal
 NULL
 
 #' @rdname mod_criteria
-mod_criteria_ui <- function(id, lang, part = c('standards', 'samples')) {
-    part <- match.arg(part)
+mod_criteria_type_ui <- function(id, lang) {
+    ns <- shiny::NS(id)
+    t <- function(key) tr(key, lang)
+    types <- analysis_types()
+    sidebar_group(
+        with_tooltip(t('crit.type'), t('crit.type_help')), 'flask',
+        shiny::radioButtons(ns('type'), NULL, choices = stats::setNames(types, vapply(paste0('crit.preset_', types), t, '')),
+                            selected = 'none', width = '100%')
+    )
+}
+
+#' Rules of the Criteria: Input Choices
+#' @keywords internal
+criteria_rule_choices <- function(rule, lang) {
+    codes <- switch(rule, edge_levels = edge_level_rules(), replicate_loss = replicate_loss_rules(),
+                    single_replicate = single_replicate_rules(), range = c('accepted', 'all'),
+                    singlets = c('accept', 'reject'))
+    stats::setNames(codes, vapply(paste0('crit.', rule, '_', codes), tr, '', lang = lang))
+}
+
+#' @rdname mod_criteria
+mod_criteria_edit_ui <- function(id, lang) {
     ns <- shiny::NS(id)
     t <- function(key) tr(key, lang)
     fields <- criteria_fields()
@@ -603,88 +622,99 @@ mod_criteria_ui <- function(id, lang, part = c('standards', 'samples')) {
                        shiny::numericInput(id, NULL, value = round(f$default[i], 1), min = 0, step = 1))
         })
     }
-    reset <- shiny::actionButton(ns(paste0('reset_', part)), t('crit.reset'), icon = shiny::icon('rotate-left'),
-                                 class = 'btn-sm btn-outline-secondary w-100')
-    title <- function(key, note) with_tooltip(t(key), t(note))
-
-    presets <- criteria_presets(part)
-    # Fixed presets: the values as text, in the layout of the inputs
-    values <- function(code, group) {
-        f <- fields[fields$group == group, ]
-        lapply(seq_len(nrow(f)), function(i) {
-            shiny::div(class = 'crit-row',
-                       shiny::tags$span(class = 'crit-label', t(paste0('crit.', f$name[i]))),
-                       shiny::tags$span(class = 'crit-value',
-                                        format(round(presets[[code]][[f$name[i]]] * f$scale[i], 1))))
-        })
+    rule <- function(name, selected) {
+        shiny::radioButtons(ns(name), with_tooltip(t(paste0('crit.', name)), t(paste0('crit.', name, '_help'))),
+                            choices = criteria_rule_choices(name, lang), selected = selected, width = '100%')
     }
-    # The selector of the preset and a panel for each preset; the custom one holds the inputs
-    preset_panels <- function(input_id, content) {
-        shown <- function(code, ...) shiny::conditionalPanel(sprintf("input.%s == '%s'", input_id, code), ns = ns, ...)
-        shiny::tagList(
-            shiny::selectInput(ns(input_id), t('crit.preset'), width = '100%',
-                               choices = stats::setNames(names(presets),
-                                                         vapply(paste0('crit.preset_', names(presets)), t, '')),
-                               selected = 'ich_m10'),
-            shown('ich_m10', content(function(group) values('ich_m10', group))),
-            shown('colorimetric', content(function(group) values('colorimetric', group))),
-            shown('custom', content(inputs), reset)
-        )
+    subtitle <- function(key) shiny::div(class = 'crit-subtitle', t(key))
+    fill <- function(preset) {
+        shiny::actionButton(ns(paste0('fill_', preset)), t(paste0('crit.preset_', preset)),
+                            icon = shiny::icon('rotate-left'), class = 'btn-sm btn-outline-secondary')
     }
-
-    if (part == 'standards') {
-        return(sidebar_group(
-            title('crit.title_standards', 'crit.note_standards'), 'vial',
-            preset_panels('preset', function(rows) rows('standards')),
-            # The presets keep the boundary calibrators of the plate plan; a method may set those of the fit
-            shiny::conditionalPanel(
-                "input.preset == 'custom'", ns = ns,
-                shiny::radioButtons(ns('edge_levels'), with_tooltip(t('crit.edge_levels'), t('crit.edge_levels_help')),
-                                    choices = stats::setNames(edge_level_rules(),
-                                                              vapply(paste0('crit.edge_levels_', edge_level_rules()),
-                                                                     t, '')),
-                                    selected = 'plan', width = '100%')
+    shiny::div(
+        class = 'step-view crit-editor',
+        shiny::p(class = 'text-muted', t('crit.custom_intro')),
+        shiny::div(class = 'crit-fill', shiny::span(t('crit.fill')), fill('ich_m10'), fill('colorimetric')),
+        bslib::layout_columns(
+            col_widths = bslib::breakpoints(sm = 12, lg = 6),
+            shiny::div(
+                shiny::h5(shiny::icon('vial'), ' ', t('crit.group_standards')),
+                inputs('standards'),
+                rule('edge_levels', 'plan'),
+                rule('singlets', 'accept'),
+                rule('replicate_loss', 'documented'),
+                rule('range', 'accepted')
             ),
-            shiny::checkboxInput(ns('singlets'), with_tooltip(t('crit.singlets'), t('crit.singlets_help')),
-                                 value = TRUE, width = '100%'),
-            # A level planned in replicate that keeps one result: a rule of its own, not a singlet
-            shiny::radioButtons(ns('replicate_loss'), with_tooltip(t('crit.replicate_loss'),
-                                                                    t('crit.replicate_loss_help')),
-                                choices = stats::setNames(replicate_loss_rules(),
-                                                          vapply(paste0('crit.replicate_loss_', replicate_loss_rules()),
-                                                                 t, '')),
-                                selected = 'documented', width = '100%'),
-            shiny::radioButtons(ns('range'), t('crit.range'),
-                                choices = stats::setNames(c('accepted', 'all'),
-                                                          c(t('crit.range_accepted'), t('crit.range_all'))),
-                                selected = 'accepted')
-        ))
-    }
-    sidebar_group(
-        title('crit.title_samples', 'crit.note_samples'), 'clipboard-check',
-        preset_panels('preset_samples', function(rows) {
-            shiny::tagList(
-                shiny::div(class = 'crit-subtitle', t('crit.group_replicates')), rows('replicates'),
-                shiny::div(class = 'crit-subtitle', t('crit.group_qc')), rows('qc'),
-                shiny::div(class = 'crit-subtitle', t('crit.group_dilution')), rows('dilution')
+            shiny::div(
+                shiny::h5(shiny::icon('clipboard-check'), ' ', t('crit.group_samples')),
+                subtitle('crit.group_replicates'), inputs('replicates'),
+                subtitle('crit.group_qc'), inputs('qc'),
+                subtitle('crit.group_dilution'), inputs('dilution'),
+                rule('single_replicate', 'report')
             )
-        })
+        )
     )
 }
 
 #' @rdname mod_criteria
-mod_single_replicate_ui <- function(id, lang) {
-    # The rule of a sample set with one usable replicate: a decision of the method, whatever the preset of
-    # the limits, in a group of its own of the result summary; read by the server of the same id
+mod_criteria_view_ui <- function(id, lang, part = c('standards', 'samples')) {
+    part <- match.arg(part)
     ns <- shiny::NS(id)
     t <- function(key) tr(key, lang)
-    sidebar_group(
-        with_tooltip(t('crit.single_replicate'), t('crit.single_replicate_help')), 'user-check',
-        shiny::radioButtons(ns('single_replicate'), NULL,
-                            choices = stats::setNames(single_replicate_rules(),
-                                                      vapply(paste0('crit.single_replicate_', single_replicate_rules()),
-                                                             t, '')),
-                            selected = 'report', width = '100%')
+    sidebar_group(with_tooltip(t('crit.title'), t(paste0('crit.note_', part))),
+                  if (part == 'standards') 'vial' else 'clipboard-check',
+                  shiny::uiOutput(ns(paste0('view_', part))))
+}
+
+#' Acceptance Criteria Applied, for Reference
+#'
+#' The type of analysis and the limits and rules of one part of the criteria,
+#' as text in the layout of the inputs.
+#'
+#' @param criteria A `lin_criteria` object (not used for the type `none`).
+#' @param type Code of the type of analysis (see [analysis_types()]).
+#' @param part `"standards"` or `"samples"`.
+#' @param lang Language code.
+#'
+#' @return A shiny tag list.
+#' @keywords internal
+criteria_view <- function(criteria, type, part = c('standards', 'samples'), lang = 'en') {
+    part <- match.arg(part)
+    t <- function(key) tr(key, lang)
+    if (is.null(type) || type == 'none') {
+        return(shiny::p(class = 'text-muted small', t('crit.not_selected')))
+    }
+    fields <- criteria_fields()
+    values <- function(group) {
+        f <- fields[fields$group == group, ]
+        lapply(seq_len(nrow(f)), function(i) {
+            shiny::div(class = 'crit-row',
+                       shiny::tags$span(class = 'crit-label', t(paste0('crit.', f$name[i]))),
+                       shiny::tags$span(class = 'crit-value', format(round(criteria[[f$name[i]]] * f$scale[i], 1))))
+        })
+    }
+    rule <- function(name) {
+        value <- criteria[[name]]
+        if (name == 'singlets') value <- if (isTRUE(value)) 'accept' else 'reject'
+        choices <- criteria_rule_choices(name, lang)
+        shiny::div(class = 'crit-rule',
+                   shiny::div(class = 'crit-label', t(paste0('crit.', name))),
+                   shiny::div(class = 'crit-rule-value', names(choices)[choices == value]))
+    }
+    subtitle <- function(key) shiny::div(class = 'crit-subtitle', t(key))
+    content <- if (part == 'standards') {
+        shiny::tagList(values('standards'), rule('edge_levels'), rule('singlets'), rule('replicate_loss'),
+                       rule('range'))
+    } else {
+        shiny::tagList(subtitle('crit.group_replicates'), values('replicates'),
+                       subtitle('crit.group_qc'), values('qc'),
+                       subtitle('crit.group_dilution'), values('dilution'),
+                       rule('single_replicate'))
+    }
+    shiny::tagList(
+        shiny::div(class = 'crit-type', shiny::icon('flask'), ' ', t(paste0('crit.preset_', type))),
+        content,
+        shiny::p(class = 'text-muted small crit-source', t('crit.view_note'))
     )
 }
 
@@ -693,47 +723,47 @@ mod_criteria_server <- function(id, lang) {
     shiny::moduleServer(id, function(input, output, session) {
         fields <- criteria_fields()
 
-        reset <- function(part) {
-            f <- fields[fields$part == part, ]
-            for (i in seq_len(nrow(f))) {
-                shiny::updateNumericInput(session, f$name[i], value = round(f$default[i], 1))
-            }
-        }
-        shiny::observeEvent(input$reset_standards, {
-            reset('standards')
-            shiny::updateRadioButtons(session, 'range', selected = 'accepted')
-            shiny::updateCheckboxInput(session, 'singlets', value = TRUE)
-            shiny::updateRadioButtons(session, 'replicate_loss', selected = 'documented')
-            shiny::updateRadioButtons(session, 'edge_levels', selected = 'plan')
-        })
-        # The rule of a set with one usable replicate has a group of its own: the reset leaves it
-        shiny::observeEvent(input$reset_samples, reset('samples'))
-        # The criteria of the samples follow the choice of the standards; they can be changed after it
-        shiny::observeEvent(input$preset, {
-            shiny::updateSelectInput(session, 'preset_samples', selected = input$preset)
-        }, ignoreInit = TRUE)
+        type <- shiny::reactive(if (is.null(input$type)) 'none' else input$type)
 
-        shiny::reactive({
+        # The editor of the custom criteria is filled with the values of a preset, rules included
+        fill <- function(preset) {
+            cr <- preset_criteria(preset)
+            for (i in seq_len(nrow(fields))) {
+                shiny::updateNumericInput(session, fields$name[i], value = round(cr[[fields$name[i]]] * fields$scale[i], 1))
+            }
+            for (name in c('edge_levels', 'replicate_loss', 'range', 'single_replicate')) {
+                shiny::updateRadioButtons(session, name, selected = cr[[name]])
+            }
+            shiny::updateRadioButtons(session, 'singlets', selected = if (isTRUE(cr$singlets)) 'accept' else 'reject')
+        }
+        shiny::observeEvent(input$fill_ich_m10, fill('ich_m10'))
+        shiny::observeEvent(input$fill_colorimetric, fill('colorimetric'))
+
+        criteria <- shiny::reactive({
+            shiny::req(type() != 'none')
+            if (type() != 'custom') return(preset_criteria(type()))
             values <- lapply(seq_len(nrow(fields)), function(i) {
                 v <- input[[fields$name[i]]]
                 if (is.null(v)) fields$default[i] / fields$scale[i] else v / fields$scale[i]
             })
             names(values) <- fields$name
-            # The criteria of a fixed preset replace the inputs
-            for (part in c('standards', 'samples')) {
-                preset <- input[[if (part == 'standards') 'preset' else 'preset_samples']]
-                if (is.null(preset)) preset <- 'ich_m10'
-                fixed <- criteria_presets(part)[[preset]]
-                if (preset != 'custom') values[names(fixed)] <- fixed
-            }
-            values$range <- if (is.null(input$range)) 'accepted' else input$range
-            values$singlets <- if (is.null(input$singlets)) TRUE else isTRUE(input$singlets)
-            values$replicate_loss <- if (is.null(input$replicate_loss)) 'documented' else input$replicate_loss
-            values$single_replicate <- if (is.null(input$single_replicate)) 'report' else input$single_replicate
-            # The rule of the fit only in the custom criteria, when chosen
-            custom <- identical(input$preset, 'custom')
-            values$edge_levels <- if (custom && !is.null(input$edge_levels)) input$edge_levels else 'plan'
+            rule <- function(name, default) if (is.null(input[[name]])) default else input[[name]]
+            values$edge_levels <- rule('edge_levels', 'plan')
+            values$singlets <- rule('singlets', 'accept') == 'accept'
+            values$replicate_loss <- rule('replicate_loss', 'documented')
+            values$range <- rule('range', 'accepted')
+            values$single_replicate <- rule('single_replicate', 'report')
             with_validation(do.call(qc_criteria, values), 'common.calc_error', lang)
         })
+
+        for (part in c('standards', 'samples')) local({
+            p <- part
+            output[[paste0('view_', p)]] <- shiny::renderUI({
+                if (type() == 'none') return(criteria_view(NULL, 'none', p, lang))
+                criteria_view(criteria(), type(), p, lang)
+            })
+        })
+
+        list(criteria = criteria, type = type)
     })
 }

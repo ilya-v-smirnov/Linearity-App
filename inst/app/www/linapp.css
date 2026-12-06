@@ -559,6 +559,43 @@
     width: 100%;
 }
 
+/* A rule of the criteria applied: its name above, the rule below */
+.crit-rule {
+    margin-bottom: 0.6rem;
+    font-size: 0.9rem;
+    line-height: 1.2;
+}
+
+.crit-rule > .crit-rule-value {
+    margin-top: 0.2rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-tertiary-bg);
+}
+
+/* The type of analysis the criteria come from, and where it is set */
+.crit-type {
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.crit-source {
+    margin: 0.25rem 0 0;
+}
+
+/* Editor of the custom criteria (Data Import step) */
+.crit-editor {
+    max-width: 60rem;
+}
+
+.crit-fill {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
 .quality-verdict {
     flex-shrink: 0;
 }

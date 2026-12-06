@@ -457,6 +457,28 @@ test_that('import module reads plate workbooks and shows problems', {
     })
 })
 
+test_that('no data are loaded before the type of analysis is chosen', {
+    type <- shiny::reactiveVal('none')
+    shiny::testServer(LinearityApp:::mod_import_server, args = list(lang = 'en', type = type), {
+        expect_match(output$empty$html, 'No type of analysis is chosen', fixed = TRUE)
+        session$setInputs(file = list(datapath = sample_path('griess.xlsx')))
+        expect_error(session$returned$data(), class = 'shiny.silent.error')
+        # the file is kept: the data come once a type is chosen, and go when it is set back to none
+        type('ich_m10')
+        session$flushReact()
+        expect_null(output$empty)
+        expect_equal(nrow(session$returned$data()), nrow(load_sample('griess')))
+        type('none')
+        session$flushReact()
+        expect_error(session$returned$data(), class = 'shiny.silent.error')
+    })
+    ui <- as.character(LinearityApp:::mod_import_ui('import', 'en'))
+    at <- function(pattern) regexpr(pattern, ui, fixed = TRUE)[1]
+    expect_lt(at('id="criteria-type"'), at('id="import-file"'))
+    expect_match(ui, 'data-display-if="input[&#39;criteria-type&#39;] != &#39;none&#39;"', fixed = TRUE)
+    expect_match(ui, 'data-value="criteria"', fixed = TRUE)
+})
+
 test_that('imported wells are listed in the filling order', {
     by <- shiny::reactiveVal('row')
     shiny::testServer(LinearityApp:::mod_import_server, args = list(lang = 'en', by = by), {

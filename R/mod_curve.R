@@ -464,7 +464,7 @@ mod_curve_ui <- function(id, lang) {
                 )
             )
         ),
-        mod_criteria_ui('criteria', lang, 'standards')
+        mod_criteria_view_ui('criteria', lang, 'standards')
     )
 
     main <- bslib::navset_card_underline(

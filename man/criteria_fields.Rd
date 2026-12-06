@@ -7,7 +7,7 @@
 criteria_fields()
 }
 \description{
-The criteria of the standards are set in the standard curve step, those of
+The limits of the standards are used in the standard curve step, those of
 the samples, quality controls and dilutions in the result summary step.
 }
 \keyword{internal}

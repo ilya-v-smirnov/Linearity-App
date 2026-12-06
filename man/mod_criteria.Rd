@@ -2,14 +2,17 @@
 % Please edit documentation in R/mod_quality.R
 \name{mod_criteria}
 \alias{mod_criteria}
-\alias{mod_criteria_ui}
-\alias{mod_single_replicate_ui}
+\alias{mod_criteria_type_ui}
+\alias{mod_criteria_edit_ui}
+\alias{mod_criteria_view_ui}
 \alias{mod_criteria_server}
 \title{Acceptance Criteria Module}
 \usage{
-mod_criteria_ui(id, lang, part = c("standards", "samples"))
+mod_criteria_type_ui(id, lang)
 
-mod_single_replicate_ui(id, lang)
+mod_criteria_edit_ui(id, lang)
+
+mod_criteria_view_ui(id, lang, part = c("standards", "samples"))
 
 mod_criteria_server(id, lang)
 }
@@ -21,19 +24,17 @@ mod_criteria_server(id, lang)
 \item{part}{\code{"standards"} or \code{"samples"}.}
 }
 \value{
-\code{mod_criteria_server()} returns a reactive with a \code{lin_criteria} object.
+\code{mod_criteria_server()} returns a list of reactives: \code{criteria}
+(a \code{lin_criteria} object; stops silently while no type is chosen) and
+\code{type} (the code of the type of analysis).
 }
 \description{
-Inputs for the acceptance criteria. The inputs are split in two parts shown
-in different steps (\code{part = "standards"} in the standard curve step,
-\code{part = "samples"} in the result summary step) and read by one server.
-}
-\details{
-The criteria of each part come from a preset (see \code{\link[=criteria_presets]{criteria_presets()}}):
-the fixed presets show their values, the custom one shows inputs starting
-from the values of ICH M10. The preset of the samples follows the one
-chosen for the standards and can then be changed on its own. The rule of
-a sample set with one usable replicate has a group of its own
-(\code{mod_single_replicate_ui()}), read by the same server.
+The type of analysis, chosen in the data import step before the file
+(\code{mod_criteria_type_ui()}), sets the acceptance criteria (see
+\code{\link[=analysis_types]{analysis_types()}}): the presets fix every limit and rule, the custom type
+takes them from an editor (\code{mod_criteria_edit_ui()}, a tab of the data
+import step shown for this type only), starting from the values of LBA.
+The standard curve and result summary steps show the criteria applied, for
+reference (\code{mod_criteria_view_ui()}, the standards or the samples part).
 }
 \keyword{internal}

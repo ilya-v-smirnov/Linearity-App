@@ -421,63 +421,89 @@ test_that('aggregated results include SD and CV', {
     expect_equal(out$cv, c(round(100 * sqrt(2) / 2, 1), NA))
 })
 
-test_that('criteria module reads both parts of the criteria', {
+test_that('the type of analysis sets the criteria; none gives no criteria', {
     shiny::testServer(LinearityApp:::mod_criteria_server, args = list(lang = 'en'), {
-        session$setInputs(preset = 'custom', preset_samples = 'custom', std_bias = 15, std_bias_edge = 20,
-                          cv = 15, cv_edge = 20,
-                          min_fraction = 75,
-                          min_levels = 6, sample_cv = 10, sample_cv_edge = 12, qc_bias = 15, qc_bias_edge = 20,
-                          qc_fraction = 67, qc_level_fraction = 50, dilution_bias = 20, dilution_cv = 20,
-                          range = 'all')
-        cr <- session$returned()
+        expect_equal(session$returned$type(), 'none')
+        expect_error(session$returned$criteria(), class = 'shiny.silent.error')
+        expect_match(output$view_standards$html, 'No type of analysis is chosen', fixed = TRUE)
+        # a preset fixes every limit and rule, whatever the inputs of the editor
+        session$setInputs(type = 'ich_m10', std_bias = 50, edge_levels = 'fit', singlets = 'reject')
+        expect_equal(session$returned$criteria(), qc_criteria())
+        session$setInputs(type = 'colorimetric')
+        cr <- session$returned$criteria()
+        expect_equal(c(cr$std_bias, cr$std_bias_edge, cr$cv, cr$cv_edge, cr$min_fraction, cr$min_levels),
+                     c(15, 20, 15, 20, 0.8, 5))
+        expect_equal(c(cr$sample_cv, cr$sample_cv_edge, cr$qc_bias, cr$dilution_cv), c(15, 20, 15, 15))
+        expect_equal(cr$edge_levels, 'plan')
+        expect_match(output$view_standards$html, 'Colorimetric assay', fixed = TRUE)
+        expect_false(grepl('<input', output$view_standards$html, fixed = TRUE))
+    })
+})
+
+test_that('the custom criteria are read from the editor', {
+    shiny::testServer(LinearityApp:::mod_criteria_server, args = list(lang = 'en'), {
+        session$setInputs(type = 'custom', std_bias = 15, std_bias_edge = 20, cv = 15, cv_edge = 20,
+                          min_fraction = 75, min_levels = 6, sample_cv = 10, sample_cv_edge = 12,
+                          qc_bias = 15, qc_bias_edge = 20, qc_fraction = 67, qc_level_fraction = 50,
+                          dilution_bias = 20, dilution_cv = 20, range = 'all', singlets = 'reject',
+                          replicate_loss = 'reject', edge_levels = 'fit', single_replicate = 'withhold')
+        cr <- session$returned$criteria()
         expect_equal(cr$std_bias, 15)
         expect_equal(cr$min_fraction, 0.75)
         expect_equal(c(cr$sample_cv, cr$sample_cv_edge), c(10, 12))
         expect_equal(cr$range, 'all')
+        expect_false(cr$singlets)
+        expect_equal(c(cr$replicate_loss, cr$edge_levels, cr$single_replicate), c('reject', 'fit', 'withhold'))
+        # the rules are shown for reference with the samples and the standards
+        expect_match(output$view_samples$html, 'Withhold the result', fixed = TRUE)
+        expect_match(output$view_standards$html, 'Lowest and highest level in the fit', fixed = TRUE)
         session$setInputs(cv = -5)
-        expect_error(session$returned(), 'Invalid acceptance criteria')
-        session$setInputs(reset_standards = 1, reset_samples = 1)
+        expect_error(session$returned$criteria(), 'Invalid acceptance criteria')
+        # the editor is filled with the values of a preset, rules included
+        updated <- list()
+        local_mocked_bindings(
+            updateNumericInput = function(session, inputId, value, ...) updated[[inputId]] <<- value,
+            updateRadioButtons = function(session, inputId, selected, ...) updated[[inputId]] <<- selected,
+            .package = 'shiny')
+        session$setInputs(fill_colorimetric = 1)
+        expect_equal(updated$std_bias, 15)
+        expect_equal(updated$min_fraction, 80)
+        expect_equal(updated$qc_fraction, 66.7)
+        expect_equal(c(updated$edge_levels, updated$singlets, updated$single_replicate), c('plan', 'accept', 'report'))
     })
     expect_setequal(unique(LinearityApp:::criteria_fields()$part), c('standards', 'samples'))
 })
 
-test_that('fixed presets of the criteria of the standards ignore the inputs', {
+test_that('the presets of the criteria', {
     presets <- criteria_presets()
-    expect_equal(presets$custom, presets$ich_m10)
+    expect_named(presets, c('ich_m10', 'colorimetric'))
     d <- qc_criteria()
     expect_equal(presets$ich_m10, d[names(presets$ich_m10)])
     expect_equal(unlist(presets$colorimetric), c(std_bias = 15, std_bias_edge = 20, cv = 15, cv_edge = 20,
                                                  min_fraction = 0.8, min_levels = 5))
-    shiny::testServer(LinearityApp:::mod_criteria_server, args = list(lang = 'en'), {
-        session$setInputs(std_bias = 50, cv = 50, min_levels = 2, sample_cv = 12, preset_samples = 'custom')
-        expect_equal(session$returned()$std_bias, 20)        # ICH M10 by default
-        session$setInputs(preset = 'colorimetric')
-        cr <- session$returned()
-        expect_equal(c(cr$std_bias, cr$std_bias_edge, cr$cv, cr$cv_edge, cr$min_fraction, cr$min_levels),
-                     c(15, 20, 15, 20, 0.8, 5))
-        expect_equal(cr$sample_cv, 12)                        # the samples keep their own inputs
-        session$setInputs(preset = 'custom')
-        expect_equal(session$returned()$std_bias, 50)
-    })
-    ui <- as.character(LinearityApp:::mod_criteria_ui('criteria', 'en', 'standards'))
-    expect_match(ui, 'Colorimetric assay', fixed = TRUE)
-    expect_match(ui, 'Bias at boundary calibrators', fixed = TRUE)
-    expect_false(grepl('LLOQ', ui, fixed = TRUE))
-    expect_match(ui, 'Lowest and highest level in the fit', fixed = TRUE)
+    expect_equal(LinearityApp:::preset_criteria('ich_m10'), d)
+    editor <- as.character(LinearityApp:::mod_criteria_edit_ui('criteria', 'en'))
+    expect_match(editor, 'Bias at boundary calibrators', fixed = TRUE)
+    expect_match(editor, 'Lowest and highest level in the fit', fixed = TRUE)
+    expect_match(editor, 'id="criteria-single_replicate"', fixed = TRUE)
+    expect_false(grepl('LLOQ', editor, fixed = TRUE))
+    types <- as.character(LinearityApp:::mod_criteria_type_ui('criteria', 'en'))
+    expect_match(types, 'LBA (ICH M10)', fixed = TRUE)
+    expect_match(types, 'value="none" checked', fixed = TRUE)
 })
 
 test_that('the boundary calibrators of the fit are a choice of the custom criteria only', {
     expect_equal(qc_criteria()$edge_levels, 'plan')
     expect_error(qc_criteria(edge_levels = 'range'), 'edge_levels')
     shiny::testServer(LinearityApp:::mod_criteria_server, args = list(lang = 'en'), {
-        session$setInputs(edge_levels = 'fit')
-        expect_equal(session$returned()$edge_levels, 'plan')     # ICH M10 by default
-        session$setInputs(preset = 'colorimetric')
-        expect_equal(session$returned()$edge_levels, 'plan')
-        session$setInputs(preset = 'custom')
-        expect_equal(session$returned()$edge_levels, 'fit')
+        session$setInputs(type = 'ich_m10', edge_levels = 'fit')
+        expect_equal(session$returned$criteria()$edge_levels, 'plan')
+        session$setInputs(type = 'colorimetric')
+        expect_equal(session$returned$criteria()$edge_levels, 'plan')
+        session$setInputs(type = 'custom')
+        expect_equal(session$returned$criteria()$edge_levels, 'fit')
         session$setInputs(edge_levels = 'plan')
-        expect_equal(session$returned()$edge_levels, 'plan')
+        expect_equal(session$returned$criteria()$edge_levels, 'plan')
     })
 })
 
@@ -543,33 +569,25 @@ test_that('a boundary calibrator of the plate plan keeps its limits when the fit
     expect_equal(st$role, st$position)
 })
 
-test_that('the criteria of the samples have their own presets that follow the standards', {
+test_that('the criteria of the samples are shown for reference', {
     presets <- criteria_presets('samples')
-    expect_equal(presets$custom, presets$ich_m10)
     d <- qc_criteria()
     expect_equal(presets$ich_m10, d[names(presets$ich_m10)])
     expect_setequal(names(presets$ich_m10),
                     LinearityApp:::criteria_fields()$name[LinearityApp:::criteria_fields()$part == 'samples'])
     expect_equal(unlist(presets$colorimetric[c('sample_cv', 'qc_bias', 'dilution_bias', 'dilution_cv')]),
                  c(sample_cv = 15, qc_bias = 15, dilution_bias = 15, dilution_cv = 15))
-    shiny::testServer(LinearityApp:::mod_criteria_server, args = list(lang = 'en'), {
-        session$setInputs(sample_cv = 50, dilution_bias = 50, std_bias = 50)
-        cr <- session$returned()
-        expect_equal(c(cr$sample_cv, cr$dilution_bias, cr$qc_fraction), c(20, 20, 2 / 3))   # ICH M10
-        session$setInputs(preset_samples = 'colorimetric')
-        cr <- session$returned()
-        expect_equal(c(cr$sample_cv, cr$sample_cv_edge, cr$qc_bias, cr$dilution_cv), c(15, 20, 15, 15))
-        expect_equal(cr$std_bias, 20)                          # the standards keep their preset
-        session$setInputs(preset_samples = 'custom')
-        expect_equal(c(session$returned()$sample_cv, session$returned()$dilution_bias), c(50, 50))
-    })
-    ui <- as.character(LinearityApp:::mod_criteria_ui('criteria', 'en', 'samples'))
+    view <- function(lang) {
+        as.character(LinearityApp:::criteria_view(LinearityApp:::preset_criteria('colorimetric'), 'colorimetric',
+                                                  'samples', lang))
+    }
+    ui <- view('en')
     expect_match(ui, 'Colorimetric assay', fixed = TRUE)
     expect_match(ui, 'CV near boundary calibrators', fixed = TRUE)
     expect_match(ui, '66.7', fixed = TRUE)                     # fractions shown rounded
+    expect_match(ui, 'Report the value', fixed = TRUE)
     expect_false(grepl('LLOQ|ULOQ', ui))
-    expect_false(grepl('LLOQ|ULOQ|НПКО|ВПКО',
-                       as.character(LinearityApp:::mod_criteria_ui('criteria', 'ru', 'samples'))))
+    expect_false(grepl('LLOQ|ULOQ|НПКО|ВПКО', view('ru')))
 })
 
 test_that('the verdict of the calibration is shown with the model parameters', {
@@ -964,41 +982,19 @@ test_that('the report contains the quality section', {
     expect_true('Dilution linearity' %in% text)
 })
 
-test_that('criteria of the standards are in the curve step, those of the samples in the summary', {
+test_that('the steps show the criteria applied, without inputs', {
+    summary <- as.character(LinearityApp:::mod_summary_ui('summary', 'en'))
     curve <- as.character(LinearityApp:::mod_curve_ui('curve', 'en'))
-    expect_match(curve, 'id="criteria-std_bias"', fixed = TRUE)
-    expect_match(curve, 'id="criteria-range"', fixed = TRUE)
-    expect_false(grepl('id="criteria-dilution_cv"', curve, fixed = TRUE))
+    expect_match(summary, 'id="criteria-view_samples"', fixed = TRUE)
+    expect_match(curve, 'id="criteria-view_standards"', fixed = TRUE)
+    for (ui in c(summary, curve)) {
+        expect_false(grepl('id="criteria-(type|std_bias|sample_cv|single_replicate|singlets|range)"', ui))
+    }
     expect_match(curve, 'id="curve-standards"', fixed = TRUE)
     expect_match(curve, 'id="curve-verdict"', fixed = TRUE)
-
-    summary <- as.character(LinearityApp:::mod_summary_ui('summary', 'en'))
-    for (id in c('sample_cv', 'sample_cv_edge', 'qc_bias', 'dilution_cv')) {
-        expect_match(summary, paste0('id="criteria-', id, '"'), fixed = TRUE, info = id)
-    }
-    expect_false(grepl('id="criteria-std_bias"', summary, fixed = TRUE))
-    for (key in c('crit.group_replicates', 'crit.group_qc', 'crit.group_dilution', 'summary.tab_final',
-                  'summary.tab_estimates', 'summary.tab_infographics')) {
+    for (key in c('summary.tab_final', 'summary.tab_estimates', 'summary.tab_infographics')) {
         expect_match(summary, tr(key, 'en'), fixed = TRUE, info = key)
     }
-})
-
-test_that('the rule of a set with one usable replicate has a group of its own before the criteria', {
-    summary <- as.character(LinearityApp:::mod_summary_ui('summary', 'en'))
-    at <- function(pattern) regexpr(pattern, summary, fixed = TRUE)[1]
-    expect_gt(at('id="criteria-single_replicate"'), at('id="summary-columns"'))
-    expect_lt(at('id="criteria-single_replicate"'), at(tr('crit.title_samples', 'en')))
-    expect_match(summary, tr('crit.single_replicate', 'en'), fixed = TRUE)
-    # read by the server of the criteria; the reset of the limits leaves it
-    shiny::testServer(LinearityApp:::mod_criteria_server, args = list(lang = 'en'), {
-        session$setInputs(single_replicate = 'withhold')
-        expect_equal(session$returned()$single_replicate, 'withhold')
-        updated <- NULL
-        local_mocked_bindings(updateRadioButtons = function(session, inputId, ...) updated <<- c(updated, inputId),
-                              .package = 'shiny')
-        session$setInputs(reset_samples = 1)
-        expect_false('single_replicate' %in% updated)
-    })
 })
 
 test_that('the excluded wells are placed on the residuals and the bias of the back-calculated standards', {

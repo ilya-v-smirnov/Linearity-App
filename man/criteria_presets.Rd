@@ -20,9 +20,11 @@ the samples.
 }
 \description{
 \itemize{
-\item \code{ich_m10}: ICH M10 (2022) for ligand binding assays, the defaults of
-\code{\link[=qc_criteria]{qc_criteria()}};
-\item \code{colorimetric}: tighter limits for colorimetric assays (BCA, Griess);
-\item \code{custom}: editable values, starting from those of ICH M10.
+\item \code{ich_m10}: ICH M10 (2022) for ligand binding assays (LBA), the defaults
+of \code{\link[=qc_criteria]{qc_criteria()}};
+\item \code{colorimetric}: tighter limits for colorimetric assays (BCA, Griess).
 }
+}
+\details{
+The custom criteria of a method start from those of \code{ich_m10}.
 }
