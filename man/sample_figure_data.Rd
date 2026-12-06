@@ -4,7 +4,7 @@
 \alias{sample_figure_data}
 \title{Data of the Sample Figure}
 \usage{
-sample_figure_data(result, samples, group_vars, included = NULL)
+sample_figure_data(result, samples, group_vars, included = NULL, hide = NULL)
 }
 \arguments{
 \item{result}{Well-level sample results.}
@@ -15,6 +15,10 @@ sample_figure_data(result, samples, group_vars, included = NULL)
 
 \item{included}{Wells used in the sample result (see \code{\link[=included_wells]{included_wells()}});
 \code{NULL} for all wells with a value in \code{conc}.}
+
+\item{hide}{Grouping columns left out of the labels (the additional
+columns hidden by the user, see \code{\link[=hideable_columns]{hideable_columns()}}); the groups stay
+the same and distinct.}
 }
 \value{
 A list with \code{groups} (one row per group: \code{label}, \code{n},

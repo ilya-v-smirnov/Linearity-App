@@ -277,6 +277,20 @@ test_that('the additional columns with one value per sample can be hidden on the
         session$setInputs(columns = 'note')
         expect_match(output$final_replicates, '> note </th>', fixed = TRUE)
     })
+
+    # the infographics leave a hidden column out of the labels only: the groups stay the same
+    a <- assess_samples(r$result, r$calibration_range, r$quality$criteria)
+    cols <- technical_columns(r$result)
+    shown <- sample_figure_data(r$result, a$samples, cols, a$included)
+    hidden <- sample_figure_data(r$result, a$samples, cols, a$included, hide = 'note')
+    expect_true(all(grepl('note', levels(shown$groups$label), fixed = TRUE)))
+    expect_false(any(grepl('note', levels(hidden$groups$label), fixed = TRUE)))
+    expect_equal(nlevels(hidden$groups$label), nlevels(shown$groups$label))
+    expect_equal(as.integer(hidden$wells$label), as.integer(shown$wells$label))
+    samples_of <- function(hide) levels(ggplot2::ggplot_build(plot_dilution_linearity(a$dilution, hide = hide))$plot$data$sample)
+    expect_true(all(grepl('note', samples_of(NULL), fixed = TRUE)))
+    expect_false(any(grepl('note', samples_of('note'), fixed = TRUE)))
+    expect_equal(length(samples_of('note')), length(samples_of(NULL)))
 })
 
 test_that('a sample planned at several dilutions is listed among them, also without values', {

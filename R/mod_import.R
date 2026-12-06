@@ -26,7 +26,7 @@ NULL
 mod_import_ui <- function(id, lang, criteria_id = 'criteria') {
     ns <- shiny::NS(id)
     bslib::layout_sidebar(
-        sidebar = bslib::sidebar(width = 320, mod_import_input_ui(id, lang, criteria_id)),
+        sidebar = step_sidebar(mod_import_input_ui(id, lang, criteria_id)),
         bslib::navset_card_underline(
             id = ns('tabs'),
             full_screen = TRUE,

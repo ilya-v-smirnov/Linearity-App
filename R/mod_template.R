@@ -19,6 +19,17 @@
 #' @keywords internal
 NULL
 
+#' Sidebar of a Step
+#'
+#' The same width and padding on every step, wide enough for the labels of
+#' the inputs (also those set in two columns) to stay on one line.
+#'
+#' @param ... Content of the sidebar.
+#' @keywords internal
+step_sidebar <- function(...) {
+    bslib::sidebar(width = 390, padding = '1rem', class = 'step-sidebar', ...)
+}
+
 #' Group of Sidebar Inputs
 #'
 #' @param title,icon Title of the group and its icon.
@@ -53,8 +64,7 @@ mod_template_ui <- function(id, lang) {
     t <- function(key) tr(key, lang)
     choices <- function(values, keys) stats::setNames(values, vapply(keys, t, ''))
 
-    sidebar <- bslib::sidebar(
-        width = 330,
+    sidebar <- step_sidebar(
         sidebar_group(
             t('template.plate'), 'table-cells',
             shiny::radioButtons(ns('size'), t('template.plate_size'), choices = c(96, 384),

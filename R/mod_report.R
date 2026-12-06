@@ -23,8 +23,7 @@ mod_report_ui <- function(id, lang) {
     ns <- shiny::NS(id)
     t <- function(key) tr(key, lang)
 
-    sidebar <- bslib::sidebar(
-        width = 330,
+    sidebar <- step_sidebar(
         sidebar_group(
             t('report.group_title'), 'heading',
             shiny::dateInput(ns('date'), t('report.date'), value = Sys.Date(), format = 'dd.mm.yyyy',

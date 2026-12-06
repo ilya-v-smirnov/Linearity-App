@@ -60,6 +60,9 @@ group_labels <- function(groups, group_vars) {
 #' @param group_vars Grouping columns.
 #' @param included Wells used in the sample result (see [included_wells()]);
 #'   `NULL` for all wells with a value in `conc`.
+#' @param hide Grouping columns left out of the labels (the additional
+#'   columns hidden by the user, see [hideable_columns()]); the groups stay
+#'   the same and distinct.
 #'
 #' @return A list with `groups` (one row per group: `label`, `n`,
 #'   `n.quantified`, `n.included`, `mean`, `sd`, `cv`, `cv.limit`, `cv.pass`)
@@ -67,8 +70,8 @@ group_labels <- function(groups, group_vars) {
 #'   `conc.est`, `included`, `status`); `label` is a factor with the first
 #'   group on top of the plot.
 #' @keywords internal
-sample_figure_data <- function(result, samples, group_vars, included = NULL) {
-    labels <- group_labels(samples, group_vars)
+sample_figure_data <- function(result, samples, group_vars, included = NULL, hide = NULL) {
+    labels <- group_labels(samples, setdiff(group_vars, hide))
     levels <- rev(unique(labels))
     groups <- data.frame(label = factor(labels, levels = levels),
                          samples[c('n', 'n.quantified', 'n.included', 'mean', 'sd', 'cv', 'cv.limit')])
@@ -344,12 +347,14 @@ dilution_plot_height <- function(n) max(400, 24 * n + 160)
 #' @param dilution `dilution` element of [assess_samples()].
 #' @param criteria See [qc_criteria()].
 #' @param lang Language code.
+#' @param hide Columns left out of the labels of the samples (see
+#'   [sample_figure_data()]).
 #'
 #' @return A ggplot2 object.
 #' @keywords internal
-plot_dilution_linearity <- function(dilution, criteria = qc_criteria(), lang = 'en') {
+plot_dilution_linearity <- function(dilution, criteria = qc_criteria(), lang = 'en', hide = NULL) {
     t <- function(key) tr(key, lang)
-    cols <- setdiff(names(dilution), dilution_value_columns())
+    cols <- setdiff(names(dilution), c(dilution_value_columns(), hide))
     d <- dilution
     d$sample <- group_labels(d, cols)
     samples <- unique(d$sample)

@@ -422,8 +422,7 @@ mod_curve_ui <- function(id, lang) {
     models <- calibration_models()
     weights <- weighting_schemes()
 
-    sidebar <- bslib::sidebar(
-        width = 330,
+    sidebar <- step_sidebar(
         sidebar_group(
             t('curve.group_axes'), 'pen',
             shiny::textInput(ns('xtitle'), t('curve.xtitle'), value = t('curve.xdefault'), width = '100%'),

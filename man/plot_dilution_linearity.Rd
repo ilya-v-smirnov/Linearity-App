@@ -4,7 +4,12 @@
 \alias{plot_dilution_linearity}
 \title{Plot of Dilution Linearity}
 \usage{
-plot_dilution_linearity(dilution, criteria = qc_criteria(), lang = "en")
+plot_dilution_linearity(
+  dilution,
+  criteria = qc_criteria(),
+  lang = "en",
+  hide = NULL
+)
 }
 \arguments{
 \item{dilution}{\code{dilution} element of \code{\link[=assess_samples]{assess_samples()}}.}
@@ -12,6 +17,9 @@ plot_dilution_linearity(dilution, criteria = qc_criteria(), lang = "en")
 \item{criteria}{See \code{\link[=qc_criteria]{qc_criteria()}}.}
 
 \item{lang}{Language code.}
+
+\item{hide}{Columns left out of the labels of the samples (see
+\code{\link[=sample_figure_data]{sample_figure_data()}}).}
 }
 \value{
 A ggplot2 object.

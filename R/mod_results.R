@@ -342,8 +342,7 @@ mod_results_ui <- function(id, lang) {
     ns <- shiny::NS(id)
     t <- function(key) tr(key, lang)
 
-    sidebar <- bslib::sidebar(
-        width = 330,
+    sidebar <- step_sidebar(
         sidebar_group(
             with_tooltip(t('results.range_title'), t('results.range_help')), 'arrows-left-right',
             mod_quant_options_ui(ns('options'), lang, lod_info = shiny::uiOutput(ns('lod_info'))),

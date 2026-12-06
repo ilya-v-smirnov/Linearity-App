@@ -31,7 +31,9 @@ app_ui <- function(request, default_lang = 'en') {
         fillable = c('template', 'data', 'curve', 'results', 'summary', 'report'),
         header = shiny::tags$head(shiny::tags$link(rel = 'stylesheet', href = asset('linapp.css')),
                                   shiny::tags$script(src = asset('plate-editor.js')),
-                                  shiny::tags$script(src = asset('table-actions.js'))),
+                                  shiny::tags$script(src = asset('table-actions.js')),
+                                  shiny::tags$script(src = asset('step-nav.js'))),
+        footer = step_nav_ui(lang),
         bslib::nav_panel(t('tab.template'), value = 'template', icon = shiny::icon('table-cells'),
                          mod_template_ui('template', lang)),
         bslib::nav_panel(t('tab.data'), value = 'data', icon = shiny::icon('upload'),
@@ -53,6 +55,35 @@ app_ui <- function(request, default_lang = 'en') {
                              plain(about_ui(lang)))
         ),
         bslib::nav_item(language_selector(lang))
+    )
+}
+
+
+#' Buttons Leading Through the Steps
+#'
+#' A bar under the steps with the buttons Back and Next (also Alt+Left and
+#' Alt+Right). They go through the tabs of the steps and their sub-tabs, at
+#' any depth, in order, skipping the sub-tabs hidden by the design of the
+#' experiment; the order is read from the page at each click (see
+#' `step-nav.js`), so that it follows the sub-tabs shown and hidden by the
+#' server. Help is not a step.
+#'
+#' @param lang Language code.
+#'
+#' @return A shiny tag.
+#' @keywords internal
+step_nav_ui <- function(lang) {
+    t <- function(key) tr(key, lang)
+    button <- function(dir, ...) {
+        shiny::tags$button(type = 'button', class = 'btn btn-sm btn-outline-primary step-nav-btn',
+                           `data-dir` = dir, disabled = NA, ...)
+    }
+    shiny::div(
+        class = 'step-nav', role = 'navigation', `aria-label` = t('stepnav.label'),
+        `data-back-to` = t('stepnav.back_to'), `data-next-to` = t('stepnav.next_to'),
+        `data-first` = t('stepnav.first'), `data-last` = t('stepnav.last'),
+        button('back', shiny::icon('arrow-left'), ' ', t('stepnav.back')),
+        button('next', t('stepnav.next'), ' ', shiny::icon('arrow-right'))
     )
 }
 

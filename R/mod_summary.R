@@ -71,8 +71,7 @@ mod_summary_ui <- function(id, lang) {
     ns <- shiny::NS(id)
     t <- function(key) tr(key, lang)
 
-    sidebar <- bslib::sidebar(
-        width = 330,
+    sidebar <- step_sidebar(
         # The additional columns are hidden on the screen and in the download, not in the report
         shiny::conditionalPanel(
             "output.has_columns == 'TRUE'", ns = ns,
@@ -265,7 +264,8 @@ mod_summary_server <- function(id, lang, curve, rounding) {
         figure <- shiny::reactive({
             a <- assessment()
             if (is.null(a$samples)) return(NULL)
-            sample_figure_data(result(), a$samples, technical_columns(result()), a$included)
+            # The additional columns unticked by the user are left out of the labels, as from the tables
+            sample_figure_data(result(), a$samples, technical_columns(result()), a$included, hide = hidden())
         })
 
         output$infographics <- shiny::renderUI({
@@ -309,7 +309,7 @@ mod_summary_server <- function(id, lang, curve, rounding) {
         output$dilution_plot <- shiny::renderPlot({
             a <- assessment()
             shiny::req(a$dilution)
-            plot_dilution_linearity(a$dilution, criteria(), lang)
+            plot_dilution_linearity(a$dilution, criteria(), lang, hide = hidden())
         })
         output$qc_plot <- shiny::renderPlot({
             qc <- curve$result()$quality$qc
