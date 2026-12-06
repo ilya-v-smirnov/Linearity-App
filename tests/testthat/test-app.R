@@ -501,7 +501,7 @@ test_that('template layout follows the parameters and is edited by the user', {
         grid <- session$returned$layout()
         expect_equal(grid[['A', 1]], 'B')
         expect_equal(unname(grid['A', 2:10]), paste0('X', 1:9))
-        # standards are not added by hand
+        # a calibrator without its level is refused
         session$setInputs(edit = list(action = 'standard', wells = list('D1'), nonce = 3))
         expect_true(is.na(session$returned$layout()[['D', 1]]))
 
@@ -1361,7 +1361,15 @@ test_that('the template places the blanks and the no-capture controls and explai
                   'template.series_blank', 'wells.title', 'wells.ncc_sample_about', 'wells.blank_sample_use')) {
         expect_match(ui, tr(key, 'ru'), fixed = TRUE, info = key)
     }
-    for (action in c('blank', 'chromogen_blank', 'blank_sample', 'zero', 'ncc_wash', 'sample', 'empty')) {
+    for (key in c('template.sample_reps', 'template.sample_dir', 'template.sample_dir_h', 'template.sample_dir_v')) {
+        expect_match(ui, tr(key, 'ru'), fixed = TRUE, info = key)
+    }
+    # the rows of the toolbar: standards and samples, blanks, no-capture controls, then clearing
+    rows <- vapply(c('template.group_samples', 'template.group_blanks', 'template.group_controls',
+                     'data-action="empty"'),
+                   function(key) regexpr(if (grepl('=', key)) key else tr(key, 'ru'), ui, fixed = TRUE), 0)
+    expect_false(is.unsorted(rows))
+    for (action in c('blank', 'chromogen_blank', 'blank_sample', 'zero', 'ncc_wash', 'empty')) {
         expect_match(ui, sprintf('data-action="%s"', action), fixed = TRUE, info = action)
     }
     # the legend of an imported plate names the new types
@@ -1369,4 +1377,44 @@ test_that('the template places the blanks and the no-capture controls and explai
                                                         dimnames = list(c('A', 'B'), c('1', '2'))), lang = 'en'))
     expect_match(map, 'Blank sample (1)', fixed = TRUE)
     expect_match(map, 'No capture + buffer (1)', fixed = TRUE)
+})
+
+test_that('template samples have replicates and the calibrator is placed by level', {
+    shiny::testServer(LinearityApp:::mod_template_server, args = list(lang = 'en'), {
+        session$setInputs(size = '96', by = 'column', position = 'before', series_blank = 'B',
+                          start = 100, step = 2, levels = 7, replicates = 2, samples = 10,
+                          sample_reps = 2, sample_dir = 'horizontal', qc_levels = 0)
+        grid <- session$returned$layout()
+        expect_equal(unname(grid['A', 3:4]), c('X1', 'X1'))
+        expect_equal(LinearityApp:::count_samples(grid), 10)
+        # the Sample button makes pairs; the number of samples on the left follows
+        session$setInputs(edit = list(action = 'sample', wells = list('A8', 'A9', 'A10', 'A11'), nonce = 1))
+        expect_equal(unname(session$returned$layout()['A', 8:11]), c('X11', 'X11', 'X12', 'X12'))
+        session$setInputs(samples = 12)
+        # the replicates chosen next to the button; up to the edge of the plate
+        expect_match(output$sample_tool$html, '<option value="2" selected>×2</option>', fixed = TRUE)
+        session$setInputs(sample_level = '3')
+        session$setInputs(edit = list(action = 'sample', wells = list('C11'), level = '3', nonce = 5))
+        expect_equal(unname(session$returned$layout()['C', 11:12]), c('X13', 'X13'))
+        session$setInputs(edit = list(action = 'empty', wells = list('C11', 'C12'), nonce = 6))
+        session$setInputs(samples = 12)
+        # more samples are added in pairs
+        session$setInputs(samples = 13)
+        grid <- session$returned$layout()
+        expect_equal(sum(grid == 'X13', na.rm = TRUE), 2)
+        # a calibrator of a level, or the whole series
+        session$setInputs(edit = list(action = 'standard', wells = list('H12'), level = '3', nonce = 2))
+        expect_equal(session$returned$layout()[['H', 12]], 'S3')
+        session$setInputs(edit = list(action = 'standard', wells = list('F12', 'G12'), level = '0', nonce = 3))
+        expect_equal(unname(session$returned$layout()[c('F', 'G'), 12]), c('S1', 'S2'))
+        session$setInputs(edit = list(action = 'standard', wells = list('E12'), level = '8', nonce = 4))
+        expect_true(is.na(session$returned$layout()[['E', 12]]))
+        expect_match(output$standard_tool$html, 'data-level-for="standard"', fixed = TRUE)
+        expect_match(output$standard_tool$html, '<option value="0">S1…S7 in order</option>', fixed = TRUE)
+        # vertical replicates are a new structure: the edits are discarded
+        session$setInputs(sample_dir = 'vertical')
+        grid <- session$returned$layout()
+        expect_equal(unname(grid[1:2, 3]), c('X1', 'X1'))
+        expect_true(is.na(grid[['H', 12]]))
+    })
 })

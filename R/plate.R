@@ -397,7 +397,8 @@ read_plate <- function(path) {
 #'
 #' Each standard series (levels `S1...Sn` followed by a wash-buffer blank `B` or
 #' a zero calibrator `Z`) starts in a new column (`by = "column"`) or row
-#' (`by = "row"`). Samples are numbered `X1...XN` in the order of filling.
+#' (`by = "row"`). The replicates of a sample stand side by side (see
+#' [place_samples()]); samples are numbered `X1...XN` in the order of filling.
 #'
 #' @param size Plate size: 96 or 384.
 #' @param n.levels Number of standard levels.
@@ -408,36 +409,138 @@ read_plate <- function(path) {
 #' @param standards Position of the standards: `"before"` or `"after"` the samples.
 #' @param series_blank Code of the well after each standard series: `"B"`
 #'   (wash-buffer blank) or `"Z"` (zero calibrator).
+#' @param sample_dir Direction of the replicates of a sample: `"horizontal"`
+#'   (in one row) or `"vertical"` (in one column).
 #'
 #' @return A character matrix of well codes with row and column names.
 #' @keywords internal
 plate_layout_codes <- function(size, n.levels, n.standard, n.sample, sample_reps = 1,
                                by = c('column', 'row'), standards = c('before', 'after'),
-                               series_blank = c('B', 'Z')) {
+                               series_blank = c('B', 'Z'), sample_dir = c('horizontal', 'vertical')) {
     by <- match.arg(by)
     standards <- match.arg(standards)
     series_blank <- match.arg(series_blank)
+    sample_dir <- match.arg(sample_dir)
     dims <- plate_dims(size)
     n_wells <- length(dims$rows) * length(dims$cols)
     # Reject absurd numbers before any vector of that length is built
     counts <- c(n.levels, n.standard, n.sample, sample_reps)
-    if (!is.numeric(counts) || anyNA(counts) || any(counts < 0)) lin_abort('error.template_counts')
-    if (any(counts > n_wells)) {
+    if (!is.numeric(counts) || anyNA(counts) || any(counts < 0) || (n.sample > 0 && sample_reps < 1)) {
+        lin_abort('error.template_counts')
+    }
+    too_small <- function() {
         lin_abort('error.plate_too_small', size = size,
                   n = format(n.standard * (n.levels + 1) + n.sample * sample_reps, scientific = FALSE))
     }
+    if (any(counts > n_wells)) too_small()
     line <- if (by == 'column') length(dims$rows) else length(dims$cols)
     pad <- function(x) c(x, rep(NA_character_, (-length(x)) %% line))
-    # sprintf(), unlike paste0(), gives no code for zero levels or samples
-    series <- pad(c(sprintf('S%d', seq_len(n.levels)), series_blank))
-    std <- rep(series, times = n.standard)
-    smp <- rep(sprintf('X%d', seq_len(n.sample)), each = sample_reps)
-    codes <- if (standards == 'before') c(std, smp) else c(pad(smp), std)
-    codes <- codes[seq_len(max(c(0, which(!is.na(codes)))))]
-    if (length(codes) > n_wells) lin_abort('error.plate_too_small', size = size, n = length(codes))
+    # sprintf(), unlike paste0(), gives no code for zero levels
+    std <- rep(pad(c(sprintf('S%d', seq_len(n.levels)), series_blank)), times = n.standard)
+    std_used <- max(c(0, which(!is.na(std))))
+    if (std_used > n_wells) too_small()
     grid <- matrix(NA_character_, nrow = length(dims$rows), ncol = length(dims$cols),
                    dimnames = list(dims$rows, dims$cols))
-    grid[fill_order(grid, by)[seq_along(codes)]] <- codes
+    order <- fill_order(grid, by)
+    place <- function(grid, from) {
+        placed <- place_samples(grid, n.sample, by, sample_reps, sample_dir, from = from)
+        if (placed$n < n.sample) too_small()
+        placed$grid
+    }
+    if (standards == 'before') {
+        grid[order[seq_len(std_used)]] <- std[seq_len(std_used)]
+        # the samples start on the line after the standards
+        grid <- place(grid, length(std) + 1)
+    } else {
+        grid <- place(grid, 1)
+        used <- which(!is.na(grid[order]))
+        start <- if (length(used) > 0) ceiling(max(used) / line) * line else 0
+        if (start + std_used > n_wells) too_small()
+        grid[order[start + seq_len(std_used)]] <- std[seq_len(std_used)]
+    }
+    renumber_samples(grid, by)
+}
+
+
+#' Place New Samples on a Layout
+#'
+#' Each new sample takes `reps` empty wells side by side: in one row
+#' (`direction = "horizontal"`) or in one column (`"vertical"`). Its first
+#' well is taken in the order of filling, from the position `from` of that
+#' order and, when `wrap`, then from the start of the plate. The new samples
+#' get temporary codes `X.1`, `X.2`, ... (see [renumber_samples()]).
+#'
+#' @param grid Character matrix of well codes.
+#' @param n Number of new samples.
+#' @param by Filling direction: `"column"` or `"row"`.
+#' @param reps Replicates per sample.
+#' @param direction `"horizontal"` or `"vertical"`.
+#' @param from Position in the order of filling of the first well tried.
+#' @param wrap Whether the wells before `from` are tried afterwards.
+#'
+#' @return A list: `grid`, the edited matrix, and `n`, the number of samples
+#'   placed (fewer than asked when the plate has no room).
+#' @keywords internal
+place_samples <- function(grid, n, by = 'column', reps = 1, direction = 'horizontal', from = 1, wrap = FALSE) {
+    order <- fill_order(grid, by)
+    total <- length(order)
+    anchors <- if (from <= total) order[from:total] else integer(0)
+    if (wrap) anchors <- c(anchors, order[seq_len(min(from - 1, total))])
+    step <- seq_len(reps) - 1
+    dr <- if (direction == 'vertical') step else rep(0, reps)
+    dc <- if (direction == 'vertical') rep(0, reps) else step
+    placed <- 0
+    for (a in anchors) {
+        if (placed >= n) break
+        r <- (a - 1) %% nrow(grid) + 1 + dr
+        c <- (a - 1) %/% nrow(grid) + 1 + dc
+        if (any(r > nrow(grid)) || any(c > ncol(grid))) next
+        idx <- (c - 1) * nrow(grid) + r
+        if (any(!is.na(grid[idx]))) next
+        placed <- placed + 1
+        grid[idx] <- paste0('X.', placed)
+    }
+    list(grid = grid, n = placed)
+}
+
+
+#' Grow Samples from Selected Wells
+#'
+#' Each selected well starts a sample whose `reps` replicates go to the right
+#' of it (`direction = "horizontal"`) or down from it (`"vertical"`). The
+#' selected wells are taken in the order of the rows (horizontally) or of the
+#' columns (vertically); a well already taken by an earlier sample starts none.
+#' A sample stops at the edge of the plate and at a used well that is not
+#' selected, so it may have fewer replicates.
+#'
+#' @param grid Character matrix of well codes.
+#' @param idx Linear (column-major) indices of the selected wells.
+#' @param reps Replicates per sample.
+#' @param direction `"horizontal"` or `"vertical"`.
+#'
+#' @return The matrix with the new samples under temporary codes `X.1`,
+#'   `X.2`, ... (see [renumber_samples()]).
+#' @keywords internal
+grow_samples <- function(grid, idx, reps = 1, direction = 'horizontal') {
+    n_row <- nrow(grid)
+    r <- (idx - 1) %% n_row + 1
+    c <- (idx - 1) %/% n_row + 1
+    idx <- idx[if (direction == 'vertical') order(c, r) else order(r, c)]
+    # the selected wells are replaced
+    grid[idx] <- NA_character_
+    k <- 0
+    for (start in idx) {
+        if (!is.na(grid[start])) next
+        k <- k + 1
+        row <- (start - 1) %% n_row + 1
+        col <- (start - 1) %/% n_row + 1
+        for (i in seq_len(max(1, reps)) - 1) {
+            rr <- row + if (direction == 'vertical') i else 0
+            cc <- col + if (direction == 'vertical') 0 else i
+            if (rr > n_row || cc > ncol(grid) || !is.na(grid[rr, cc])) break
+            grid[rr, cc] <- paste0('X.', k)
+        }
+    }
     grid
 }
 
@@ -457,12 +560,14 @@ fill_order <- function(grid, by = 'column') {
 
 #' Edit Wells of a Plate Layout
 #'
-#' Selected wells become standards (levels `S1...Sn` assigned in the order of
-#' filling and repeated as needed), blanks of a kind (`B`, `CB`, `BS`), zero
+#' Selected wells become standards (one level `Sk`, or levels `S1...Sn`
+#' assigned in the order of filling and repeated as needed), blanks of a kind (`B`, `CB`, `BS`), zero
 #' calibrators (`Z`), no-capture controls (`NCC-W`, `NCC-Xk` with sample `Xk`,
 #' `NCC-Sk` with calibrator level `Sk`), quality controls of one level (`QC1`,
-#' `QC2`, ...), samples or empty wells. Samples are then renumbered `X1...XN`
-#' in the order of filling, and the no-capture controls follow their sample.
+#' `QC2`, ...), samples (each selected well starts one, see
+#' [grow_samples()]) or empty wells. Samples are then renumbered
+#' `X1...XN` in the order of filling, and the no-capture controls follow their
+#' sample.
 #'
 #' @param grid Character matrix of well codes (see [plate_layout_codes()]).
 #' @param wells Well names, e.g. `c("A1", "B1")`.
@@ -474,19 +579,27 @@ fill_order <- function(grid, by = 'column') {
 #' @param qc_level Level of the quality control (for `action = "qc"`), the
 #'   number of the sample (`"ncc_sample"`) or of the calibrator level
 #'   (`"ncc_standard"`).
+#' @param std_level Level of the standard (`action = "standard"`); `0` assigns
+#'   the levels `S1...Sn` in the order of filling.
+#' @param sample_reps Replicates of the sample started by each selected well
+#'   (`action = "sample"`).
+#' @param sample_dir Direction of the replicates: `"horizontal"` or `"vertical"`.
 #'
 #' @return The edited matrix.
 #' @keywords internal
 edit_layout <- function(grid, wells, action = c('standard', 'blank', 'chromogen_blank', 'blank_sample', 'zero',
                                                 'ncc_wash', 'ncc_sample', 'ncc_standard', 'qc', 'sample', 'empty'),
-                        n.levels = 7, by = 'column', qc_level = 1) {
+                        n.levels = 7, by = 'column', qc_level = 1, std_level = 0, sample_reps = 1,
+                        sample_dir = 'horizontal') {
     action <- match.arg(action)
     well_names <- outer(rownames(grid), colnames(grid), paste0)
     order <- fill_order(grid, by)
     selected <- order[well_names[order] %in% wells]
     n <- length(selected)
+    if (action == 'sample') return(renumber_samples(grow_samples(grid, selected, sample_reps, sample_dir), by))
     grid[selected] <- switch(action,
-                             standard = paste0('S', (seq_along(selected) - 1) %% n.levels + 1),
+                             standard = if (std_level >= 1) rep(paste0('S', std_level), n) else
+                                 paste0('S', (seq_along(selected) - 1) %% n.levels + 1),
                              blank = rep('B', n),
                              chromogen_blank = rep('CB', n),
                              blank_sample = rep('BS', n),
@@ -495,7 +608,6 @@ edit_layout <- function(grid, wells, action = c('standard', 'blank', 'chromogen_
                              ncc_sample = rep(paste0('NCC-X', qc_level), n),
                              ncc_standard = rep(paste0('NCC-S', qc_level), n),
                              qc = rep(paste0('QC', qc_level), n),
-                             sample = rep('X', n),
                              empty = rep(NA_character_, n))
     renumber_samples(grid, by)
 }
@@ -534,15 +646,19 @@ qc_nominal <- function(codes, qc_conc = numeric(0)) {
 
 #' Renumber Samples of a Layout in the Order of Filling
 #'
-#' The no-capture controls with a sample (`NCC-Xk`) follow the number of
-#' their sample; those of a sample no longer on the layout are emptied.
+#' A sample is the set of wells with one code (`Xk`, or a temporary code
+#' `X.k` of a new sample); the samples are numbered `X1...XN` in the order of
+#' filling of their first well, so the replicates keep one code. The
+#' no-capture controls with a sample (`NCC-Xk`) follow the number of their
+#' sample; those of a sample no longer on the layout are emptied.
 #' @keywords internal
 renumber_samples <- function(grid, by = 'column') {
     order <- fill_order(grid, by)
-    is_sample <- order[!is.na(grid[order]) & grepl('^X[0-9]*$', grid[order])]
-    old <- grid[is_sample]
-    new <- paste0('X', seq_along(is_sample))
-    grid[is_sample] <- new
+    code <- grid[order]
+    is_sample <- is_sample_code(code)
+    old <- unique(code[is_sample])
+    new <- paste0('X', seq_along(old))
+    grid[order[is_sample]] <- new[match(code[is_sample], old)]
     ncc <- which(!is.na(grid) & grepl('^NCC-X[0-9]+$', grid))
     if (length(ncc) > 0) {
         target <- new[match(sub('^NCC-', '', grid[ncc]), old)]
@@ -552,45 +668,59 @@ renumber_samples <- function(grid, by = 'column') {
 }
 
 
+#' Codes of the Samples of a Layout
+#'
+#' @param code Well codes.
+#'
+#' @return Logical vector: `TRUE` for `Xk` and for the temporary `X.k`.
+#' @keywords internal
+is_sample_code <- function(code) {
+    !is.na(code) & grepl('^X[.]?[0-9]+$', code)
+}
+
+
 #' Number of Samples on a Layout
 #'
 #' @param grid Character matrix of well codes.
 #'
-#' @return The number of sample wells.
+#' @return The number of samples (the replicates of a sample count once).
 #' @keywords internal
 count_samples <- function(grid) {
-    sum(!is.na(grid) & grepl('^X[0-9]*$', grid))
+    length(unique(grid[is_sample_code(grid)]))
 }
 
 
 #' Change the Number of Samples on a Layout
 #'
-#' Extra samples are removed from the end (in the order of filling); new
-#' samples take the empty wells after the last sample, then the empty wells
-#' before it.
+#' Extra samples are removed from the end (the highest numbers, with all their
+#' replicates); new samples take the empty wells after the first well of the
+#' last sample, then the empty wells before it (see [place_samples()]).
 #'
 #' @param grid Character matrix of well codes.
 #' @param n New number of samples.
 #' @param by Filling direction: `"column"` or `"row"`.
+#' @param sample_reps Replicates per new sample.
+#' @param sample_dir Direction of the replicates: `"horizontal"` or `"vertical"`.
 #'
 #' @return The edited matrix; an error when the plate has too few empty wells.
 #' @keywords internal
-resize_samples <- function(grid, n, by = 'column') {
+resize_samples <- function(grid, n, by = 'column', sample_reps = 1, sample_dir = 'horizontal') {
     grid <- renumber_samples(grid, by)
-    order <- fill_order(grid, by)
-    code <- grid[order]
-    is_sample <- !is.na(code) & grepl('^X[0-9]+$', code)
-    k <- sum(is_sample)
+    k <- count_samples(grid)
     if (n < k) {
-        grid[order[is_sample][(n + 1):k]] <- NA
+        number <- suppressWarnings(as.integer(sub('^X', '', grid)))
+        grid[is_sample_code(grid) & number > n] <- NA
     } else if (n > k) {
-        last <- if (k > 0) max(which(is_sample)) else 0
-        empty <- which(is.na(code))
-        empty <- c(empty[empty > last], empty[empty < last])
-        if (length(empty) < n - k) {
-            lin_abort('error.plate_too_small', size = length(grid), n = sum(!is.na(code)) + n - k)
+        order <- fill_order(grid, by)
+        code <- grid[order]
+        # after the first well of the last sample, so the new replicates line up with the old ones
+        first <- is_sample_code(code) & !duplicated(code)
+        last <- max(c(0, which(first)))
+        placed <- place_samples(grid, n - k, by, sample_reps, sample_dir, from = last + 1, wrap = TRUE)
+        if (placed$n < n - k) {
+            lin_abort('error.plate_too_small', size = length(grid), n = sum(!is.na(code)) + (n - k) * sample_reps)
         }
-        grid[order[empty[seq_len(n - k)]]] <- 'X'
+        grid <- placed$grid
     }
     renumber_samples(grid, by)
 }
@@ -637,9 +767,11 @@ shift_layout <- function(grid, direction = c('left', 'right', 'up', 'down')) {
 #' @param by Filling direction: `"column"` or `"row"`.
 #' @param standards Position of the standards: `"before"` or `"after"` the samples.
 #' @param layout Optional character matrix of well codes of the plate size;
-#'   when given, `n.standard`, `n.sample`, `sample_reps`, `by` and `standards`
+#'   when given, `n.standard`, `n.sample`, `sample_reps`, `sample_dir`, `by` and `standards`
 #'   are ignored.
 #' @param lang Language of sheet names and instructions.
+#' @param sample_dir Direction of the replicates of a sample: `"horizontal"`
+#'   (in one row) or `"vertical"` (in one column).
 #'
 #' @return The path, invisibly.
 #' @export
@@ -648,13 +780,14 @@ shift_layout <- function(grid, direction = c('left', 'right', 'up', 'down')) {
 #' make_plate_template(path, n.sample = 20, lang = 'ru')
 make_plate_template <- function(file, size = 96, start = 100, step = 2, n.levels = 7,
                                 n.standard = 2, n.sample = 10, sample_reps = 1,
-                                by = 'column', standards = 'before', layout = NULL, lang = 'en') {
+                                by = 'column', standards = 'before', layout = NULL, lang = 'en',
+                                sample_dir = 'horizontal') {
     lang <- match_lang(lang)
     std_table <- data.frame(level = paste0('S', seq_len(n.levels)),
                             conc = standard_series(start, step, n.levels))
     if (is.null(layout)) {
         layout <- plate_layout_codes(size, n.levels, n.standard, n.sample, sample_reps,
-                                     by = by, standards = standards)
+                                     by = by, standards = standards, sample_dir = sample_dir)
     }
     dims <- plate_dims(size)
     samples <- unique(layout[!is.na(layout) & grepl('^X[0-9]+$', layout)])

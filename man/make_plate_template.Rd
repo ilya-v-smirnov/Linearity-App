@@ -16,7 +16,8 @@ make_plate_template(
   by = "column",
   standards = "before",
   layout = NULL,
-  lang = "en"
+  lang = "en",
+  sample_dir = "horizontal"
 )
 }
 \arguments{
@@ -41,10 +42,13 @@ make_plate_template(
 \item{standards}{Position of the standards: \code{"before"} or \code{"after"} the samples.}
 
 \item{layout}{Optional character matrix of well codes of the plate size;
-when given, \code{n.standard}, \code{n.sample}, \code{sample_reps}, \code{by} and \code{standards}
+when given, \code{n.standard}, \code{n.sample}, \code{sample_reps}, \code{sample_dir}, \code{by} and \code{standards}
 are ignored.}
 
 \item{lang}{Language of sheet names and instructions.}
+
+\item{sample_dir}{Direction of the replicates of a sample: \code{"horizontal"}
+(in one row) or \code{"vertical"} (in one column).}
 }
 \value{
 The path, invisibly.

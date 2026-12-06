@@ -4,7 +4,13 @@
 \alias{resize_samples}
 \title{Change the Number of Samples on a Layout}
 \usage{
-resize_samples(grid, n, by = "column")
+resize_samples(
+  grid,
+  n,
+  by = "column",
+  sample_reps = 1,
+  sample_dir = "horizontal"
+)
 }
 \arguments{
 \item{grid}{Character matrix of well codes.}
@@ -12,13 +18,17 @@ resize_samples(grid, n, by = "column")
 \item{n}{New number of samples.}
 
 \item{by}{Filling direction: \code{"column"} or \code{"row"}.}
+
+\item{sample_reps}{Replicates per new sample.}
+
+\item{sample_dir}{Direction of the replicates: \code{"horizontal"} or \code{"vertical"}.}
 }
 \value{
 The edited matrix; an error when the plate has too few empty wells.
 }
 \description{
-Extra samples are removed from the end (in the order of filling); new
-samples take the empty wells after the last sample, then the empty wells
-before it.
+Extra samples are removed from the end (the highest numbers, with all their
+replicates); new samples take the empty wells after the first well of the
+last sample, then the empty wells before it (see \code{\link[=place_samples]{place_samples()}}).
 }
 \keyword{internal}

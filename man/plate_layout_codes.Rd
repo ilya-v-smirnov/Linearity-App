@@ -12,7 +12,8 @@ plate_layout_codes(
   sample_reps = 1,
   by = c("column", "row"),
   standards = c("before", "after"),
-  series_blank = c("B", "Z")
+  series_blank = c("B", "Z"),
+  sample_dir = c("horizontal", "vertical")
 )
 }
 \arguments{
@@ -32,6 +33,9 @@ plate_layout_codes(
 
 \item{series_blank}{Code of the well after each standard series: \code{"B"}
 (wash-buffer blank) or \code{"Z"} (zero calibrator).}
+
+\item{sample_dir}{Direction of the replicates of a sample: \code{"horizontal"}
+(in one row) or \code{"vertical"} (in one column).}
 }
 \value{
 A character matrix of well codes with row and column names.
@@ -39,6 +43,7 @@ A character matrix of well codes with row and column names.
 \description{
 Each standard series (levels \code{S1...Sn} followed by a wash-buffer blank \code{B} or
 a zero calibrator \code{Z}) starts in a new column (\code{by = "column"}) or row
-(\code{by = "row"}). Samples are numbered \code{X1...XN} in the order of filling.
+(\code{by = "row"}). The replicates of a sample stand side by side (see
+\code{\link[=place_samples]{place_samples()}}); samples are numbered \code{X1...XN} in the order of filling.
 }
 \keyword{internal}

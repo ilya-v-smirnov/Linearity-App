@@ -89,7 +89,16 @@ mod_template_ui <- function(id, lang) {
         ),
         sidebar_group(
             t('template.samples_title'), 'flask',
-            shiny::numericInput(ns('samples'), t('template.samples'), value = 10, min = 0, step = 1)
+            shiny::fluidRow(
+                shiny::column(6, shiny::numericInput(ns('samples'), t('template.samples'),
+                                                     value = 10, min = 0, step = 1)),
+                shiny::column(6, shiny::numericInput(ns('sample_reps'), t('template.sample_reps'),
+                                                     value = 2, min = 1, step = 1))
+            ),
+            shiny::radioButtons(ns('sample_dir'), t('template.sample_dir'),
+                                choices = choices(c('horizontal', 'vertical'),
+                                                  c('template.sample_dir_h', 'template.sample_dir_v')),
+                                selected = 'horizontal', inline = TRUE)
         ),
         sidebar_group(
             with_tooltip(t('template.qc_title'), t('template.qc_help')), 'clipboard-check',
@@ -114,10 +123,10 @@ mod_template_ui <- function(id, lang) {
         shiny::tags$button(type = 'button', class = paste0('btn btn-sm btn-well-', action),
                            `data-action` = action, disabled = NA, shiny::icon(icon), ' ', t(key))
     }
-    # The buttons of the well types in groups, each under its title
+    # The buttons of the well types in rows, one row per group, its title on the left
     group <- function(key, ...) {
         shiny::div(class = 'plate-tool-group',
-                   shiny::div(class = 'plate-tool-title', t(key)),
+                   shiny::div(class = 'plate-tool-title', if (!is.null(key)) t(key)),
                    shiny::div(class = 'plate-tool-buttons', ...))
     }
 
@@ -135,7 +144,8 @@ mod_template_ui <- function(id, lang) {
                     shiny::div(
                         class = 'plate-toolbar',
                         group('template.group_samples',
-                              button('sample', 'template.edit_sample', 'flask'),
+                              shiny::uiOutput(ns('standard_tool'), inline = TRUE),
+                              shiny::uiOutput(ns('sample_tool'), inline = TRUE),
                               shiny::uiOutput(ns('qc_tool'), inline = TRUE)),
                         group('template.group_blanks',
                               button('blank', 'template.edit_blank', 'square'),
@@ -145,17 +155,15 @@ mod_template_ui <- function(id, lang) {
                         group('template.group_controls',
                               button('ncc_wash', 'template.edit_ncc_wash', 'ban'),
                               shiny::uiOutput(ns('ncc_sample_tool'), inline = TRUE),
-                              shiny::uiOutput(ns('ncc_standard_tool'), inline = TRUE))
-                    ),
-                    shiny::div(
-                        class = 'plate-toolbar plate-toolbar-actions',
-                        button('empty', 'template.edit_empty', 'eraser'),
-                        shiny::span(class = 'plate-selection-count text-muted',
-                                    `data-template` = t('template.selected'),
-                                    tr('template.selected', lang, n = 0)),
-                        shiny::actionButton(ns('reset'), t('template.edit_reset'),
-                                            icon = shiny::icon('rotate-left'),
-                                            class = 'btn-sm btn-outline-secondary ms-auto')
+                              shiny::uiOutput(ns('ncc_standard_tool'), inline = TRUE)),
+                        group(NULL,
+                              button('empty', 'template.edit_empty', 'eraser'),
+                              shiny::span(class = 'plate-selection-count text-muted',
+                                          `data-template` = t('template.selected'),
+                                          tr('template.selected', lang, n = 0)),
+                              shiny::actionButton(ns('reset'), t('template.edit_reset'),
+                                                  icon = shiny::icon('rotate-left'),
+                                                  class = 'btn-sm btn-outline-secondary ms-auto'))
                     ),
                     shiny::uiOutput(ns('plate')),
                     shiny::uiOutput(ns('shift'))
@@ -182,12 +190,15 @@ mod_template_server <- function(id, lang) {
         params <- shiny::reactive({
             shiny::req(is.numeric(input$start), is.numeric(input$step), is.numeric(input$levels),
                        is.numeric(input$replicates), is.numeric(input$samples))
+            reps <- input$sample_reps
+            reps <- if (is.numeric(reps) && length(reps) == 1 && !is.na(reps) && reps >= 1) floor(reps) else 1
             list(size = as.numeric(or(input$size, 96)),
                  by = or(input$by, 'column'),
                  position = or(input$position, 'before'),
                  series_blank = or(input$series_blank, 'B'),
                  start = input$start, step = input$step, levels = input$levels,
-                 replicates = input$replicates, samples = input$samples)
+                 replicates = input$replicates, samples = input$samples,
+                 sample_reps = reps, sample_dir = or(input$sample_dir, 'horizontal'))
         })
 
         conc <- shiny::reactive({
@@ -200,14 +211,15 @@ mod_template_server <- function(id, lang) {
             p <- params()
             tryCatch(list(grid = plate_layout_codes(p$size, p$levels, p$replicates, p$samples,
                                                     by = p$by, standards = p$position,
-                                                    series_blank = p$series_blank),
+                                                    series_blank = p$series_blank, sample_reps = p$sample_reps,
+                                                    sample_dir = p$sample_dir),
                           error = NULL),
                      error = function(e) list(grid = NULL, error = e))
         })
         edited <- shiny::reactiveVal(NULL)
         # New structure of the layout discards the edits; the number of samples does not
         shiny::observeEvent(list(input$size, input$by, input$position, input$series_blank, input$levels,
-                                 input$replicates),
+                                 input$replicates, input$sample_reps, input$sample_dir),
                             edited(NULL), ignoreInit = TRUE)
         shiny::observeEvent(input$reset, edited(NULL))
 
@@ -230,29 +242,35 @@ mod_template_server <- function(id, lang) {
             }
         }
 
-        actions <- c('blank', 'chromogen_blank', 'blank_sample', 'zero', 'ncc_wash', 'ncc_sample', 'ncc_standard',
-                     'qc', 'sample', 'empty')
+        actions <- c('standard', 'blank', 'chromogen_blank', 'blank_sample', 'zero', 'ncc_wash', 'ncc_sample',
+                     'ncc_standard', 'qc', 'sample', 'empty')
         shiny::observeEvent(input$edit, {
             e <- input$edit
             shiny::req(e$action %in% actions, length(e$wells) > 0)
             level <- suppressWarnings(as.integer(or(e$level, NA)))
-            # The level of a QC, the sample or the calibrator level of a no-capture control
-            limit <- switch(e$action, qc = qc_n(), ncc_standard = params()$levels, NA)
-            if (!is.na(limit)) shiny::req(!is.na(level), level >= 1, level <= limit)
+            # The level of a QC, the sample or the calibrator level of a no-capture control, the level of
+            # a standard (0: the levels in the order of filling), the replicates of a new sample
+            p <- params()
+            if (e$action == 'sample' && is.na(level)) level <- p$sample_reps
+            limit <- switch(e$action, qc = qc_n(), ncc_standard = , standard = p$levels,
+                            sample = length(layout()), NA)
+            if (!is.na(limit)) shiny::req(!is.na(level), level >= if (e$action == 'standard') 0 else 1, level <= limit)
             if (e$action == 'ncc_sample') shiny::req(!is.na(level), paste0('X', level) %in% layout())
-            set_layout(edit_layout(layout(), unlist(e$wells), e$action, by = params()$by, qc_level = level))
+            set_layout(edit_layout(layout(), unlist(e$wells), e$action, n.levels = p$levels, by = p$by,
+                                   qc_level = level, std_level = if (e$action == 'standard') level else 0,
+                                   sample_reps = if (e$action == 'sample') level else p$sample_reps,
+                                   sample_dir = p$sample_dir))
         })
 
         # The sample or the calibrator level of a no-capture control, chosen next to its button; the
         # choice is kept when the list is drawn again
-        level_select <- function(id, action, label, options) {
+        level_select <- function(id, action, label, options, values = sub('^[A-Z]+', '', options)) {
             selected <- shiny::isolate(input[[id]])
             shiny::tags$select(id = session$ns(id), class = 'form-select form-select-sm plate-level',
                                `data-level-for` = action, `aria-label` = label,
-                               lapply(options, function(o) {
-                                   shiny::tags$option(value = sub('^[A-Z]+', '', o), o,
-                                                      selected = if (identical(sub('^[A-Z]+', '', o), selected)) NA)
-                               }))
+                               Map(function(o, v) {
+                                   shiny::tags$option(value = v, o, selected = if (identical(v, selected)) NA)
+                               }, options, values, USE.NAMES = FALSE))
         }
         sample_codes <- shiny::reactive({
             codes <- unique(layout()[!is.na(layout()) & grepl('^X[0-9]+$', layout())])
@@ -266,6 +284,41 @@ mod_template_server <- function(id, lang) {
                                    `data-action` = 'ncc_sample', disabled = NA, shiny::icon('flask'), ' ',
                                    tr('template.edit_ncc_sample', lang)),
                 level_select('ncc_sample_level', 'ncc_sample', tr('data.type_ncc_sample', lang), codes)
+            )
+        })
+        # The replicates of a new sample, from the selected well to the right or down; the choice
+        # follows the replicates set on the left
+        sample_reps <- shiny::reactive(params()$sample_reps)
+        shown_reps <- NULL
+        output$sample_tool <- shiny::renderUI({
+            reps <- sample_reps()
+            n <- seq_len(max(12, reps))
+            # the choice is kept when the list is drawn again, until the replicates on the left change
+            kept <- suppressWarnings(as.integer(shiny::isolate(input$sample_level)))
+            selected <- if (identical(reps, shown_reps) && length(kept) == 1 && kept %in% n) kept else reps
+            shown_reps <<- reps
+            shiny::tagList(
+                shiny::tags$button(type = 'button', class = 'btn btn-sm btn-well-sample', `data-action` = 'sample',
+                                   disabled = NA, shiny::icon('flask'), ' ', tr('template.edit_sample', lang)),
+                shiny::tags$select(id = session$ns('sample_level'), class = 'form-select form-select-sm plate-level',
+                                   `data-level-for` = 'sample', `aria-label` = tr('template.sample_reps', lang),
+                                   lapply(n, function(k) {
+                                       shiny::tags$option(value = k, paste0('\u00d7', k),
+                                                          selected = if (k == selected) NA)
+                                   }))
+            )
+        })
+
+        # A standard level, or the whole series in the order of filling
+        output$standard_tool <- shiny::renderUI({
+            n <- params()$levels
+            shiny::tagList(
+                shiny::tags$button(type = 'button', class = 'btn btn-sm btn-well-standard',
+                                   `data-action` = 'standard', disabled = NA, shiny::icon('vials'), ' ',
+                                   tr('template.edit_standard', lang)),
+                level_select('standard_level', 'standard', tr('data.type_standard', lang),
+                             c(paste0('S', seq_len(n)), tr('template.edit_standard_series', lang, n = n)),
+                             c(as.character(seq_len(n)), '0'))
             )
         })
         output$ncc_standard_tool <- shiny::renderUI({
@@ -333,7 +386,9 @@ mod_template_server <- function(id, lang) {
             grid <- edited()
             n <- input$samples
             if (is.null(grid) || !is.numeric(n) || is.na(n) || n < 0 || count_samples(grid) == n) return()
-            resized <- tryCatch(resize_samples(grid, n, by = params()$by), error = function(e) {
+            p <- params()
+            resized <- tryCatch(resize_samples(grid, n, by = p$by, sample_reps = p$sample_reps,
+                                               sample_dir = p$sample_dir), error = function(e) {
                 shiny::showNotification(condition_text(e, lang), type = 'error')
                 NULL
             })

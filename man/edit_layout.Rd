@@ -11,7 +11,10 @@ edit_layout(
     "ncc_sample", "ncc_standard", "qc", "sample", "empty"),
   n.levels = 7,
   by = "column",
-  qc_level = 1
+  qc_level = 1,
+  std_level = 0,
+  sample_reps = 1,
+  sample_dir = "horizontal"
 )
 }
 \arguments{
@@ -30,16 +33,26 @@ edit_layout(
 \item{qc_level}{Level of the quality control (for \code{action = "qc"}), the
 number of the sample (\code{"ncc_sample"}) or of the calibrator level
 (\code{"ncc_standard"}).}
+
+\item{std_level}{Level of the standard (\code{action = "standard"}); \code{0} assigns
+the levels \code{S1...Sn} in the order of filling.}
+
+\item{sample_reps}{Replicates of the sample started by each selected well
+(\code{action = "sample"}).}
+
+\item{sample_dir}{Direction of the replicates: \code{"horizontal"} or \code{"vertical"}.}
 }
 \value{
 The edited matrix.
 }
 \description{
-Selected wells become standards (levels \code{S1...Sn} assigned in the order of
-filling and repeated as needed), blanks of a kind (\code{B}, \code{CB}, \code{BS}), zero
+Selected wells become standards (one level \code{Sk}, or levels \code{S1...Sn}
+assigned in the order of filling and repeated as needed), blanks of a kind (\code{B}, \code{CB}, \code{BS}), zero
 calibrators (\code{Z}), no-capture controls (\code{NCC-W}, \code{NCC-Xk} with sample \code{Xk},
 \code{NCC-Sk} with calibrator level \code{Sk}), quality controls of one level (\code{QC1},
-\code{QC2}, ...), samples or empty wells. Samples are then renumbered \code{X1...XN}
-in the order of filling, and the no-capture controls follow their sample.
+\code{QC2}, ...), samples (each selected well starts one, see
+\code{\link[=grow_samples]{grow_samples()}}) or empty wells. Samples are then renumbered
+\code{X1...XN} in the order of filling, and the no-capture controls follow their
+sample.
 }
 \keyword{internal}

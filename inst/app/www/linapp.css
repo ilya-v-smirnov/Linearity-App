@@ -207,22 +207,23 @@
     margin-bottom: 0.5rem;
 }
 
-/* The buttons of the well types in groups, each under its title */
+/* The buttons of the well types: one row per group, its title on the left */
 .plate-toolbar {
-    align-items: flex-start;
-    column-gap: 1.25rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
 }
-.plate-tool-group { display: flex; flex-direction: column; gap: 0.25rem; }
+.plate-tool-group { display: flex; align-items: center; gap: 0.5rem; }
 .plate-tool-title {
+    flex: 0 0 11rem;
     font-size: 0.75rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.03em;
     color: var(--bs-secondary-color);
 }
-.plate-tool-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.plate-tool-buttons { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .plate-tool-buttons .shiny-html-output { display: contents; }
-.plate-toolbar-actions { align-items: center; }
 
 /* The level of a QC, the sample or the calibrator level of a no-capture control, next to its button */
 .plate-toolbar .plate-level {

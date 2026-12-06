@@ -7,7 +7,10 @@
 renumber_samples(grid, by = "column")
 }
 \description{
-The no-capture controls with a sample (\code{NCC-Xk}) follow the number of
-their sample; those of a sample no longer on the layout are emptied.
+A sample is the set of wells with one code (\code{Xk}, or a temporary code
+\code{X.k} of a new sample); the samples are numbered \code{X1...XN} in the order of
+filling of their first well, so the replicates keep one code. The
+no-capture controls with a sample (\code{NCC-Xk}) follow the number of their
+sample; those of a sample no longer on the layout are emptied.
 }
 \keyword{internal}

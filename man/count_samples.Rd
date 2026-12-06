@@ -10,7 +10,7 @@ count_samples(grid)
 \item{grid}{Character matrix of well codes.}
 }
 \value{
-The number of sample wells.
+The number of samples (the replicates of a sample count once).
 }
 \description{
 Number of Samples on a Layout

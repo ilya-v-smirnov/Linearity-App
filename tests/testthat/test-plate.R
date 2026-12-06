@@ -61,7 +61,7 @@ test_that('plate template can be filled in and read back in any language', {
     for (lang in supported_languages()) {
         path <- tempfile(fileext = '.xlsx')
         make_plate_template(path, start = 32, step = 2, n.levels = 6, n.standard = 2,
-                            n.sample = 3, sample_reps = 2, lang = lang)
+                            n.sample = 3, sample_reps = 2, lang = lang, sample_dir = 'vertical')
         sheets <- readxl::excel_sheets(path)
         expect_true(tr('plate.sheet_layout', lang) %in% sheets)
 
@@ -413,4 +413,69 @@ test_that('a plate workbook with no-capture controls is read with the sample and
     expect_equal(r$background$roles, 'zero')
     expect_equal(nrow(r$result), 3)
     expect_length(attr(data, 'problems'), 0)
+})
+
+test_that('the replicates of a sample stand side by side, horizontally or vertically', {
+    codes <- LinearityApp:::plate_layout_codes
+    h <- codes(96, 7, 2, 10, 2)
+    expect_equal(unname(h['A', 3:6]), c('X1', 'X1', 'X9', 'X9'))
+    expect_equal(unname(h['H', 3:4]), c('X8', 'X8'))
+    expect_equal(LinearityApp:::count_samples(h), 10)
+    v <- codes(96, 7, 2, 10, 2, sample_dir = 'vertical')
+    expect_equal(unname(v[1:4, 3]), c('X1', 'X1', 'X2', 'X2'))
+    expect_equal(unname(v[1:4, 5]), c('X9', 'X9', 'X10', 'X10'))
+    by_row <- codes(96, 7, 2, 10, 2, by = 'row')
+    expect_equal(unname(by_row['C', 1:4]), c('X1', 'X1', 'X2', 'X2'))
+    expect_equal(unname(by_row['D', 1:2]), c('X7', 'X7'))
+    after <- codes(96, 7, 2, 10, 2, standards = 'after')
+    expect_equal(unname(after['A', 1:6]), c('X1', 'X1', 'X9', 'X9', 'S1', 'S1'))
+    # a pair never wraps over the edge of the plate: 3 series leave 9 columns, 4 pairs per row
+    odd <- codes(96, 7, 3, 32, 2)
+    expect_true(all(is.na(odd[, 12])))
+    expect_error(codes(96, 7, 3, 33, 2), 'does not fit')
+    expect_error(codes(96, 7, 2, 10, 0), 'non-negative')
+    expect_error(codes(96, 7, 2, 10, 2, sample_dir = 'diagonal'))
+})
+
+test_that('samples grow from the selected wells and keep their replicates when renumbered', {
+    grid <- LinearityApp:::plate_layout_codes(96, 7, 2, 10, 2)          # X1...X10 in C3:B6
+    edit <- function(g, wells, action, ...) LinearityApp:::edit_layout(g, wells, action, ...)
+    # each selected well starts a sample to the right; a well taken by an earlier sample starts none
+    smp <- edit(grid, c('A8', 'A9', 'A10', 'B8'), 'sample', sample_reps = 2)
+    expect_equal(unname(smp['A', 8:12]), c('X11', 'X11', 'X13', 'X13', NA))
+    expect_equal(unname(smp['B', 8:9]), c('X12', 'X12'))
+    expect_equal(LinearityApp:::count_samples(smp), 13)
+    # a sample stops at the edge of the plate and at a used well that is not selected
+    expect_equal(unname(edit(grid, 'A11', 'sample', sample_reps = 3)['A', 11:12]), c('X11', 'X11'))
+    stop <- edit(grid, 'A10', 'blank')
+    expect_equal(unname(edit(stop, 'A8', 'sample', sample_reps = 4)['A', 8:10]), c('X11', 'X11', 'B'))
+    expect_equal(unname(edit(stop, c('A8', 'A9'), 'sample', sample_reps = 1)['A', 8:9]), c('X11', 'X12'))
+    # vertically: down from the well
+    vert <- edit(grid, c('A8', 'D8'), 'sample', sample_reps = 3, sample_dir = 'vertical')
+    expect_equal(unname(vert[1:7, 8]), c(rep('X11', 3), rep('X12', 3), NA))
+    expect_equal(unname(edit(grid, 'G8', 'sample', sample_reps = 3, sample_dir = 'vertical')[7:8, 8]),
+                 c('X11', 'X11'))
+    # a sample removed: the others are renumbered with all their replicates, controls follow
+    grid <- edit(grid, 'A7', 'ncc_sample', qc_level = 3)
+    grid <- edit(grid, c('A3', 'A4'), 'empty')
+    expect_equal(unname(grid['C', 3:4]), c('X2', 'X2'))
+    expect_equal(unname(grid['A', 5:6]), c('X8', 'X8'))
+    expect_equal(grid[['A', 7]], 'NCC-X2')
+    # a calibrator of one level, or the series in the order of filling
+    expect_equal(unname(edit(grid, c('A8', 'B8'), 'standard', std_level = 3)[1:2, 8]), c('S3', 'S3'))
+    expect_equal(unname(edit(grid, c('A8', 'B8', 'C8'), 'standard', n.levels = 2)[1:3, 8]), c('S1', 'S2', 'S1'))
+})
+
+test_that('samples are added and removed with all their replicates', {
+    grid <- LinearityApp:::plate_layout_codes(96, 7, 2, 10, 2)
+    more <- LinearityApp:::resize_samples(grid, 12, sample_reps = 2)
+    expect_equal(unname(more['C', 5:6]), c('X11', 'X11'))
+    expect_equal(unname(more['D', 5:6]), c('X12', 'X12'))
+    less <- LinearityApp:::resize_samples(more, 9, sample_reps = 2)
+    expect_equal(LinearityApp:::count_samples(less), 9)
+    expect_true(all(is.na(less[2:4, 5:6])))
+    expect_equal(unname(less['A', 5:6]), c('X9', 'X9'))
+    vert <- LinearityApp:::resize_samples(grid, 11, sample_reps = 3, sample_dir = 'vertical')
+    expect_equal(unname(vert[3:5, 5]), c('X11', 'X11', 'X11'))
+    expect_error(LinearityApp:::resize_samples(grid, 60, sample_reps = 2), 'does not fit')
 })
