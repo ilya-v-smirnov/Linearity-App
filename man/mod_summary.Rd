@@ -29,7 +29,8 @@ and \code{warnings} (translated warnings of the samples).
 \description{
 The sidebar holds the additional columns of the data shown in the tables
 (only those that can be hidden, see \code{\link[=hideable_columns]{hideable_columns()}}; shown when there
-are some), the acceptance criteria of the samples and the download.
+are some), the rule of a sample set with one usable replicate, the acceptance
+criteria of the samples and the download.
 The main area shows only the analyses the design of the experiment allows
 (see \code{\link[=sample_design]{sample_design()}}), one table on a tab:
 \itemize{

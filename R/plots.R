@@ -145,11 +145,72 @@ plot_standard_curve <- function(result, xtitle = '', ytitle = '', show_original 
 }
 
 
+#' Residuals of the Standard Wells
+#'
+#' The residuals of the wells of the fit and those of the wells excluded by
+#' the user, against the same curve, on the scale of the fit (weighted for a
+#' weighted fit; the weight of an excluded well comes from its own signal, as
+#' for any point outside the fit). An excluded well without a residual (no
+#' positive signal on a log scale) is left out.
+#'
+#' @param result Output of [calculate()].
+#'
+#' @return A data.frame with `key`, `conc`, `y` (the residual shown) and
+#'   `excluded`.
+#' @keywords internal
+resid_points <- function(result) {
+    fit <- result$fit
+    weighted <- fit$weights != 'none'
+    used <- fit_residuals(fit)
+    keys <- if (is.null(fit$keys)) rep(NA_character_, nrow(used)) else fit$keys
+    out <- data.frame(key = keys, conc = used$conc, y = if (weighted) used$wresid else used$resid,
+                      excluded = rep(FALSE, nrow(used)))
+    ex <- result$exclusions
+    if (is.null(ex) || nrow(ex) == 0) return(out)
+    ok <- !is.na(ex$OD) & !is.na(ex$conc) & (!fit$log_scale | ex$OD > 0)
+    ex <- ex[ok, , drop = FALSE]
+    if (nrow(ex) == 0) return(out)
+    resid <- fit_scale(fit, ex$OD) - fit_scale(fit, curve_fun(fit, ex$conc))
+    if (weighted) resid <- sqrt(fit$weight_fun(ex$conc, ex$OD) / fit$w_scale) * resid
+    out <- rbind(out, data.frame(key = ex$key, conc = ex$conc, y = resid, excluded = rep(TRUE, nrow(ex))))
+    out[is.finite(out$y), , drop = FALSE]
+}
+
+
+#' Bias of the Back-Calculated Standard Wells
+#'
+#' The signed bias (%) of every well of the fit with a back-calculated
+#' concentration and of every well excluded by the user, back-calculated
+#' through the same curve. A well without a back-calculated concentration is
+#' left out.
+#'
+#' @param result Output of [calculate()].
+#'
+#' @return A data.frame with `key`, `conc`, `bias` and `excluded`.
+#' @keywords internal
+bias_points <- function(result) {
+    fit <- result$fit
+    bc <- back_calculate(fit)
+    out <- data.frame(key = bc$key, conc = bc$conc, bias = bc$recovery - 100, excluded = rep(FALSE, nrow(bc)))
+    ex <- result$exclusions
+    if (!is.null(ex) && nrow(ex) > 0) {
+        ex <- ex[!is.na(ex$OD) & !is.na(ex$conc) & (!fit$log_scale | ex$OD > 0), , drop = FALSE]
+        if (nrow(ex) > 0) {
+            calc <- inverse_fun(fit, ex$OD)
+            out <- rbind(out, data.frame(key = ex$key, conc = ex$conc, bias = 100 * calc / ex$conc - 100,
+                                         excluded = rep(TRUE, nrow(ex))))
+        }
+    }
+    out[!is.na(out$bias) & is.finite(out$bias), , drop = FALSE]
+}
+
+
 #' Plot Residuals vs. Concentration
 #'
 #' Residuals are on the scale of the fit; weighted residuals are shown for
-#' weighted fits. The concentration axis is the same as on the standard curve
-#' (see [plot_standard_curve()]).
+#' weighted fits. The wells excluded by the user are red crosses, as on the
+#' standard curve (see [resid_points()]). The concentration axis is the same
+#' as on the standard curve (see [plot_standard_curve()]).
 #'
 #' @param result Output of [calculate()].
 #' @param xtitle Title of the concentration axis.
@@ -160,9 +221,10 @@ plot_standard_curve <- function(result, xtitle = '', ytitle = '', show_original 
 plot_fitted_resid <- function(result, xtitle = '', lang = 'en') {
     fit <- result$fit
     axis <- conc_axis(result)
-    data <- fit_residuals(fit)
+    points <- resid_points(result)
+    data <- points[!points$excluded, , drop = FALSE]
+    excluded <- points[points$excluded, , drop = FALSE]
     weighted <- fit$weights != 'none'
-    data$y <- if (weighted) data$wresid else data$resid
 
     plot <-
         ggplot2::ggplot(data, ggplot2::aes(.data$conc, .data$y)) +
@@ -175,6 +237,10 @@ plot_fitted_resid <- function(result, xtitle = '', lang = 'en') {
     if (length(unique(data$conc)) > 3) {
         plot <- plot + ggplot2::geom_smooth(method = 'loess', formula = y ~ x, color = 'blue',
                                             se = FALSE, span = 2, linewidth = 0.75)
+    }
+    # The wells excluded by the user, as on the standard curve; they take no part in the smooth line
+    if (nrow(excluded) > 0) {
+        plot <- plot + ggplot2::geom_point(data = excluded, shape = 4, size = 3, stroke = 1.2, colour = 'red')
     }
     if (axis$log) {
         plot <- plot + ggplot2::scale_x_log10(breaks = axis$breaks, labels = as.character(axis$breaks),
@@ -190,7 +256,9 @@ plot_fitted_resid <- function(result, xtitle = '', lang = 'en') {
 #'
 #' Where the curve over- or underestimates: the signed bias (%) of every
 #' well of the fit with a back-calculated concentration (grey points, circled
-#' in red beyond the limit of their level), the mean bias of each level
+#' in red beyond the limit of their level; the wells excluded by the user,
+#' back-calculated through the curve, as red crosses, see [bias_points()]),
+#' the mean bias of each level
 #' (diamonds: green when the level is accepted, red when its mean bias exceeds
 #' the limit, white with a red outline when it is rejected for another reason;
 #' "CV" above a rejected level whose CV exceeds the limit) and the limits
@@ -210,9 +278,10 @@ plot_fitted_resid <- function(result, xtitle = '', lang = 'en') {
 #'   says the bias is unavailable.
 #' @keywords internal
 plot_bias <- function(result, xtitle = '', lang = 'en') {
-    bc <- back_calculate(result$fit)
-    wells <- data.frame(conc = bc$conc, bias = bc$recovery - 100)
-    wells <- wells[!is.na(wells$bias), , drop = FALSE]
+    points <- bias_points(result)
+    wells <- points[!points$excluded, c('conc', 'bias'), drop = FALSE]
+    excluded <- points[points$excluded, , drop = FALSE]
+    rownames(wells) <- NULL
     if (nrow(wells) == 0) {
         return(ggplot2::ggplot() +
                ggplot2::annotate('text', x = 0, y = 0, label = tr('plot.bias_unavailable', lang),
@@ -257,6 +326,12 @@ plot_bias <- function(result, xtitle = '', lang = 'en') {
         ggplot2::scale_colour_manual(values = c(pass = 'black', fail = 'black', other = '#c62828'), guide = 'none') +
         ggplot2::labs(x = xtitle, y = tr('plot.bias', lang)) +
         lin_theme()
+    # The wells excluded by the user, back-calculated through the curve, as on the standard curve; they take
+    # no part in the means of the levels
+    if (nrow(excluded) > 0) {
+        plot <- plot + ggplot2::geom_point(data = excluded, ggplot2::aes(.data$conc, .data$bias), shape = 4,
+                                           size = 3, stroke = 1.2, colour = 'red')
+    }
     if (axis$log) {
         plot <- plot + ggplot2::scale_x_log10(breaks = axis$breaks, labels = as.character(axis$breaks),
                                               limits = axis$range)

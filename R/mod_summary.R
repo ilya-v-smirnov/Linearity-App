@@ -2,7 +2,8 @@
 #'
 #' The sidebar holds the additional columns of the data shown in the tables
 #' (only those that can be hidden, see [hideable_columns()]; shown when there
-#' are some), the acceptance criteria of the samples and the download.
+#' are some), the rule of a sample set with one usable replicate, the acceptance
+#' criteria of the samples and the download.
 #' The main area shows only the analyses the design of the experiment allows
 #' (see [sample_design()]), one table on a tab:
 #' * the samples (`conc`, the sample result), with a sub-tab for the technical
@@ -79,6 +80,7 @@ mod_summary_ui <- function(id, lang) {
                           shiny::checkboxGroupInput(ns('columns'), NULL, choices = character(0)),
                           shiny::uiOutput(ns('columns_fixed')))
         ),
+        mod_single_replicate_ui('criteria', lang),
         mod_criteria_ui('criteria', lang, 'samples'),
         sidebar_group(
             t('results.export'), 'file-excel',

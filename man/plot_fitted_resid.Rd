@@ -18,7 +18,8 @@ A ggplot2 object.
 }
 \description{
 Residuals are on the scale of the fit; weighted residuals are shown for
-weighted fits. The concentration axis is the same as on the standard curve
-(see \code{\link[=plot_standard_curve]{plot_standard_curve()}}).
+weighted fits. The wells excluded by the user are red crosses, as on the
+standard curve (see \code{\link[=resid_points]{resid_points()}}). The concentration axis is the same
+as on the standard curve (see \code{\link[=plot_standard_curve]{plot_standard_curve()}}).
 }
 \keyword{internal}

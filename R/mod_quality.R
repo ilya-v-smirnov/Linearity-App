@@ -574,7 +574,9 @@ criteria_fields <- function() {
 #' The criteria of each part come from a preset (see [criteria_presets()]):
 #' the fixed presets show their values, the custom one shows inputs starting
 #' from the values of ICH M10. The preset of the samples follows the one
-#' chosen for the standards and can then be changed on its own.
+#' chosen for the standards and can then be changed on its own. The rule of
+#' a sample set with one usable replicate has a group of its own
+#' (`mod_single_replicate_ui()`), read by the same server.
 #'
 #' @param id Module id.
 #' @param lang Language code.
@@ -666,10 +668,19 @@ mod_criteria_ui <- function(id, lang, part = c('standards', 'samples')) {
                 shiny::div(class = 'crit-subtitle', t('crit.group_qc')), rows('qc'),
                 shiny::div(class = 'crit-subtitle', t('crit.group_dilution')), rows('dilution')
             )
-        }),
-        # A decision of the method, whatever the preset of the limits
-        shiny::radioButtons(ns('single_replicate'), with_tooltip(t('crit.single_replicate'),
-                                                                 t('crit.single_replicate_help')),
+        })
+    )
+}
+
+#' @rdname mod_criteria
+mod_single_replicate_ui <- function(id, lang) {
+    # The rule of a sample set with one usable replicate: a decision of the method, whatever the preset of
+    # the limits, in a group of its own of the result summary; read by the server of the same id
+    ns <- shiny::NS(id)
+    t <- function(key) tr(key, lang)
+    sidebar_group(
+        with_tooltip(t('crit.single_replicate'), t('crit.single_replicate_help')), 'user-check',
+        shiny::radioButtons(ns('single_replicate'), NULL,
                             choices = stats::setNames(single_replicate_rules(),
                                                       vapply(paste0('crit.single_replicate_', single_replicate_rules()),
                                                              t, '')),
@@ -695,10 +706,8 @@ mod_criteria_server <- function(id, lang) {
             shiny::updateRadioButtons(session, 'replicate_loss', selected = 'documented')
             shiny::updateRadioButtons(session, 'edge_levels', selected = 'plan')
         })
-        shiny::observeEvent(input$reset_samples, {
-            reset('samples')
-            shiny::updateRadioButtons(session, 'single_replicate', selected = 'report')
-        })
+        # The rule of a set with one usable replicate has a group of its own: the reset leaves it
+        shiny::observeEvent(input$reset_samples, reset('samples'))
         # The criteria of the samples follow the choice of the standards; they can be changed after it
         shiny::observeEvent(input$preset, {
             shiny::updateSelectInput(session, 'preset_samples', selected = input$preset)

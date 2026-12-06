@@ -3,10 +3,13 @@
 \name{mod_criteria}
 \alias{mod_criteria}
 \alias{mod_criteria_ui}
+\alias{mod_single_replicate_ui}
 \alias{mod_criteria_server}
 \title{Acceptance Criteria Module}
 \usage{
 mod_criteria_ui(id, lang, part = c("standards", "samples"))
+
+mod_single_replicate_ui(id, lang)
 
 mod_criteria_server(id, lang)
 }
@@ -29,6 +32,8 @@ in different steps (\code{part = "standards"} in the standard curve step,
 The criteria of each part come from a preset (see \code{\link[=criteria_presets]{criteria_presets()}}):
 the fixed presets show their values, the custom one shows inputs starting
 from the values of ICH M10. The preset of the samples follows the one
-chosen for the standards and can then be changed on its own.
+chosen for the standards and can then be changed on its own. The rule of
+a sample set with one usable replicate has a group of its own
+(\code{mod_single_replicate_ui()}), read by the same server.
 }
 \keyword{internal}

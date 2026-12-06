@@ -837,6 +837,53 @@ test_that('standard points are excluded and restored by clicking on the curve', 
     })
 })
 
+test_that('standard points are excluded and restored by clicking on the residuals and on the bias', {
+    data <- shiny::reactive(check_assay(read_assay(sample_path('bca_plate.xlsx'))))
+    clicked_point <- NULL
+    local_mocked_bindings(nearPoints = function(df, ...) df[df$key == clicked_point, ], .package = 'shiny')
+    shiny::testServer(LinearityApp:::mod_curve_server,
+                      args = list(lang = 'en', data = data, rounding = rounding_3()), {
+        session$setInputs(model = 'QRM', weights = 'none', xtitle = 'x', xunits = '', ytitle = 'y')
+        clicked_point <<- 'B1'
+        session$setInputs(resid_click = list(x = 1, y = 1))
+        session$setInputs(reason_choice = 'pipetting', reason = '', confirm_exclude = 1)
+        expect_equal(session$returned$exclusions()$key, 'B1')
+        # the excluded well is a red cross on the residuals: a click restores it
+        session$setInputs(resid_click = list(x = 2, y = 2))
+        session$setInputs(confirm_restore = 1)
+        expect_equal(nrow(session$returned$exclusions()), 0)
+
+        session$setInputs(bias_click = list(x = 1, y = 1))
+        session$setInputs(reason_choice = 'outlier', reason = '', confirm_exclude = 2)
+        expect_equal(session$returned$exclusions()$key, 'B1')
+        session$setInputs(bias_click = list(x = 2, y = 2))
+        session$setInputs(confirm_restore = 2)
+        expect_equal(nrow(session$returned$exclusions()), 0)
+    })
+})
+
+test_that('a click on a row of the comparison of models chooses its model', {
+    data <- shiny::reactive(load_sample('griess'))
+    chosen <- NULL
+    local_mocked_bindings(updateRadioButtons = function(session, inputId, ..., selected = NULL) {
+        if (inputId == 'model') chosen <<- selected
+    }, .package = 'shiny')
+    shiny::testServer(LinearityApp:::mod_curve_server,
+                      args = list(lang = 'en', data = data, rounding = rounding_3()), {
+        session$setInputs(model = 'LRM', weights = 'none', xtitle = 'x', xunits = '', ytitle = 'y')
+        models <- comparison()$model
+        session$setInputs(compare_click = list(row = 2, nonce = 1))
+        expect_equal(chosen, models[2])
+        # a row beyond the table changes nothing
+        session$setInputs(compare_click = list(row = length(models) + 1, nonce = 2))
+        expect_equal(chosen, models[2])
+    })
+    ui <- as.character(LinearityApp:::mod_curve_ui('curve', 'en'))
+    expect_match(ui, 'class="click-table" data-input="curve-compare_click"', fixed = TRUE)
+    expect_match(ui, 'curve-resid_click', fixed = TRUE)
+    expect_match(ui, 'curve-bias_click', fixed = TRUE)
+})
+
 test_that('R2 is shown as an infographic and quantification moved to the result summary', {
     data <- shiny::reactive(load_sample('griess'))
     shiny::testServer(LinearityApp:::mod_curve_server,

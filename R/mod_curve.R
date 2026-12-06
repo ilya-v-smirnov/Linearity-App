@@ -519,12 +519,14 @@ mod_curve_ui <- function(id, lang) {
                     shiny::div(class = 'curve-panel',
                                shiny::plotOutput(ns('curve'), height = 'auto', click = ns('curve_click'))),
                     shiny::div(class = 'curve-panel',
-                               shiny::plotOutput(ns('resid'), height = 'auto'))
+                               shiny::plotOutput(ns('resid'), height = 'auto', click = ns('resid_click')))
                 ),
                 shiny::uiOutput(ns('curve_stats')),
                 shiny::h5(with_tooltip(t('curve.compare'), t('compare.note'))),
                 shiny::uiOutput(ns('compare_mark')),
-                shiny::tableOutput(ns('compare')),
+                # A click on a row chooses the model, as the buttons of the sidebar
+                shiny::div(class = 'click-table', `data-input` = ns('compare_click'),
+                           shiny::tableOutput(ns('compare'))),
                 shiny::uiOutput(ns('compare_note')),
                 shiny::uiOutput(ns('notes')),
                 shiny::uiOutput(ns('exclusions'))
@@ -546,7 +548,8 @@ mod_curve_ui <- function(id, lang) {
                                   shiny::tableOutput(ns('standards')),
                                   # Where the curve over- or underestimates, along the concentration
                                   shiny::h5(with_tooltip(t('quality.section_bias'), t('quality.bias_help'))),
-                                  shiny::div(class = 'bias-panel', shiny::plotOutput(ns('bias'), height = 'auto'))),
+                                  shiny::div(class = 'bias-panel',
+                                             shiny::plotOutput(ns('bias'), height = 'auto', click = ns('bias_click')))),
                        # Collapsed by default
                        shiny::tags$details(class = 'std-points',
                                            shiny::tags$summary(with_tooltip(t('quality.section_points'),
@@ -849,6 +852,14 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
                                       ns('compare'), row))
         })
 
+        # A click on a row of the comparison chooses its model in the sidebar (which shades the row)
+        shiny::observeEvent(input$compare_click, {
+            model <- comparison()$model[input$compare_click$row]
+            if (length(model) == 1 && !is.na(model) && model %in% calibration_models()) {
+                shiny::updateRadioButtons(session, 'model', selected = model)
+            }
+        })
+
         # Exclusion of standard points --------------------------------------
         point_text <- function(p) {
             t('curve.point', well = p$key, conc = signif(p$conc, 3), od = signif(p$OD, 3))
@@ -922,6 +933,14 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
             open_standard(shiny::nearPoints(standard_points(result()), input$curve_click, xvar = 'conc',
                                             yvar = 'OD', threshold = 10, maxpoints = 1))
         })
+        # The residuals and the bias of the wells: the well clicked, among those of the fit and those excluded
+        click_standard <- function(points, click, yvar) {
+            near <- shiny::nearPoints(points, click, xvar = 'conc', yvar = yvar, threshold = 10, maxpoints = 1)
+            pts <- standard_points(result())
+            open_standard(pts[pts$key %in% near$key, , drop = FALSE])
+        }
+        shiny::observeEvent(input$resid_click, click_standard(resid_points(result()), input$resid_click, 'y'))
+        shiny::observeEvent(input$bias_click, click_standard(bias_points(result()), input$bias_click, 'bias'))
         shiny::observeEvent(input$points_dblclick, {
             pts <- standard_points(result())
             open_standard(pts[pts$key %in% input$points_dblclick$key, , drop = FALSE])

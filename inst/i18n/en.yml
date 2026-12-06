@@ -156,7 +156,7 @@ curve:
   weights_help: "Weighting is usually not needed for the log–log models; for Linear, Quadratic, 4PL and 5PL use 1/y² or 1/y^θ when the scatter grows with the signal. θ is estimated from the scatter of the replicates on the scale of the model: of log10(OD) for the log–log models, where a constant CV gives nearly equal weights."
   compare: "Comparison of models"
   exclusions: "Excluded standard points"
-  click_hint: "Click a standard point on the curve to exclude it from the fit; click a red cross to restore it."
+  click_hint: "Click a standard point on the curve or on the residuals to exclude it from the fit; click a red cross to restore it. Click a row of the comparison of models to choose its model."
   exclude_title: "Exclude standard point"
   restore_title: "Restore standard point"
   point: "Point {well}: concentration {conc}, OD {od}"
@@ -215,7 +215,7 @@ compare:
   wells_differ: "The models use different wells, so their AIC and BIC are not comparable and no model is marked."
   dropped_log: "{models} leave out {wells}: OD <= blank has no logarithm."
   mark: "✓"
-  note: "All models are fitted to the same calibration wells, whichever model is chosen; the log–log models leave out wells with OD <= blank. AIC and BIC are on the OD scale and comparable between models that use the same wells; errors are those of back-calculated standards; lack of fit compares the residuals with the scatter of replicates. Levels passed: the standard levels accepted by the criteria with each model and its decision (✓ accepted, ⚠ accepted with the CV unavailable at too many levels, ✗ rejected); a monotonic interval applies to the chosen model only."
+  note: "All models are fitted to the same calibration wells, whichever model is chosen; the log–log models leave out wells with OD <= blank. AIC and BIC are on the OD scale and comparable between models that use the same wells; errors are those of back-calculated standards; lack of fit compares the residuals with the scatter of replicates. Levels passed: the standard levels accepted by the criteria with each model and its decision (✓ accepted, ⚠ accepted with the CV unavailable at too many levels, ✗ rejected); a monotonic interval applies to the chosen model only. Click a row to choose its model: the row of the chosen model is shaded."
 
 col:
   od_raw: "OD as measured"
@@ -558,7 +558,7 @@ quality:
   points_criteria: "Highlighted: a well whose own bias exceeds the limit of its level (column Limit above). A level is accepted by the bias of its mean and the CV of its replicates (table above): a highlighted well does not reject its level by itself, and the wells of a rejected level need not be highlighted."
   section_wells: "Wells deviating from the plan"
   section_bias: "Bias of the back-calculated standards"
-  bias_help: "Where the curve over- or underestimates the concentration. Grey points: the signed bias (back-calculated minus nominal, % of nominal) of each well of the fit, circled in red when it exceeds the limit of its level (as highlighted among the individual points). Diamonds: the mean bias of each level: green if the level is accepted, red if its mean bias exceeds the limit, white with a red outline if it is rejected for another reason (see the column Accepted); “CV” above a rejected level: the CV of its replicates exceeds the limit. Dashed lines: the allowed bias applied to each level, as in the standards table: wider at the boundary calibrators. Wells without a back-calculated concentration are not shown (see the wells deviating from the plan). A trend along the concentration points to a model that does not fit, e.g. near the plateau, where the residuals in OD are small."
+  bias_help: "Where the curve over- or underestimates the concentration. Grey points: the signed bias (back-calculated minus nominal, % of nominal) of each well of the fit, circled in red when it exceeds the limit of its level (as highlighted among the individual points). Diamonds: the mean bias of each level: green if the level is accepted, red if its mean bias exceeds the limit, white with a red outline if it is rejected for another reason (see the column Accepted); “CV” above a rejected level: the CV of its replicates exceeds the limit. Dashed lines: the allowed bias applied to each level, as in the standards table: wider at the boundary calibrators. Red crosses: the wells excluded by the user, back-calculated through the curve; they take no part in the means. Click a grey point to exclude its well from the fit, a red cross to restore it. Wells without a back-calculated concentration are not shown (see the wells deviating from the plan). A trend along the concentration points to a model that does not fit, e.g. near the plateau, where the residuals in OD are small."
   section_qc: "Quality controls"
   section_samples: "Samples (replicates)"
   section_dilution: "Dilution linearity"

@@ -983,6 +983,58 @@ test_that('criteria of the standards are in the curve step, those of the samples
     }
 })
 
+test_that('the rule of a set with one usable replicate has a group of its own before the criteria', {
+    summary <- as.character(LinearityApp:::mod_summary_ui('summary', 'en'))
+    at <- function(pattern) regexpr(pattern, summary, fixed = TRUE)[1]
+    expect_gt(at('id="criteria-single_replicate"'), at('id="summary-columns"'))
+    expect_lt(at('id="criteria-single_replicate"'), at(tr('crit.title_samples', 'en')))
+    expect_match(summary, tr('crit.single_replicate', 'en'), fixed = TRUE)
+    # read by the server of the criteria; the reset of the limits leaves it
+    shiny::testServer(LinearityApp:::mod_criteria_server, args = list(lang = 'en'), {
+        session$setInputs(single_replicate = 'withhold')
+        expect_equal(session$returned()$single_replicate, 'withhold')
+        updated <- NULL
+        local_mocked_bindings(updateRadioButtons = function(session, inputId, ...) updated <<- c(updated, inputId),
+                              .package = 'shiny')
+        session$setInputs(reset_samples = 1)
+        expect_false('single_replicate' %in% updated)
+    })
+})
+
+test_that('the excluded wells are placed on the residuals and the bias of the back-calculated standards', {
+    data <- run_data()
+    keys <- calculate(data, 'LRM')$standard_data$.key
+    r <- calculate(data, 'LRM', exclude = data.frame(key = keys[c(3, 4)], reason = 'test'))
+    fit <- r$fit
+    res <- LinearityApp:::resid_points(r)
+    expect_equal(sum(!res$excluded), length(fit$x))
+    expect_setequal(res$key[res$excluded], keys[c(3, 4)])
+    ex <- r$exclusions[match(res$key[res$excluded], r$exclusions$key), ]
+    expect_equal(res$y[res$excluded],
+                 LinearityApp:::fit_scale(fit, ex$OD) - LinearityApp:::fit_scale(fit, LinearityApp:::curve_fun(fit, ex$conc)))
+    bias <- LinearityApp:::bias_points(r)
+    expect_setequal(bias$key[bias$excluded], keys[c(3, 4)])
+    ex <- r$exclusions[match(bias$key[bias$excluded], r$exclusions$key), ]
+    expect_equal(bias$bias[bias$excluded], 100 * LinearityApp:::inverse_fun(fit, ex$OD) / ex$conc - 100)
+    # red crosses after the other layers; the wells of the fit and the means are unchanged
+    crosses <- function(p) {
+        last <- p$layers[[length(p$layers)]]
+        c(shape = last$aes_params$shape, colour = last$aes_params$colour, n = nrow(last$data))
+    }
+    expect_equal(crosses(LinearityApp:::plot_fitted_resid(r)), c(shape = '4', colour = 'red', n = '2'))
+    p <- LinearityApp:::plot_bias(r)
+    expect_equal(crosses(p), c(shape = '4', colour = 'red', n = '2'))
+    expect_equal(nrow(p$data), sum(!bias$excluded))
+    expect_length(LinearityApp:::plot_bias(calculate(data, 'LRM'))$layers, 8)
+
+    # a weighted fit: the weight of an excluded well comes from its own signal
+    w <- calculate(data, 'LRM', weights = '1/y', exclude = data.frame(key = keys[3], reason = 'test'))
+    res <- LinearityApp:::resid_points(w)
+    ex <- w$exclusions
+    raw <- LinearityApp:::fit_scale(w$fit, ex$OD) - LinearityApp:::fit_scale(w$fit, LinearityApp:::curve_fun(w$fit, ex$conc))
+    expect_equal(res$y[res$excluded], sqrt(w$fit$weight_fun(ex$conc, ex$OD) / w$fit$w_scale) * raw)
+})
+
 test_that('the grouping chosen by the user arranges the rows of the summary', {
     # A: two dilutions that agree; B: two dilutions that do not; one well each
     samples <- data.frame(name = c('A', 'A', 'B', 'B'), dilution = c(2, 4, 2, 4), od = c(0.4, 0.2, 0.4, 0.3))
