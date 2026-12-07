@@ -656,11 +656,15 @@ test_that('the equation of the model is written in the reports', {
         blocks <- LinearityApp:::report_blocks(type, date = '2026-11-21', title = 't', method = 'm',
                                                equation = LinearityApp:::model_equation_text(r$fit),
                                                model_table = get_coef_ci(r$fit), result_table = r$result)
-        i <- which(vapply(blocks, function(x) identical(x$label, 'Model equation:'), logical(1)))
+        expect_equal(report_values(blocks)[[tr('report.equation', 'en')]], 'log₁₀(OD) = a + b · log₁₀(C)')
+        # the last parameter, right before the coefficients
+        i <- which(vapply(blocks, function(x) {
+            identical(x$type, 'params') && tr('report.equation', 'en') %in% vapply(x$items, `[[`, '', 'label')
+        }, logical(1)))
         expect_length(i, 1)
-        expect_equal(blocks[[i]]$value, 'log₁₀(OD) = a + b · log₁₀(C)')
-        # right before the coefficients
+        expect_equal(blocks[[i]]$items[[length(blocks[[i]]$items)]]$label, tr('report.equation', 'en'))
         expect_equal(blocks[[i + 1]]$type, 'table')
+        expect_equal(blocks[[i + 1]]$align, 'center')
     }
 })
 

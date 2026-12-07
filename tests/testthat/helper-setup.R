@@ -31,3 +31,11 @@ synthetic_data <- function(f, conc = c(1, 2, 4, 8, 16, 32), sample_od = 0.5,
                    OD = sample_od + nc)
     )
 }
+
+# The labelled values of report blocks: the items of the parameter blocks and the single lines, named by label
+report_values <- function(blocks) {
+    items <- unlist(lapply(blocks, function(b) {
+        if (identical(b$type, 'params')) b$items else if (identical(b$type, 'line')) list(b)
+    }), recursive = FALSE)
+    stats::setNames(vapply(items, `[[`, '', 'value'), vapply(items, `[[`, '', 'label'))
+}

@@ -22,6 +22,7 @@ Imports:
     cowplot (>= 1.1.1),
     dplyr (>= 1.1.0),
     DT (>= 0.30),
+    flextable (>= 0.9.0),
     ggplot2 (>= 3.4.0),
     ggsignif (>= 0.6.0),
     minpack.lm (>= 1.2-1),

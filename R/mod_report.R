@@ -94,8 +94,9 @@ mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reacti
                           plate = text_input(input$plate),
                           method = tr(paste0('model.', curve$model()), lang),
                           scale = tr(scale_key(curve$model()), lang),
-                          weights = weight_labels(curve$weights(), lang),
-                          background = background_text(r$background, lang),
+                          # The weighting is stated only when the fit is weighted
+                          weights = if (!identical(curve$weights(), 'none')) weight_labels(curve$weights(), lang),
+                          background = r$background,
                           at_blank = blank_rule_text(r, lang),
                           exploration = exploration_text(r, lang),
                           equation = model_equation_text(r$fit),

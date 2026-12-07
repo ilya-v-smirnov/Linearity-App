@@ -3,27 +3,38 @@
 #' The report is a list of blocks; the same blocks are written to Word
 #' ([write_report()]) and shown as a preview in the app ([report_preview()]).
 #'
-#' * `short`: the standard curve (plots, model and its parameters), the
-#'   standard levels that deviate from the plan of the wells (when there are
-#'   any), the sample results and the means;
-#' * `detailed`: the analysis parameters, the standard curve with the
-#'   comparison of models, the excluded points and their effect on the
-#'   calibration, the full quality assessment (with the wells of all standard
-#'   levels against the plan when a level deviates from it), the results with
-#'   the quality controls and the means, and the warnings.
+#' * `short`: the background, the standard curve (plots, model and its
+#'   parameters, the standard wells excluded by the user), the standard levels
+#'   that deviate from the plan of the wells (when there are any), the sample
+#'   results and the means;
+#' * `detailed`: the analysis parameters, the background, the standard curve
+#'   with the comparison of models, the excluded points and their effect on
+#'   the calibration, the full quality assessment (with the wells of all
+#'   standard levels against the plan when a level deviates from it), the
+#'   results with the quality controls and the means, and the warnings.
 #'
 #' With excluded points, the model and its parameters are those of the
-#' calibration refitted without them, as accepted by the user; a line says so.
+#' calibration refitted without them, as accepted by the user; the detailed
+#' report says so in a line.
 #'
-#' The head of the report has the date, the title and, when given, the
-#' operator and the plate.
+#' The head of the report has the date and the title; the operator and the
+#' plate, when given, go to the page header (a `page_header` block).
+#'
+#' In the tables, the range status (`RS`), the value source (`VS`) and the
+#' inclusion (`Inc`) are written as compact codes (see [report_codes()]),
+#' explained in the legend under the last table of results.
 #'
 #' @inheritParams save_report
 #' @param type `"short"` or `"detailed"`.
 #'
-#' @return A list of blocks, each a list with `type` (`date`, `title`,
-#'   `heading`, `subheading`, `line`, `strong`, `text`, `list`, `plot`,
-#'   `table`) and its content.
+#' The parameters of a section (the background, the calibration) are a
+#' `params` block: a label and a value on each line, written as a table
+#' without lines so that the values are aligned under each other.
+#'
+#' @return A list of blocks, each a list with `type` (`page_header`, `date`,
+#'   `title`, `heading`, `subheading`, `params`, `line`, `strong`, `text`,
+#'   `legend`, `list`, `plot`, `table`) and its content; a `table` has an
+#'   `align` (`"left"`, or `"center"` for the coefficients of the model).
 #' @keywords internal
 report_blocks <- function(type = c('short', 'detailed'), date, title, method, scale = NULL, weights = NULL,
                           background = NULL, at_blank = NULL, equation = NULL,
@@ -35,37 +46,57 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
     t <- function(key) tr(key, lang)
     b <- function(type, ...) list(type = type, ...)
     has_rows <- function(x) !is.null(x) && nrow(x) > 0
-    table <- function(x, caption = NULL) if (has_rows(x)) list(b('table', data = x, caption = caption))
-    # The short column names of the tables of results, under the last of them
-    legend_text <- abbreviations_text(c(if (has_rows(result_table)) names(result_table),
-                                        if (type == 'detailed' && has_rows(qc_table)) names(qc_table),
-                                        if (has_rows(means_table)) names(means_table)), lang)
-    legend <- if (nzchar(legend_text)) list(b('text', text = legend_text))
+    table <- function(x, align = 'left') if (has_rows(x)) list(b('table', data = x, align = align))
+    line <- function(key, value) list(b('line', label = t(key), value = value))
+    # The lines of a section as one block of parameters
+    params <- function(...) {
+        lines <- c(...)
+        if (length(lines) > 0) {
+            list(b('params', items = lapply(lines, function(l) list(label = l$label, value = l$value))))
+        }
+    }
+
+    # The tables of results with compact codes; the legend explains the codes used
+    coded <- lapply(list(result = result_table, qc = qc_table, means = means_table,
+                         dilution = if (type == 'short') quality$tables$dilution),
+                    report_codes, lang = lang)
+    result_table <- coded$result$data
+    qc_table <- coded$qc$data
+    means_table <- coded$means$data
+    dilution_table <- coded$dilution$data
+    legend_parts <- c(list(coded$result), if (type == 'detailed') list(coded$qc), list(coded$means, coded$dilution))
+    legend_text <- report_legend(legend_parts, lang)
+    legend <- if (nzchar(legend_text)) list(b('legend', text = legend_text))
 
     given <- function(x) length(x) == 1 && !is.na(x) && nzchar(trimws(x))
-    head <- c(list(b('date', text = format(as.Date(date), '%d.%m.%Y')),
-                   b('title', text = if (is.null(title)) '' else title)),
-              if (given(operator)) list(b('line', label = t('report.operator_label'), value = trimws(operator))),
-              if (given(plate)) list(b('line', label = t('report.plate_label'), value = trimws(plate))))
-    method_lines <- c(list(b('line', label = t('report.method'), value = method)),
-                      if (!is.null(scale)) list(b('line', label = t('report.scale'), value = scale)),
-                      if (!is.null(weights)) list(b('line', label = t('report.weights'), value = weights)),
-                      if (!is.null(background)) list(b('line', label = t('report.background'), value = background)),
-                      if (!is.null(at_blank)) list(b('line', label = t('report.at_blank'), value = at_blank)),
-                      if (given(exploration)) list(b('line', label = t('report.exploration'), value = exploration)),
-                      if (has_rows(exclusions)) {
-                          list(b('text', text = tr('report.refit_note', lang, n = nrow(exclusions))))
-                      })
+    page_header <- c(if (given(operator)) list(list(label = t('report.operator_label'), value = trimws(operator))),
+                     if (given(plate)) list(list(label = t('report.plate_label'), value = trimws(plate))))
+    head <- c(if (length(page_header) > 0) list(b('page_header', items = page_header)),
+              list(b('date', text = format(as.Date(date), '%d.%m.%Y')),
+                   b('title', text = if (is.null(title)) '' else title)))
 
+    background_part <- if (!is.null(background) || !is.null(at_blank)) {
+        c(list(b('heading', text = t('report.section_background'))),
+          params(if (!is.null(background)) background_lines(background, lang, reasons = type == 'detailed'),
+                 if (!is.null(at_blank)) line('report.at_blank', at_blank)))
+    }
+    exploration_line <- if (given(exploration)) line('report.exploration', exploration)
     # The equation of the model, before its coefficients
-    equation_line <- if (given(equation)) list(b('line', label = t('report.equation'), value = equation))
+    equation_line <- if (given(equation)) line('report.equation', equation)
 
     if (type == 'short') {
+        excluded_keys <- if (has_rows(exclusions)) exclusions[[t('exclusion.key')]]
         return(c(head,
+                 background_part,
                  list(b('heading', text = t('report.section_curve')), b('plot')),
-                 method_lines,
-                 equation_line,
-                 table(model_table),
+                 params(line('report.method', method),
+                        if (!is.null(weights)) line('report.weights', weights),
+                        exploration_line,
+                        equation_line),
+                 table(model_table, align = 'center'),
+                 if (length(excluded_keys) > 0) {
+                     list(c(line('report.excluded_wells', paste(excluded_keys, collapse = ', '))[[1]], space = TRUE))
+                 },
                  # Only the levels that deviate from the plan, when there are any
                  if (has_rows(quality$tables$wells_deviating)) {
                      c(list(b('subheading', text = t('quality.section_wells'))), table(quality$tables$wells_deviating))
@@ -73,8 +104,18 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
                  list(b('heading', text = t('report.section_result'))), table(result_table),
                  if (has_rows(means_table)) c(list(b('heading', text = t('report.section_means'))),
                                               table(means_table)),
+                 if (has_rows(dilution_table)) c(list(b('heading', text = t('summary.dilution_table'))),
+                                                 table(dilution_table)),
                  legend))
     }
+
+    parameters <- c(params(line('report.method', method),
+                           if (!is.null(scale)) line('report.scale', scale),
+                           if (!is.null(weights)) line('report.weights', weights),
+                           exploration_line),
+                    if (has_rows(exclusions)) {
+                        list(b('text', text = tr('report.refit_note', lang, n = nrow(exclusions))))
+                    })
 
     quality_part <- NULL
     if (!is.null(quality)) {
@@ -94,11 +135,12 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
     }
 
     c(head,
-      list(b('heading', text = t('report.section_parameters'))), method_lines,
+      list(b('heading', text = t('report.section_parameters'))), parameters,
+      background_part,
       list(b('heading', text = t('report.section_curve')), b('plot'),
            b('subheading', text = t('curve.coefs'))),
-      equation_line,
-      table(model_table),
+      params(equation_line),
+      table(model_table, align = 'center'),
       if (has_rows(comparison)) {
           c(list(b('subheading', text = t('report.section_models'))), table(comparison),
             if (!is.null(attr(comparison, 'note'))) list(b('text', text = attr(comparison, 'note'))))
@@ -119,7 +161,241 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
 }
 
 
+#' Background in the Report
+#'
+#' The roles subtracted, the wells used, their mean OD and SD, and the wells
+#' excluded by the user from these roles.
+#'
+#' @param bg The `background` element of [calculate()] (see
+#'   [background_summary()]).
+#' @param lang Language code.
+#' @param reasons Whether the excluded wells are listed with their reasons.
+#'
+#' @return A list of `line` blocks.
+#' @keywords internal
+background_lines <- function(bg, lang = 'en', reasons = FALSE) {
+    line <- function(key, value) list(type = 'line', label = tr(key, lang), value = value)
+    if (length(bg$roles) == 0) return(list(line('report.bg_type', tr('bg.none_subtracted', lang))))
+    num <- function(x) if (is.na(x)) '\u2014' else sprintf('%.4f', x)
+    excluded <- bg$wells[bg$wells$excluded & bg$wells$role %in% bg$roles, , drop = FALSE]
+    c(list(line('report.bg_type', paste(role_labels(bg$roles, lang), collapse = ' + ')),
+           line('report.bg_used', paste0(bg$n, '/', bg$n_roles)),
+           line('report.bg_mean', if (isTRUE(bg$empty)) tr('bg.unavailable', lang) else {
+               paste0(num(bg$mean), ' (', num(bg$sd), ')')
+           })),
+      if (nrow(excluded) > 0) {
+          list(line('report.excluded_wells', if (reasons) excluded_text(bg) else paste(excluded$key, collapse = ', ')))
+      })
+}
+
+
+#' Compact Codes of the Report Tables
+#'
+#' The range status (`RS`), the value source (`VS`) and the inclusion
+#' (`Inc`) of the tables of results, shortened for the width of a page; in
+#' the precision of the replicates and the verdict on the dilutions, "No
+#' result" becomes a dash with the range status of the wells in RS codes
+#' (`"\u2013 (NS; A)"`) and "Not assessable" `"n/a"`. The codes are the same
+#' in every language; the legend explains them.
+#'
+#' @param table A table of results with the short column names (see
+#'   [abbreviate_columns()]) and the translated values (see
+#'   [localize_result()]), or `NULL`.
+#' @param lang Language code.
+#'
+#' @return `report_code_map()`: for each column, a named character vector:
+#'   the code of each key. `report_codes()`: a list with `data` (the table
+#'   with the codes) and `used` (for each column, the keys of the codes in
+#'   the table) and `columns` (the column names of the table).
+#' @keywords internal
+report_code_map <- function() {
+    list(RS = c(ok = 'OK', above = 'A', below = 'B', missing = 'M', no_solution = 'NS', od_le_nc = 'BL',
+                excluded = 'X', no_background = 'NB', no_range = 'NR', high_cv = 'HCV', nonlinear = 'DNL'),
+         VS = c(Interp = 'I', Extrap = 'E', Subst = 'S', None = '\u2013'),
+         Inc = c(inc_yes = 'Y', inc_no = 'N'),
+         status = c(no_result = '\u2013', not_assessable = 'n/a'))
+}
+
+#' @rdname report_code_map
+report_codes <- function(table, lang = 'en') {
+    if (is.null(table)) return(list(data = NULL, used = list(), columns = character(0)))
+    map <- report_code_map()
+    labels <- list(RS = vapply(names(map$RS), function(k) tr(paste0('flag.', k), lang), ''),
+                   VS = stats::setNames(names(map$VS), names(map$VS)),
+                   Inc = vapply(names(map$Inc), function(k) tr(paste0('value.', k), lang), ''))
+    used <- list()
+    # The precision of the replicates and the verdict on the dilutions
+    no_result <- tr('summary.no_result', lang)
+    not_assessable <- tr('value.not_assessable', lang)
+    rs_keys <- stats::setNames(names(labels$RS), labels$RS)
+    for (col in intersect(c(tr('col.precision', lang), tr('col.pass', lang)), names(table))) {
+        table[[col]] <- vapply(as.character(table[[col]]), function(v) {
+            if (is.na(v)) return(NA_character_)
+            if (v == not_assessable) {
+                used$status <<- unique(c(used$status, 'not_assessable'))
+                return(map$status[['not_assessable']])
+            }
+            if (!startsWith(v, no_result)) return(v)
+            used$status <<- unique(c(used$status, 'no_result'))
+            reason <- sub('^[(](.*)[)]$', '\\1', trimws(substring(v, nchar(no_result) + 1)))
+            if (!nzchar(reason)) return(map$status[['no_result']])
+            parts <- strsplit(reason, '; ', fixed = TRUE)[[1]]
+            k <- rs_keys[parts]
+            used$RS <<- unique(c(used$RS, k[!is.na(k)]))
+            paste0(map$status[['no_result']], ' (', paste(ifelse(is.na(k), parts, map$RS[k]), collapse = '; '), ')')
+        }, '', USE.NAMES = FALSE)
+    }
+    for (col in intersect(setdiff(names(map), 'status'), names(table))) {
+        keys <- stats::setNames(names(labels[[col]]), labels[[col]])
+        values <- as.character(table[[col]])
+        table[[col]] <- vapply(values, function(v) {
+            if (is.na(v)) return(NA_character_)
+            parts <- strsplit(v, '; ', fixed = TRUE)[[1]]
+            k <- keys[parts]
+            used[[col]] <<- unique(c(used[[col]], k[!is.na(k)]))
+            paste(ifelse(is.na(k), parts, map[[col]][k]), collapse = '; ')
+        }, '', USE.NAMES = FALSE)
+    }
+    list(data = table, used = used, columns = names(table))
+}
+
+
+#' Legend of the Report Tables
+#'
+#' The short column names of the tables (see [abbreviations_table()]); the
+#' columns with compact codes list the codes used, in their order in
+#' [report_code_map()].
+#'
+#' @param parts Outputs of [report_codes()] of the tables under the legend.
+#' @param lang Language code.
+#'
+#' @return One string, empty for none.
+#' @keywords internal
+report_legend <- function(parts, lang = 'en') {
+    columns <- unique(unlist(lapply(parts, `[[`, 'columns')))
+    legend <- abbreviations_table(columns, lang)
+    if (is.null(legend)) legend <- data.frame(character(0), character(0))
+    map <- report_code_map()
+    meaning <- function(col, key) {
+        switch(col, RS = tr(paste0('flag.', key), lang), VS = tr(paste0('abbr.vs_', tolower(key)), lang),
+               Inc = tr(paste0('value.', key), lang))
+    }
+    terms <- legend[[2]]
+    for (col in intersect(c('RS', 'VS', 'Inc'), legend[[1]])) {
+        i <- match(col, legend[[1]])
+        if (col == 'VS') terms[i] <- tr('abbr.term_VS_report', lang)
+        used <- unique(unlist(lapply(parts, function(p) p$used[[col]])))
+        keys <- setdiff(names(map[[col]])[names(map[[col]]) %in% used], 'ok')
+        if (length(keys) > 0) {
+            # The dash of "no estimate" is quoted, not to be read as the separator
+            shown <- ifelse(map[[col]][keys] == '\u2013', tr('abbr.code_dash', lang), map[[col]][keys])
+            codes <- paste(shown, vapply(keys, function(k) meaning(col, k), ''), sep = ' \u2013 ')
+            terms[i] <- paste0(terms[i], ' (', paste(codes, collapse = ', '), ')')
+        }
+    }
+    status <- unique(unlist(lapply(parts, function(p) p$used$status)))
+    status <- names(map$status)[names(map$status) %in% status]
+    terms <- c(paste(legend[[1]], terms, sep = ' \u2013 '),
+               vapply(status, function(k) tr(paste0('abbr.code_', k), lang), '', USE.NAMES = FALSE))
+    paste0(tr('abbr.title', lang), ': ', paste(terms, collapse = '; '), '.')
+}
+
+
+#' Numbers of a Report Table as Text
+#'
+#' Each value with its own digits, without the trailing zeros that a common
+#' format of the column would add (1540 rather than 1540.0); `NA` is empty.
+#'
+#' @param data A data.frame.
+#'
+#' @return The data.frame with character columns.
+#' @keywords internal
+report_table_text <- function(data) {
+    data[] <- lapply(data, function(x) {
+        if (is.numeric(x)) {
+            vapply(x, function(v) {
+                if (is.na(v)) '' else format(v, digits = 15, scientific = FALSE, drop0trailing = TRUE, trim = TRUE)
+            }, '')
+        } else {
+            x <- as.character(x)
+            ifelse(is.na(x), '', x)
+        }
+    })
+    data
+}
+
+
+#' A Report Table for Word
+#'
+#' Aptos Narrow; the header in bold; thin lines above and under the header
+#' and under the last row; alternate rows of values on a light grey
+#' background; numbers aligned to the right. The header is repeated on each
+#' page, and a row is not split between pages.
+#'
+#' @param data A data.frame.
+#'
+#' @return A flextable.
+#' @keywords internal
+report_flextable <- function(data) {
+    # Numbers, also those given as text (the tables of the samples are formatted before), to the right
+    numbers <- which(vapply(data, function(x) {
+        if (is.numeric(x)) return(TRUE)
+        x <- trimws(as.character(x))
+        x <- x[!is.na(x) & nzchar(x)]
+        length(x) > 0 && !anyNA(suppressWarnings(as.numeric(x)))
+    }, TRUE))
+    data <- report_table_text(data)
+    thin <- officer::fp_border(width = 0.5, color = 'black')
+    ft <- flextable::flextable(data)
+    ft <- flextable::border_remove(ft)
+    ft <- flextable::font(ft, fontname = 'Aptos Narrow', part = 'all')
+    ft <- flextable::fontsize(ft, size = 10, part = 'all')
+    ft <- flextable::bold(ft, bold = FALSE, part = 'body')
+    ft <- flextable::bold(ft, bold = TRUE, part = 'header')
+    ft <- flextable::align(ft, align = 'left', part = 'all')
+    if (length(numbers) > 0) ft <- flextable::align(ft, j = numbers, align = 'right', part = 'all')
+    ft <- flextable::padding(ft, padding.top = 1, padding.bottom = 1, padding.left = 3, padding.right = 3,
+                             part = 'all')
+    ft <- flextable::hline_top(ft, border = thin, part = 'header')
+    ft <- flextable::hline_bottom(ft, border = thin, part = 'header')
+    ft <- flextable::hline_bottom(ft, border = thin, part = 'body')
+    if (nrow(data) > 1) ft <- flextable::bg(ft, i = seq(2, nrow(data), by = 2), bg = '#F2F2F2', part = 'body')
+    # A row is not split between two pages
+    flextable::set_table_properties(ft, layout = 'autofit', opts_word = list(split = FALSE))
+}
+
+
+#' Parameters of a Report Section for Word
+#'
+#' The labels in one column and the values, in bold, in the other: a table
+#' without lines, so that the values are aligned under each other and a
+#' long value wraps within its column.
+#'
+#' @param items The `items` of a `params` block (see [report_blocks()]).
+#'
+#' @return A flextable.
+#' @keywords internal
+report_params_flextable <- function(items) {
+    data <- data.frame(label = vapply(items, `[[`, '', 'label'), value = vapply(items, `[[`, '', 'value'))
+    ft <- flextable::flextable(data)
+    ft <- flextable::delete_part(ft, part = 'header')
+    ft <- flextable::border_remove(ft)
+    ft <- flextable::font(ft, fontname = 'Aptos', part = 'all')
+    ft <- flextable::fontsize(ft, size = 11, part = 'all')
+    ft <- flextable::bold(ft, j = 1, bold = FALSE)
+    ft <- flextable::bold(ft, j = 2, bold = TRUE)
+    ft <- flextable::align(ft, align = 'left', part = 'all')
+    ft <- flextable::valign(ft, valign = 'top', part = 'all')
+    ft <- flextable::padding(ft, padding.top = 1, padding.bottom = 1, padding.left = 0, padding.right = 8)
+    flextable::set_table_properties(ft, layout = 'autofit')
+}
+
+
 #' Write the Report to Word
+#'
+#' An A4 page with margins of 2 cm (top), 2.5 cm (bottom) and 1.5 cm (left and
+#' right); the text in Aptos, the tables in Aptos Narrow (see
+#' [report_flextable()]); the operator and the plate in the page header.
 #'
 #' @param blocks Output of [report_blocks()].
 #' @param file Output `.docx` path.
@@ -128,20 +404,46 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
 #' @return The path, invisibly.
 #' @keywords internal
 write_report <- function(blocks, file, plot) {
-    font <- function(size, ...) officer::fp_text(font.size = size, font.family = 'Calibri', ...)
+    font <- function(size, ...) officer::fp_text(font.size = size, font.family = 'Aptos', ...)
     styles <- list(
-        date = list(text = font(11, underlined = TRUE), par = officer::fp_par(padding.bottom = 15)),
-        title = list(text = font(13, bold = TRUE),
-                     par = officer::fp_par(text.align = 'center', padding.bottom = 10, padding.top = 10)),
-        heading = list(text = font(12, bold = TRUE), par = officer::fp_par(padding.bottom = 8, padding.top = 14)),
+        date = list(text = font(11, underlined = TRUE), par = officer::fp_par(padding.bottom = 10)),
+        title = list(text = font(12, bold = TRUE),
+                     par = officer::fp_par(text.align = 'center', padding.bottom = 8, padding.top = 8)),
+        heading = list(text = font(11, bold = TRUE),
+                       par = officer::fp_par(padding.bottom = 4, padding.top = 12, keep_with_next = TRUE)),
         subheading = list(text = font(11, bold = TRUE, italic = TRUE),
-                          par = officer::fp_par(padding.bottom = 6, padding.top = 8))
+                          par = officer::fp_par(padding.bottom = 4, padding.top = 8, keep_with_next = TRUE))
     )
-    norm_text <- font(12)
-    bold_text <- font(12, bold = TRUE)
+    norm_text <- font(11)
+    bold_text <- font(11, bold = TRUE)
+    small_text <- font(10)
+    plain <- officer::fp_par(padding.bottom = 2)
+    # A line right under a table
+    spaced <- officer::fp_par(padding.top = 6, padding.bottom = 2)
+    # The empty line before a table stays with it
+    before_table <- officer::fp_par(padding.bottom = 2, keep_with_next = TRUE)
     styled <- function(style, text) {
         officer::fpar(officer::ftext(text, styles[[style]]$text), fp_p = styles[[style]]$par)
     }
+    cm <- function(x) x / 2.54
+
+    # The operator and the plate in the page header, on one line
+    header_items <- unlist(lapply(Filter(function(b) b$type == 'page_header', blocks), `[[`, 'items'),
+                           recursive = FALSE)
+    header <- if (length(header_items) > 0) {
+        runs <- unlist(lapply(seq_along(header_items), function(i) {
+            item <- header_items[[i]]
+            c(if (i > 1) list(officer::ftext('    ', small_text)),
+              list(officer::ftext(item$label, small_text), officer::ftext(item$value, font(10, bold = TRUE))))
+        }), recursive = FALSE)
+        officer::block_list(do.call(officer::fpar, c(runs, list(fp_p = officer::fp_par(text.align = 'right')))))
+    }
+    section <- officer::prop_section(
+        page_size = officer::page_size(orient = 'portrait', width = cm(21), height = cm(29.7)),
+        page_margins = officer::page_mar(top = cm(2), bottom = cm(2.5), left = cm(1.5), right = cm(1.5),
+                                         header = cm(1.25), footer = cm(1.25), gutter = 0),
+        header_default = header,
+        type = 'continuous')
 
     report <- officer::read_docx()
     for (block in blocks) {
@@ -158,17 +460,24 @@ write_report <- function(blocks, file, plot) {
                 officer::body_add_fpar(report, do.call(officer::fpar, c(runs, list(fp_p = styles$title$par))))
             },
             line = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$label, norm_text),
-                                                                officer::ftext(block$value, bold_text))),
-            strong = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$text, bold_text))),
-            text = officer::body_add_par(report, block$text, style = 'Normal'),
-            list = Reduce(function(r, item) officer::body_add_par(r, paste('-', item), style = 'Normal'),
-                          block$items, report),
-            plot = officer::body_add_gg(report, plot, width = 6.5, height = 3),
-            table = officer::body_add_table(officer::body_add_par(report, '', style = 'Normal'),
-                                            block$data, style = 'table_template'),
+                                                                officer::ftext(block$value, bold_text),
+                                                                fp_p = if (isTRUE(block$space)) spaced else plain)),
+            strong = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$text, bold_text), fp_p = plain)),
+            text = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$text, norm_text), fp_p = plain)),
+            legend = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$text, small_text),
+                                                                  fp_p = officer::fp_par(padding.top = 6))),
+            list = Reduce(function(r, item) {
+                officer::body_add_fpar(r, officer::fpar(officer::ftext(paste('-', item), norm_text), fp_p = plain))
+            }, block$items, report),
+            plot = officer::body_add_gg(report, plot, width = 7, height = 3.2),
+            params = flextable::body_add_flextable(report, report_params_flextable(block$items), align = 'left'),
+            table = flextable::body_add_flextable(officer::body_add_fpar(report, officer::fpar(fp_p = before_table)),
+                                                  report_flextable(block$data),
+                                                  align = if (is.null(block$align)) 'left' else block$align),
             report
         )
     }
+    report <- officer::body_set_default_section(report, section)
     print(report, target = file)
     invisible(file)
 }
@@ -204,17 +513,25 @@ report_preview <- function(blocks, plot_output, lang = 'en', max_rows = 8) {
     }
     parts <- lapply(blocks, function(block) {
         switch(block$type,
+               page_header = shiny::div(class = 'report-page-header', lapply(block$items, function(item) {
+                   shiny::span(item$label, shiny::strong(item$value))
+               })),
                date = shiny::p(class = 'report-date', block$text),
                title = shiny::div(class = 'report-title',
                                   lapply(strsplit(block$text, '\r?\n')[[1]], shiny::div)),
                heading = shiny::div(class = 'report-heading', block$text),
                subheading = shiny::div(class = 'report-subheading', block$text),
+               params = shiny::tags$table(class = 'report-params', lapply(block$items, function(item) {
+                   shiny::tags$tr(shiny::tags$td(item$label), shiny::tags$td(shiny::strong(item$value)))
+               })),
                line = shiny::p(block$label, shiny::strong(block$value)),
                strong = shiny::p(shiny::strong(block$text)),
                text = shiny::p(block$text),
+               legend = shiny::p(class = 'report-legend', block$text),
                list = shiny::tags$ul(lapply(block$items, shiny::tags$li)),
                plot = plot_output,
-               table = html_table(block$data),
+               table = shiny::div(class = if (identical(block$align, 'center')) 'report-center',
+                                  html_table(block$data)),
                NULL)
     })
     shiny::div(class = 'report-page', parts)
@@ -226,13 +543,14 @@ report_preview <- function(blocks, plot_output, lang = 'en', max_rows = 8) {
 #' @param file Output `.docx` path.
 #' @param date Analysis date (`"YYYY-MM-DD"`).
 #' @param title Experiment title; it may have several lines.
-#' @param operator,plate Optional operator and plate, shown under the title.
+#' @param operator,plate Optional operator and plate, shown in the page header.
 #' @param plot Plot from [get_plots()].
 #' @param method Calibration method (text shown in the report).
-#' @param scale Scale of the fit (text shown in the report).
-#' @param weights Weighting (text shown in the report).
-#' @param background Background correction (text shown in the report, see
-#'   `background_text()`).
+#' @param scale Scale of the fit (text shown in the detailed report).
+#' @param weights Weighting (text shown in the report), or `NULL` to leave it
+#'   out (no weighting).
+#' @param background The `background` element of [calculate()] (see
+#'   [background_lines()]), or `NULL`.
 #' @param at_blank Rule for a signal at or below the background (text shown
 #'   in the report, see `blank_rule_text()`); `NULL` for none (log10 scales).
 #' @param equation Equation of the model (text shown before its coefficients,

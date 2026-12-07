@@ -653,8 +653,8 @@
     color: #212529;
     border: 1px solid var(--bs-border-color);
     box-shadow: 0 0.25rem 1rem rgba(0, 0, 0, 0.08);
-    font-family: Calibri, 'Segoe UI', Arial, sans-serif;
-    font-size: 0.95rem;
+    font-family: Aptos, Calibri, 'Segoe UI', Arial, sans-serif;
+    font-size: 0.9rem;
     width: 100%;
     min-width: 0;
 }
@@ -693,15 +693,65 @@
     margin: 0.8rem 0 0.4rem;
 }
 
+/* As in Word: thin lines above and under the header and under the last row, alternate rows shaded */
 .report-table {
     width: auto;
+    font-family: 'Aptos Narrow', 'Arial Narrow', Aptos, Calibri, sans-serif;
     font-size: 0.8rem;
     margin-bottom: 0.3rem;
+    border-collapse: collapse;
 }
 
 .report-table th,
 .report-table td {
-    padding: 0.15rem 0.5rem;
+    padding: 0.1rem 0.35rem;
+    border: none;
+    font-weight: 400;
+}
+
+.report-table thead th {
+    font-weight: 700;
+    border-top: 1px solid #212529;
+    border-bottom: 1px solid #212529;
+}
+
+.report-table tbody tr:last-child td {
+    border-bottom: 1px solid #212529;
+}
+
+.report-table tbody tr:nth-child(even) td {
+    background: #f2f2f2;
+}
+
+.report-page-header {
+    text-align: right;
+    font-size: 0.8rem;
+    color: var(--bs-secondary-color);
+    border-bottom: 1px dashed var(--bs-border-color);
+    margin-bottom: 0.75rem;
+}
+
+.report-page-header span + span {
+    margin-left: 1.5rem;
+}
+
+/* Parameters of a section: labels and values in two aligned columns */
+.report-params {
+    margin-bottom: 0.5rem;
+}
+
+.report-params td {
+    padding: 0.05rem 1rem 0.05rem 0;
+    vertical-align: top;
+}
+
+.report-center .report-table {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.report-legend {
+    font-size: 0.8rem;
 }
 
 .report-more {

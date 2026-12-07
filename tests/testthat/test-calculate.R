@@ -122,8 +122,7 @@ test_that('a signal at the background is judged alike for calibrators, QC and sa
     blocks <- LinearityApp:::report_blocks('detailed', date = '2026-11-21', title = 't', method = 'm',
                                            at_blank = LinearityApp:::blank_rule_text(ex, 'ru'),
                                            model_table = get_coef_ci(ex$fit), result_table = ex$result)
-    line <- Filter(function(b) identical(b$label, 'Signal at or below the background:'), blocks)
-    expect_equal(line[[1]]$value, 'Не пригоден')
+    expect_equal(report_values(blocks)[[tr('report.at_blank', 'en')]], 'Не пригоден')
 
     # on log-log scales the rule does not apply: no inverse in any case
     lg <- calculate(data, 'LRM')
@@ -559,10 +558,26 @@ test_that('the background correction is shown and reported', {
     expect_equal(pts[['OD as measured']][1], sprintf('%.4f', 0.1 * 32 + 0.05))
     expect_equal(pts[['Corrected OD']][1], sprintf('%.4f', 0.1 * 32))
     blocks <- LinearityApp:::report_blocks('short', date = '2026-11-20', title = 't', method = 'm',
-                                           background = LinearityApp:::background_text(r$background, 'en'),
+                                           background = r$background,
                                            model_table = get_coef_ci(r$fit), result_table = r$result)
-    lines <- Filter(function(b) b$type == 'line', blocks)
-    expect_true(any(vapply(lines, function(b) identical(b$label, 'Background:'), logical(1))))
+    # its own section, before the standard curve
+    texts <- vapply(blocks, function(b) if (is.null(b$text)) '' else b$text, '')
+    expect_lt(which(texts == 'Background'), which(texts == 'Standard curve'))
+    values <- report_values(blocks)
+    expect_equal(unname(values[c('Type: ', 'Wells used: ', 'Mean OD (±SD): ')]),
+                 c('Wash-buffer blank', '2/2', '0.0500 (0.0000)'))
+    expect_false('Excluded wells: ' %in% names(values))
+    # the wells excluded by the user: only their positions in the short report, with the reasons in the detailed one
+    key <- r$background$wells$key[1]
+    ex <- calculate(data, 'LIN', exclude_background = data.frame(key = key, reason = 'Outlier'))
+    excluded <- function(type) {
+        b <- LinearityApp:::background_lines(ex$background, 'en', reasons = type == 'detailed')
+        Filter(function(x) identical(x$label, 'Excluded wells: '), b)[[1]]$value
+    }
+    expect_equal(excluded('short'), key)
+    expect_equal(excluded('detailed'), paste0(key, ' (Outlier)'))
+    none <- calculate(data, 'LIN', subtract_background = FALSE)
+    expect_equal(LinearityApp:::background_lines(none$background, 'en')[[1]]$value, 'no background subtraction')
 })
 
 test_that('residuals are plotted against the concentrations of the standard curve', {
@@ -770,9 +785,9 @@ test_that('without the exploration mode only the values of the sample result are
     blocks <- LinearityApp:::report_blocks('short', date = '2026-11-30', title = 't', method = 'm',
                                            exploration = text,
                                            model_table = get_coef_ci(on$fit), result_table = on$result)
-    line <- Filter(function(b) identical(b$label, tr('report.exploration', 'en')), blocks)
-    expect_length(line, 1)
-    expect_equal(line[[1]]$value, text)
+    values <- report_values(blocks)
+    expect_equal(sum(names(values) == tr('report.exploration', 'en')), 1)
+    expect_equal(values[[tr('report.exploration', 'en')]], text)
 })
 
 test_that('a rejected calibration gives exploratory values and no accepted range', {
