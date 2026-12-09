@@ -16,9 +16,11 @@
 #'   concentrations shown in the table and in the cells of the workbook (see
 #'   [value_formats()]); the values themselves keep full precision.
 #'
-#' @return `mod_results_server()` returns a reactive with the translated result
-#'   table at full precision, with the short column names (see
-#'   [column_abbreviations()]).
+#' @return `mod_results_server()` returns a list of reactives: `table` (the
+#'   translated result table at full precision with the columns chosen, with
+#'   the short column names, see [column_abbreviations()]) and `sheets` (the
+#'   tables with all their columns and the legend, for the workbook of all
+#'   tables, see [table_sheet()]).
 #' @name mod_results
 #' @keywords internal
 NULL
@@ -471,7 +473,7 @@ mod_results_server <- function(id, lang, curve, by = shiny::reactive('column'),
             export_button_ui(ns('download'), tr('results.download', lang), 'download', is.null(curve$export_lock())))
         observe_locked_export(input, 'download', lang, curve$export_lock)
         output$download <- shiny::downloadHandler(
-            filename = function() paste0(Sys.Date(), '_result_table.xlsx'),
+            filename = function() export_filename(Sys.Date(), analyte_of(curve), 'result_table', 'xlsx'),
             content = function(file) {
                 shiny::req(is.null(curve$export_lock()))
                 sheets <- list(table())
@@ -490,6 +492,18 @@ mod_results_server <- function(id, lang, curve, by = shiny::reactive('column'),
             }
         )
 
-        table
+        # All the columns; the quality controls when the plate has some, also without a value
+        sheets <- shiny::reactive({
+            qc_sheet <- if (has_qc()) {
+                table_sheet(tr('export.sheet_qc_wells', lang), qc(), filter = TRUE, formats = qc_shown()$formats,
+                            absent = tr('export.no_values', lang))
+            }
+            legend <- abbreviations_table(c(names(full()), names(qc())), lang)
+            list(table_sheet(tr('tab.results', lang), full(), filter = TRUE, formats = full_shown()$formats),
+                 qc_sheet,
+                 table_sheet(tr('abbr.sheet', lang), legend))
+        })
+
+        list(table = table, sheets = sheets)
     })
 }

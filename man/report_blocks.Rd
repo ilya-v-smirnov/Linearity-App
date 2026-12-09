@@ -34,7 +34,8 @@ report_blocks(
   est_dilution_table = NULL,
   curve_stats = NULL,
   criteria = NULL,
-  diagnostics = NULL
+  diagnostics = NULL,
+  analyte = NULL
 )
 }
 \arguments{
@@ -115,6 +116,8 @@ or \code{NULL} for none.}
 
 \item{diagnostics}{The run diagnostics of the first page of the short report
 (see \code{\link[=report_run_diagnostics]{report_run_diagnostics()}}); required for it.}
+
+\item{analyte}{Optional analyte, shown under the title.}
 }
 \value{
 A list of blocks, each a list with \code{type} (\code{page_header}, \code{date},
@@ -163,8 +166,9 @@ With excluded points, the model and its parameters are those of the
 calibration refitted without them, as accepted by the user; the detailed
 report says so in a line.
 
-The head of the report has the date and the title; the operator and the
-plate, when given, go to the page header (a \code{page_header} block).
+The head of the report has the date, the title and the analyte; the
+operator and the plate, when given, go to the page header (a \code{page_header}
+block).
 
 In the tables, the range status (\code{RS}), the value source (\code{VS}) and the
 inclusion (\code{Inc}) are written as compact codes (see \code{\link[=report_codes]{report_codes()}}),

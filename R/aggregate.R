@@ -196,14 +196,7 @@ write_result_xlsx <- function(sheets, formats, file) {
         table <- sheets[[sheet]]
         openxlsx::addWorksheet(wb, sheet)
         openxlsx::writeData(wb, sheet, table)
-        for (col in intersect(names(formats[[sheet]]), names(table))) {
-            f <- formats[[sheet]][[col]]
-            codes <- excel_formats(table[[col]], f$fun, f$digits)
-            for (code in unique(stats::na.omit(codes))) {
-                openxlsx::addStyle(wb, sheet, openxlsx::createStyle(numFmt = code),
-                                   rows = which(codes == code) + 1, cols = match(col, names(table)), stack = TRUE)
-            }
-        }
+        add_number_formats(wb, sheet, table, formats[[sheet]])
     }
     openxlsx::saveWorkbook(wb, file, overwrite = TRUE)
     invisible(file)

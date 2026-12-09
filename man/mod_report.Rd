@@ -14,7 +14,8 @@ mod_report_server(
   curve,
   summary,
   rounding = shiny::reactive(list(fun = signif, par = 3)),
-  criteria_type = shiny::reactive("none")
+  criteria_type = shiny::reactive("none"),
+  sheets = list()
 )
 }
 \arguments{
@@ -33,11 +34,16 @@ concentrations in the tables of the report (see \code{\link[=round_result]{round
 
 \item{criteria_type}{Reactive: the code of the type of analysis (see
 \code{\link[=analysis_types]{analysis_types()}}); the criteria of a custom type end the report.}
+
+\item{sheets}{List of reactives, each giving the sheets of a step for the
+workbook of all tables (see \code{\link[=table_sheet]{table_sheet()}}), in the order of the steps.}
 }
 \description{
 The sidebar holds the experiment (date chosen with a calendar, title,
 operator and plate), the type of the report (short or detailed) and the
-download; the main area shows a preview of the report
-built from the same blocks as the Word file (see \code{\link[=report_blocks]{report_blocks()}}).
+downloads: the report as Word or PDF (see \code{\link[=write_report]{write_report()}},
+\code{\link[=write_report_pdf]{write_report_pdf()}}) and all the tables of the app in one workbook (see
+\code{\link[=write_tables_xlsx]{write_tables_xlsx()}}); the main area shows a preview of the report built
+from the same blocks as the files (see \code{\link[=report_blocks]{report_blocks()}}).
 }
 \keyword{internal}

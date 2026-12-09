@@ -16,8 +16,16 @@
 #'   [analysis_types()]); while it is `"none"` no data are passed on. `NULL`:
 #'   the data are passed on without a type.
 #'
+#' The analyte (the substance determined) is required: the file input is
+#' shown only once it is given. Cleared after the file is loaded, the data are
+#' kept and the exports are locked until it is given again (see
+#' [export_lock()]).
+#'
 #' @return `mod_import_server()` returns a list of reactives: `data` (the
-#'   validated data) and `file` (the uploaded file).
+#'   validated data), `file` (the uploaded file), `analyte` (the analyte,
+#'   trimmed; `""` when not given) and `sheets` (the imported table and the
+#'   problems found in the file, for the workbook of all tables, see
+#'   [table_sheet()]).
 #' @name mod_import
 #' @keywords internal
 NULL
@@ -42,16 +50,24 @@ mod_import_ui <- function(id, lang, criteria_id = 'criteria') {
 #' @rdname mod_import
 mod_import_input_ui <- function(id, lang, criteria_id = 'criteria') {
     ns <- shiny::NS(id)
-    # The file is loaded once the type of analysis (the acceptance criteria) is chosen
+    # The file is loaded once the type of analysis (the acceptance criteria) is chosen and the analyte given
     chosen <- sprintf("input['%s'] != 'none'", shiny::NS(criteria_id, 'type'))
+    named <- sprintf("(input['%s'] || '').trim() != ''", ns('analyte'))
     shiny::tagList(
         mod_criteria_type_ui(criteria_id, lang),
+        sidebar_group(
+            with_tooltip(tr('import.analyte', lang), tr('import.analyte_help', lang)), 'vial',
+            shiny::textInput(ns('analyte'), NULL, placeholder = tr('import.analyte_placeholder', lang),
+                             width = '100%')
+        ),
         shiny::conditionalPanel(
-            chosen,
+            sprintf('%s && %s', chosen, named),
             shiny::fileInput(ns('file'), label = tr('import.choose', lang), accept = c('.csv', '.xlsx')),
             shiny::helpText(tr('import.help', lang))
         ),
-        shiny::conditionalPanel(sprintf('!(%s)', chosen), shiny::helpText(tr('import.type_first', lang)))
+        shiny::conditionalPanel(sprintf('!(%s)', chosen), shiny::helpText(tr('import.type_first', lang))),
+        shiny::conditionalPanel(sprintf('(%s) && !(%s)', chosen, named),
+                                shiny::helpText(tr('import.analyte_first', lang)))
     )
 }
 
@@ -74,6 +90,8 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
     shiny::moduleServer(id, function(input, output, session) {
         ns <- session$ns
         t <- function(key) tr(key, lang)
+
+        analyte <- shiny::reactive(clean_analyte(input$analyte))
 
         # No type of analysis, no data: the file is kept for when a type is chosen again
         chosen <- shiny::reactive(is.null(type) || !identical(type(), 'none'))
@@ -125,6 +143,11 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
                                   shiny::p(t('data.no_type'))))
             }
             if (!is.null(input$file)) return(NULL)
+            if (!nzchar(analyte())) {
+                return(shiny::div(class = 'empty-state',
+                                  shiny::icon('vial', class = 'fa-2x'),
+                                  shiny::p(t('data.no_analyte'))))
+            }
             shiny::div(class = 'empty-state',
                        shiny::icon('file-arrow-up', class = 'fa-2x'),
                        shiny::p(t('data.no_file')))
@@ -159,13 +182,63 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
             shiny::h5(t('data.table'))
         })
 
-        output$table <- shiny::renderTable({
+        shown <- shiny::reactive({
             out <- valid()
             attr(out, 'problems') <- NULL
             if ('well' %in% names(out)) out <- out[well_order(out$well, by()), , drop = FALSE]
             out
-        }, digits = 4, na = '')
+        })
+        output$table <- shiny::renderTable(shown(), digits = 4, na = '')
 
-        list(data = data, file = shiny::reactive(input$file))
+        sheets <- shiny::reactive({
+            safe <- function(x) tryCatch(x, error = function(e) NULL)
+            list(table_sheet(t('data.imported'), safe(shown())), table_sheet(t('import.problems'), safe(problems())))
+        })
+
+        list(data = data, file = shiny::reactive(input$file), analyte = analyte, sheets = sheets)
     })
+}
+
+
+#' The Analyte as Given by the User
+#'
+#' @param x Text of the input.
+#'
+#' @return The text without surrounding spaces; `""` for none.
+#' @keywords internal
+clean_analyte <- function(x) {
+    if (length(x) != 1 || is.na(x)) return('')
+    trimws(x)
+}
+
+
+#' Name of an Exported File
+#'
+#' The date, the analyte and the content, joined by `_`; the characters that
+#' a file name cannot hold are replaced by `-` and the spaces by `_`.
+#'
+#' @param date Date of the file.
+#' @param analyte The analyte, or `""` for none.
+#' @param what The content, e.g. `"report_short"`.
+#' @param ext Extension, without the dot.
+#'
+#' @return A file name.
+#' @keywords internal
+export_filename <- function(date, analyte, what, ext) {
+    analyte <- gsub('[\\\\/:*?"<>|[:cntrl:]]', '-', clean_analyte(analyte))
+    analyte <- gsub('\\s+', '_', analyte)
+    parts <- c(as.character(date), if (nzchar(analyte)) analyte, what)
+    paste0(paste(parts, collapse = '_'), '.', ext)
+}
+
+
+#' The Analyte Passed On by the Standard Curve Module
+#'
+#' @param curve List of reactives returned by [mod_curve_server()].
+#'
+#' @return The analyte; `""` when not given.
+#' @keywords internal
+analyte_of <- function(curve) {
+    if (is.null(curve$analyte)) return('')
+    clean_analyte(curve$analyte())
 }

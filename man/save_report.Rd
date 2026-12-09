@@ -36,7 +36,8 @@ save_report(
   est_dilution_table = NULL,
   curve_stats = NULL,
   criteria = NULL,
-  diagnostics = NULL
+  diagnostics = NULL,
+  analyte = NULL
 )
 }
 \arguments{
@@ -117,6 +118,8 @@ or \code{NULL} for none.}
 
 \item{diagnostics}{The run diagnostics of the short report (see
 \code{report_run_diagnostics()}); required for it.}
+
+\item{analyte}{Optional analyte, shown under the title.}
 }
 \value{
 Called for its side effect.

@@ -28,11 +28,19 @@ mod_import_server(id, lang, by = shiny::reactive("column"), type = NULL)
 
 \item{type}{Reactive with the code of the type of analysis (see
 \code{\link[=analysis_types]{analysis_types()}}); while it is \code{"none"} no data are passed on. \code{NULL}:
-the data are passed on without a type.}
+the data are passed on without a type.
+
+The analyte (the substance determined) is required: the file input is
+shown only once it is given. Cleared after the file is loaded, the data are
+kept and the exports are locked until it is given again (see
+\code{\link[=export_lock]{export_lock()}}).}
 }
 \value{
 \code{mod_import_server()} returns a list of reactives: \code{data} (the
-validated data) and \code{file} (the uploaded file).
+validated data), \code{file} (the uploaded file), \code{analyte} (the analyte,
+trimmed; \code{""} when not given) and \code{sheets} (the imported table and the
+problems found in the file, for the workbook of all tables, see
+\code{\link[=table_sheet]{table_sheet()}}).
 }
 \description{
 Step 2 of the analysis: the type of analysis and the file input (sidebar)

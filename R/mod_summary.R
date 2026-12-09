@@ -29,8 +29,10 @@
 #'   [quality_tables()]), `tables` (the tables of the sample result as
 #'   exported, see [sample_tables()]), `estimates` (the same tables of the
 #'   exploratory values, `NULL` without values beyond the sample result, see
-#'   [assess_estimates()]), `assessment` (see [assess_samples()]) and
-#'   `warnings` (translated warnings of the samples).
+#'   [assess_estimates()]), `assessment` (see [assess_samples()]),
+#'   `warnings` (translated warnings of the samples) and `sheets` (the tables
+#'   the design allows, with all their columns, for the workbook of all
+#'   tables, see [table_sheet()]).
 #' @name mod_summary
 #' @keywords internal
 NULL
@@ -323,7 +325,7 @@ mod_summary_server <- function(id, lang, curve, rounding) {
             export_button_ui(ns('download'), t('summary.download'), 'download', is.null(curve$export_lock())))
         observe_locked_export(input, 'download', lang, curve$export_lock)
         output$download <- shiny::downloadHandler(
-            filename = function() paste0(Sys.Date(), '_summary.xlsx'),
+            filename = function() export_filename(Sys.Date(), analyte_of(curve), 'summary', 'xlsx'),
             content = function(file) {
                 shiny::req(is.null(curve$export_lock()))
                 final <- tables(assessment(), FALSE, hidden())
@@ -341,7 +343,41 @@ mod_summary_server <- function(id, lang, curve, rounding) {
             }
         )
 
+        # The tables the design allows, as the sub-tabs; one expected without a value says why
+        sheets <- shiny::reactive({
+            d <- tryCatch(design(), error = function(e) NULL)
+            if (is.null(d)) return(list())
+            no_values <- t('export.no_values')
+            part <- function(x, suffix, none = NULL) {
+                if (is.null(x)) return(list())
+                key <- function(name) paste0('summary.sheet_', name, suffix)
+                why <- function(default) if (is.null(none)) default else none
+                c(if (d$replicates) {
+                      list(table_sheet(t(key('replicates')), x$replicates, TRUE, absent = why(no_values)))
+                  },
+                  if (d$dilutions) {
+                      list(table_sheet(t(key('dilution')), x$dilution, TRUE,
+                                       absent = why(t('summary.no_dilution_values'))),
+                           table_sheet(t(key('dilution_detail')), x$dilution_detail, TRUE))
+                  })
+            }
+            final <- tryCatch(tables(assessment(), FALSE), error = function(e) NULL)
+            values <- tryCatch(estimates(), error = function(e) NULL)
+            # The exploration mode without values beyond the sample result says so on its sheets
+            est <- if (!analysable()) {
+                list()
+            } else if (!is.null(values)) {
+                part(tables(values, FALSE), '_est')
+            } else if (exploring()) {
+                part(list(), '_est', t('summary.estimates_none'))
+            }
+            qc <- tryCatch(qc_table(), error = function(e) NULL)
+            c(part(final, ''), est,
+              if (d$qc) list(table_sheet(t('export.sheet_qc_summary'), qc, TRUE, absent = no_values)))
+        })
+
         list(table = shiny::reactive(final_plain()$replicates), tables = final_plain,
-             estimates = shiny::reactive(tables(estimates(), FALSE)), assessment = assessment, warnings = warnings)
+             estimates = shiny::reactive(tables(estimates(), FALSE)), assessment = assessment, warnings = warnings,
+             sheets = sheets)
     })
 }

@@ -14,7 +14,8 @@ mod_curve_server(
   data,
   rounding,
   criteria = shiny::reactive(qc_criteria()),
-  options = shiny::reactive(list())
+  options = shiny::reactive(list()),
+  analyte = NULL
 )
 }
 \arguments{
@@ -32,6 +33,9 @@ calculation, which keeps full precision).}
 
 \item{options}{Reactive from \code{\link[=mod_quant_options_server]{mod_quant_options_server()}}: handling of
 samples outside the quantification range.}
+
+\item{analyte}{Reactive with the analyte given on the Data import step
+(see \link{mod_import}); \code{NULL}: not required for the exports.}
 }
 \value{
 \code{mod_curve_server()} returns a list of reactives: \code{result}
@@ -39,12 +43,13 @@ samples outside the quantification range.}
 without those of the samples, see \code{\link[=sample_warning_keys]{sample_warning_keys()}}),
 \code{plot_args} (axis titles), \code{units_ok}, \code{units} (the units of
 concentration, e.g. \code{"pg/ml"}; empty for none), \code{export_lock} (why the exports
-are locked, see \code{\link[=export_lock]{export_lock()}}), \code{model}, \code{weights}, \code{background} (settings),
+are locked, see \code{\link[=export_lock]{export_lock()}}), \code{analyte} (\code{""} when not given), \code{model}, \code{weights}, \code{background} (settings),
 \code{exclusions} (user exclusions: \code{key}, \code{reason}), \code{background_exclusions}
 (background wells excluded by the user) and \code{comparison}
 (see \code{\link[=compare_models]{compare_models()}}) and \code{effect_tables} (original and refitted
 calibration after exclusions, see \code{\link[=exclusion_effect_tables]{exclusion_effect_tables()}}; \code{NULL}
-without exclusions).
+without exclusions) and \code{sheets} (the tables of the step, for the
+workbook of all tables, see \code{\link[=table_sheet]{table_sheet()}}).
 }
 \description{
 Model and weighting selection, acceptance criteria of the standards,

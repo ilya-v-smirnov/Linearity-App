@@ -35,8 +35,9 @@
 #' calibration refitted without them, as accepted by the user; the detailed
 #' report says so in a line.
 #'
-#' The head of the report has the date and the title; the operator and the
-#' plate, when given, go to the page header (a `page_header` block).
+#' The head of the report has the date, the title and the analyte; the
+#' operator and the plate, when given, go to the page header (a `page_header`
+#' block).
 #'
 #' In the tables, the range status (`RS`), the value source (`VS`) and the
 #' inclusion (`Inc`) are written as compact codes (see [report_codes()]),
@@ -65,7 +66,8 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
                           notes = character(0), lang = 'en', exclusion_effect = NULL,
                           operator = NULL, plate = NULL, exploration = NULL, units = NULL,
                           calibration_status = NULL, est_table = NULL, est_means_table = NULL,
-                          est_dilution_table = NULL, curve_stats = NULL, criteria = NULL, diagnostics = NULL) {
+                          est_dilution_table = NULL, curve_stats = NULL, criteria = NULL, diagnostics = NULL,
+                          analyte = NULL) {
     type <- match.arg(type)
     t <- function(key) tr(key, lang)
     b <- function(type, ...) list(type = type, ...)
@@ -113,7 +115,9 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
                      if (given(plate)) list(list(label = t('report.plate_label'), value = trimws(plate))))
     head <- c(if (length(page_header) > 0) list(b('page_header', items = page_header)),
               list(b('date', text = format(as.Date(date), '%d.%m.%Y')),
-                   b('title', text = if (is.null(title)) '' else title)))
+                   b('title', text = if (is.null(title)) '' else title)),
+              if (given(analyte)) list(b('line', label = t('report.analyte_label'), value = trimws(analyte),
+                                         space = TRUE)))
 
     background_part <- if (!is.null(background) || !is.null(at_blank)) {
         c(list(b('heading', text = t('report.section_background'))),
@@ -692,9 +696,11 @@ report_table_text <- function(data) {
 #'   `NULL`.
 #'
 #' @param width Preferred fraction of the text width; zero uses the default.
+#' @param font Font family of the table (the PDF report uses one installed,
+#'   see [pdf_fonts()]).
 #' @return A flextable.
 #' @keywords internal
-report_flextable <- function(data, merge = NULL, width = 0) {
+report_flextable <- function(data, merge = NULL, width = 0, font = 'Aptos Narrow') {
     # Numbers, also those given as text (the tables of the samples are formatted before), to the right
     numbers <- which(vapply(data, function(x) {
         if (is.numeric(x)) return(TRUE)
@@ -706,7 +712,7 @@ report_flextable <- function(data, merge = NULL, width = 0) {
     thin <- officer::fp_border(width = 0.5, color = 'black')
     ft <- flextable::flextable(data)
     ft <- flextable::border_remove(ft)
-    ft <- flextable::font(ft, fontname = 'Aptos Narrow', part = 'all')
+    ft <- flextable::font(ft, fontname = font, part = 'all')
     ft <- flextable::fontsize(ft, size = 10, part = 'all')
     ft <- flextable::bold(ft, bold = FALSE, part = 'body')
     ft <- flextable::bold(ft, bold = TRUE, part = 'header')
@@ -756,15 +762,17 @@ report_status_parts <- function(item) {
 #'
 #' @param items The `items` of a `params` block (see [report_blocks()]).
 #' @param status Whether the block is the table of the run diagnostics.
+#' @param font Font family (the PDF report uses one installed, see
+#'   [pdf_fonts()]).
 #'
 #' @return A flextable.
 #' @keywords internal
-report_params_flextable <- function(items, status = FALSE) {
+report_params_flextable <- function(items, status = FALSE, font = 'Aptos') {
     data <- data.frame(label = vapply(items, `[[`, '', 'label'), value = vapply(items, `[[`, '', 'value'))
     ft <- flextable::flextable(data)
     ft <- flextable::delete_part(ft, part = 'header')
     ft <- flextable::border_remove(ft)
-    ft <- flextable::font(ft, fontname = 'Aptos', part = 'all')
+    ft <- flextable::font(ft, fontname = font, part = 'all')
     ft <- flextable::fontsize(ft, size = 11, part = 'all')
     ft <- flextable::bold(ft, j = 1, bold = FALSE)
     ft <- flextable::bold(ft, j = 2, bold = TRUE)
@@ -777,8 +785,8 @@ report_params_flextable <- function(items, status = FALSE) {
         for (i in seq_along(items)) {
             parts <- report_status_parts(items[[i]])
             if (is.null(parts)) next
-            emph <- officer::fp_text(font.family = 'Aptos', font.size = 11, bold = TRUE, color = parts$color)
-            plain <- officer::fp_text(font.family = 'Aptos', font.size = 11)
+            emph <- officer::fp_text(font.family = font, font.size = 11, bold = TRUE, color = parts$color)
+            plain <- officer::fp_text(font.family = font, font.size = 11)
             ft <- flextable::compose(ft, i = i, j = 'value',
                        value = flextable::as_paragraph(flextable::as_chunk(parts$label, props = emph),
                                                        flextable::as_chunk(parts$rest, props = plain)))
@@ -989,6 +997,7 @@ report_preview <- function(blocks, plot_output, lang = 'en', max_rows = 8) {
 #' @param date Analysis date (`"YYYY-MM-DD"`).
 #' @param title Experiment title; it may have several lines.
 #' @param operator,plate Optional operator and plate, shown in the page header.
+#' @param analyte Optional analyte, shown under the title.
 #' @param plot Plot from [get_plots()].
 #' @param method Calibration method (text shown in the report).
 #' @param scale Scale of the fit (text shown in the detailed report).
@@ -1067,7 +1076,8 @@ save_report <- function(file,
                         est_dilution_table = NULL,
                         curve_stats = NULL,
                         criteria = NULL,
-                        diagnostics = NULL) {
+                        diagnostics = NULL,
+                        analyte = NULL) {
     blocks <- report_blocks(type, date = date, title = title, method = method, scale = scale, weights = weights,
                             background = background, at_blank = at_blank, equation = equation,
                             model_table = model_table, result_table = result_table, means_table = means_table,
@@ -1076,6 +1086,7 @@ save_report <- function(file,
                             operator = operator, plate = plate, exploration = exploration, units = units,
                             calibration_status = calibration_status, est_table = est_table,
                             est_means_table = est_means_table, est_dilution_table = est_dilution_table,
-                            curve_stats = curve_stats, criteria = criteria, diagnostics = diagnostics)
+                            curve_stats = curve_stats, criteria = criteria, diagnostics = diagnostics,
+                            analyte = analyte)
     write_report(blocks, file, plot)
 }

@@ -15,18 +15,21 @@
 #' @param criteria Reactive with acceptance criteria (see [qc_criteria()]).
 #' @param options Reactive from [mod_quant_options_server()]: handling of
 #'   samples outside the quantification range.
+#' @param analyte Reactive with the analyte given on the Data import step
+#'   (see [mod_import]); `NULL`: not required for the exports.
 #'
 #' @return `mod_curve_server()` returns a list of reactives: `result`
 #'   (output of [calculate()]), `coef_table`, `notes` (translated warnings
 #'   without those of the samples, see [sample_warning_keys()]),
 #'   `plot_args` (axis titles), `units_ok`, `units` (the units of
 #'   concentration, e.g. `"pg/ml"`; empty for none), `export_lock` (why the exports
-#'   are locked, see [export_lock()]), `model`, `weights`, `background` (settings),
+#'   are locked, see [export_lock()]), `analyte` (`""` when not given), `model`, `weights`, `background` (settings),
 #'   `exclusions` (user exclusions: `key`, `reason`), `background_exclusions`
 #'   (background wells excluded by the user) and `comparison`
 #'   (see [compare_models()]) and `effect_tables` (original and refitted
 #'   calibration after exclusions, see [exclusion_effect_tables()]; `NULL`
-#'   without exclusions).
+#'   without exclusions) and `sheets` (the tables of the step, for the
+#'   workbook of all tables, see [table_sheet()]).
 #' @name mod_curve
 #' @keywords internal
 NULL
@@ -107,17 +110,35 @@ background_modal <- function(lang = 'en') {
 }
 
 
+#' Message Asking for the Analyte
+#'
+#' @param lang Language code.
+#' @return A modal dialog.
+#' @keywords internal
+analyte_modal <- function(lang = 'en') {
+    shiny::modalDialog(
+        title = shiny::span(shiny::icon('triangle-exclamation', class = 'text-warning'), ' ',
+                            tr('export.analyte_title', lang)),
+        tr('export.analyte_needed', lang),
+        footer = shiny::modalButton(tr('export.ok', lang)),
+        easyClose = TRUE
+    )
+}
+
+
 #' Why Exports Are Locked
 #'
 #' @param units_ok Whether the units of the calibrator are chosen (see
 #'   [units_chosen()]).
 #' @param background Status of the background (see [background_summary()]),
 #'   or `NULL` when it is not known.
+#' @param analyte_ok Whether the analyte is given on the Data import step.
 #'
-#' @return `NULL` when the exports are ready, otherwise `"units"` or
-#'   `"background"`.
+#' @return `NULL` when the exports are ready, otherwise `"analyte"`, `"units"`
+#'   or `"background"`, in the order of the steps.
 #' @keywords internal
-export_lock <- function(units_ok, background = NULL) {
+export_lock <- function(units_ok, background = NULL, analyte_ok = TRUE) {
+    if (!isTRUE(analyte_ok)) return('analyte')
     if (!isTRUE(units_ok)) return('units')
     if (identical(background, 'unavailable')) return('background')
     NULL
@@ -126,9 +147,10 @@ export_lock <- function(units_ok, background = NULL) {
 
 #' Message on a Click of a Locked Export Button
 #'
-#' Shows [units_modal()] or [background_modal()] when the action button of
-#' [export_button_ui()] is clicked, i.e. when the units of the calibrator are
-#' not chosen or the background is unavailable.
+#' Shows [analyte_modal()], [units_modal()] or [background_modal()] when the
+#' action button of [export_button_ui()] is clicked, i.e. when the analyte is
+#' not given, the units of the calibrator are not chosen or the background is
+#' unavailable.
 #'
 #' @param input Input of the module.
 #' @param id Id of the download output within the module.
@@ -139,8 +161,10 @@ export_lock <- function(units_ok, background = NULL) {
 #' @return Called for its side effect.
 #' @keywords internal
 observe_locked_export <- function(input, id, lang = 'en', lock = function() 'units') {
+    force(id)
     shiny::observeEvent(input[[paste0(id, '_locked')]], {
-        shiny::showModal(if (identical(lock(), 'background')) background_modal(lang) else units_modal(lang))
+        shiny::showModal(switch(lock(), analyte = analyte_modal(lang), background = background_modal(lang),
+                                units_modal(lang)))
     })
 }
 
@@ -590,7 +614,7 @@ mod_curve_ui <- function(id, lang) {
 
 #' @rdname mod_curve
 mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactive(qc_criteria()),
-                             options = shiny::reactive(list())) {
+                             options = shiny::reactive(list()), analyte = NULL) {
     shiny::moduleServer(id, function(input, output, session) {
         ns <- session$ns
         t <- function(key, ...) tr(key, lang, ...)
@@ -644,10 +668,11 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
             shown_levels(if (is.null(input$bg_levels)) character(0) else input$bg_levels)
         }, ignoreNULL = FALSE, ignoreInit = TRUE)
         units_ok <- shiny::reactive(units_chosen(input$xunits))
+        analyte_text <- shiny::reactive(if (is.null(analyte)) '' else clean_analyte(analyte()))
         # The status of the background does not depend on the fit (see background_info below)
         lock <- shiny::reactive({
             bg <- tryCatch(background_info(), error = function(e) NULL)
-            export_lock(units_ok(), bg$status)
+            export_lock(units_ok(), bg$status, is.null(analyte) || nzchar(clean_analyte(analyte())))
         })
         output$save_plot_ui <- shiny::renderUI(export_button_ui(ns('save_plot'), t('curve.save_plot'), 'image',
                                                                 is.null(lock())))
@@ -1067,20 +1092,43 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
         })
 
         output$save_plot <- shiny::downloadHandler(
-            filename = function() paste0(Sys.Date(), '_plot.jpeg'),
+            filename = function() export_filename(Sys.Date(), analyte_text(), 'plot', 'jpeg'),
             content = function(file) {
                 shiny::req(is.null(lock()))
                 ggplot2::ggsave(file, plots(), width = 20, height = 10, units = 'cm', dpi = 600)
             }
         )
 
+        # The tables of the step as shown, without the highlighting; a table that cannot be calculated is left out
+        sheets <- shiny::reactive({
+            safe <- function(x) tryCatch(x, error = function(e) NULL)
+            sheet <- function(key, x) table_sheet(t(key), safe(x))
+            bg <- safe(background_info())
+            excluded <- safe(result()$exclusions)
+            effect <- if (!is.null(excluded) && nrow(excluded) > 0) safe(effect_tables())
+            list(sheet('bg.section', if (!is.null(bg)) background_table(bg, lang)),
+                 sheet('bg.wells_section', if (!is.null(bg)) background_wells_table(bg, lang)),
+                 sheet('curve.compare', comparison_table(comparison(), lang, safe(acceptance()))),
+                 sheet('curve.exclusions', exclusions_table(result()$exclusions, lang)),
+                 sheet('curve.section_coefs', coef_table()),
+                 sheet('quality.section_standards', quality()$standards),
+                 sheet('quality.section_points', standard_points_table(result(), lang)),
+                 sheet('quality.section_wells', quality()$wells),
+                 sheet('quality.section_curve', quality()$curve),
+                 sheet('export.sheet_effect_coefs', effect$coefs),
+                 sheet('effect.section_summary', effect$summary),
+                 sheet('effect.section_back_calc', effect$back_calc))
+        })
+
         list(result = result,
+             sheets = sheets,
              coef_table = coef_table,
              notes = notes,
              plot_args = plot_args,
              units_ok = units_ok,
              units = shiny::reactive(sub('^, ', '', input$xunits)),
              export_lock = lock,
+             analyte = analyte_text,
              model = shiny::reactive(settings()$model),
              weights = shiny::reactive(settings()$weights),
              background = shiny::reactive(settings()$background),

@@ -4,7 +4,7 @@
 \alias{export_lock}
 \title{Why Exports Are Locked}
 \usage{
-export_lock(units_ok, background = NULL)
+export_lock(units_ok, background = NULL, analyte_ok = TRUE)
 }
 \arguments{
 \item{units_ok}{Whether the units of the calibrator are chosen (see
@@ -12,10 +12,12 @@ export_lock(units_ok, background = NULL)
 
 \item{background}{Status of the background (see \code{\link[=background_summary]{background_summary()}}),
 or \code{NULL} when it is not known.}
+
+\item{analyte_ok}{Whether the analyte is given on the Data import step.}
 }
 \value{
-\code{NULL} when the exports are ready, otherwise \code{"units"} or
-\code{"background"}.
+\code{NULL} when the exports are ready, otherwise \code{"analyte"}, \code{"units"}
+or \code{"background"}, in the order of the steps.
 }
 \description{
 Why Exports Are Locked

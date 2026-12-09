@@ -4,12 +4,15 @@
 \alias{report_params_flextable}
 \title{Parameters of a Report Section for Word}
 \usage{
-report_params_flextable(items, status = FALSE)
+report_params_flextable(items, status = FALSE, font = "Aptos")
 }
 \arguments{
 \item{items}{The \code{items} of a \code{params} block (see \code{\link[=report_blocks]{report_blocks()}}).}
 
 \item{status}{Whether the block is the table of the run diagnostics.}
+
+\item{font}{Font family (the PDF report uses one installed, see
+\code{\link[=pdf_fonts]{pdf_fonts()}}).}
 }
 \value{
 A flextable.

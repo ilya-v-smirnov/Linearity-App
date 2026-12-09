@@ -2,8 +2,10 @@
 #'
 #' The sidebar holds the experiment (date chosen with a calendar, title,
 #' operator and plate), the type of the report (short or detailed) and the
-#' download; the main area shows a preview of the report
-#' built from the same blocks as the Word file (see [report_blocks()]).
+#' downloads: the report as Word or PDF (see [write_report()],
+#' [write_report_pdf()]) and all the tables of the app in one workbook (see
+#' [write_tables_xlsx()]); the main area shows a preview of the report built
+#' from the same blocks as the files (see [report_blocks()]).
 #'
 #' @param id Module id.
 #' @param lang Language code.
@@ -15,6 +17,8 @@
 #'   concentrations in the tables of the report (see [round_result()]).
 #' @param criteria_type Reactive: the code of the type of analysis (see
 #'   [analysis_types()]); the criteria of a custom type end the report.
+#' @param sheets List of reactives, each giving the sheets of a step for the
+#'   workbook of all tables (see [table_sheet()]), in the order of the steps.
 #'
 #' @name mod_report
 #' @keywords internal
@@ -46,7 +50,7 @@ mod_report_ui <- function(id, lang) {
                                 choiceValues = c('short', 'detailed'), selected = 'short')
         ),
         sidebar_group(
-            t('results.export'), 'file-word',
+            t('results.export'), 'file-export',
             shiny::uiOutput(ns('download_ui'))
         )
     )
@@ -62,7 +66,7 @@ mod_report_ui <- function(id, lang) {
 
 #' @rdname mod_report
 mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reactive(list(fun = signif, par = 3)),
-                              criteria_type = shiny::reactive('none')) {
+                              criteria_type = shiny::reactive('none'), sheets = list()) {
     shiny::moduleServer(id, function(input, output, session) {
         type <- shiny::reactive(if (is.null(input$type)) 'short' else input$type)
         # The date of the experiment; today until the calendar answers or when it is cleared
@@ -99,6 +103,7 @@ mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reacti
                           title = text_input(input$title),
                           operator = text_input(input$operator),
                           plate = text_input(input$plate),
+                          analyte = analyte_of(curve),
                           method = tr(paste0('model.', curve$model()), lang),
                           scale = tr(scale_key(curve$model()), lang),
                           # The weighting is stated only when the fit is weighted
@@ -138,15 +143,49 @@ mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reacti
         })
         output$plot <- shiny::renderPlot(plot())
 
-        output$download_ui <- shiny::renderUI(
-            export_button_ui(session$ns('download'), tr('report.download', lang), 'download',
-                             is.null(curve$export_lock())))
+        output$download_ui <- shiny::renderUI({
+            ready <- is.null(curve$export_lock())
+            shiny::div(class = 'd-grid gap-2',
+                       export_button_ui(session$ns('download'), tr('report.download', lang), 'file-word', ready),
+                       export_button_ui(session$ns('download_pdf'), tr('report.download_pdf', lang), 'file-pdf',
+                                        ready),
+                       export_button_ui(session$ns('download_tables'), tr('report.download_tables', lang),
+                                        'file-excel', ready),
+                       shiny::helpText(tr('report.tables_help', lang)))
+        })
+        report_file <- function(ext) export_filename(date(), analyte_of(curve), paste0('report_', type()), ext)
         observe_locked_export(input, 'download', lang, curve$export_lock)
+        observe_locked_export(input, 'download_pdf', lang, curve$export_lock)
+        observe_locked_export(input, 'download_tables', lang, curve$export_lock)
         output$download <- shiny::downloadHandler(
-            filename = function() paste0(date(), '_report_', type(), '.docx'),
+            filename = function() report_file('docx'),
             content = function(file) {
                 shiny::req(is.null(curve$export_lock()))
-                write_report(blocks(), file, plot())
+                shiny::withProgress(message = tr('report.preparing', lang), value = 0.5,
+                                    write_report(blocks(), file, plot()))
+            }
+        )
+        output$download_pdf <- shiny::downloadHandler(
+            filename = function() report_file('pdf'),
+            content = function(file) {
+                shiny::req(is.null(curve$export_lock()))
+                shiny::withProgress(message = tr('report.preparing', lang), value = 0.5,
+                                    write_report_pdf(blocks(), file, plot()))
+            }
+        )
+        # The tables of the steps in their order; the legend of the abbreviations last
+        all_sheets <- shiny::reactive({
+            out <- unlist(lapply(sheets, function(s) tryCatch(s(), error = function(e) NULL)), recursive = FALSE)
+            out <- Filter(Negate(is.null), out)
+            legend <- vapply(out, function(s) identical(s$name, tr('abbr.sheet', lang)), TRUE)
+            c(out[!legend], out[legend])
+        })
+        output$download_tables <- shiny::downloadHandler(
+            filename = function() export_filename(date(), analyte_of(curve), 'tables', 'xlsx'),
+            content = function(file) {
+                shiny::req(is.null(curve$export_lock()))
+                shiny::withProgress(message = tr('report.preparing', lang), value = 0.5,
+                                    write_tables_xlsx(all_sheets(), file, lang))
             }
         )
 

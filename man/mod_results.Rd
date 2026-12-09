@@ -31,9 +31,11 @@ concentrations shown in the table and in the cells of the workbook (see
 \code{\link[=value_formats]{value_formats()}}); the values themselves keep full precision.}
 }
 \value{
-\code{mod_results_server()} returns a reactive with the translated result
-table at full precision, with the short column names (see
-\code{\link[=column_abbreviations]{column_abbreviations()}}).
+\code{mod_results_server()} returns a list of reactives: \code{table} (the
+translated result table at full precision with the columns chosen, with
+the short column names, see \code{\link[=column_abbreviations]{column_abbreviations()}}) and \code{sheets} (the
+tables with all their columns and the legend, for the workbook of all
+tables, see \code{\link[=table_sheet]{table_sheet()}}).
 }
 \description{
 The sidebar holds the handling of samples outside the quantification range

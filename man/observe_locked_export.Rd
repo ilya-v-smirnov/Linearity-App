@@ -20,8 +20,9 @@ observe_locked_export(input, id, lang = "en", lock = function() "units")
 Called for its side effect.
 }
 \description{
-Shows \code{\link[=units_modal]{units_modal()}} or \code{\link[=background_modal]{background_modal()}} when the action button of
-\code{\link[=export_button_ui]{export_button_ui()}} is clicked, i.e. when the units of the calibrator are
-not chosen or the background is unavailable.
+Shows \code{\link[=analyte_modal]{analyte_modal()}}, \code{\link[=units_modal]{units_modal()}} or \code{\link[=background_modal]{background_modal()}} when the
+action button of \code{\link[=export_button_ui]{export_button_ui()}} is clicked, i.e. when the analyte is
+not given, the units of the calibrator are not chosen or the background is
+unavailable.
 }
 \keyword{internal}

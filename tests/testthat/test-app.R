@@ -141,8 +141,8 @@ fake_curve <- function(lang = 'en', units_ok = TRUE) {
 test_that('results module translates flags and downloads tables', {
     shiny::testServer(LinearityApp:::mod_results_server,
                       args = list(lang = 'ru', curve = fake_curve('ru')), {
-        expect_true(tr('flag.od_le_nc', 'ru') %in% session$returned()$RS)
-        expect_false(any(c('OD.le.blank', 'OD.blk') %in% names(session$returned())))
+        expect_true(tr('flag.od_le_nc', 'ru') %in% session$returned$table()$RS)
+        expect_false(any(c('OD.le.blank', 'OD.blk') %in% names(session$returned$table())))
     })
 })
 
@@ -394,6 +394,28 @@ test_that('download modules write files', {
     })
 })
 
+test_that('the report module exports the report as PDF and all the tables in one workbook', {
+    curve <- fake_curve()
+    curve$analyte <- shiny::reactive('IL 6/total')
+    summary <- list(table = shiny::reactive(NULL), assessment = shiny::reactive(NULL))
+    tables <- list(shiny::reactive(list(LinearityApp:::table_sheet('Imported data', data.frame(x = 1:3)))),
+                   shiny::reactive(list(LinearityApp:::table_sheet('Legend', data.frame(a = 'C', b = 'conc')),
+                                        LinearityApp:::table_sheet('Results', data.frame(C = c(1.5, 2)), TRUE))),
+                   shiny::reactive(stop('not calculated')))
+    shiny::testServer(LinearityApp:::mod_report_server,
+                      args = list(lang = 'en', curve = curve, summary = summary, sheets = tables), {
+        session$setInputs(date = as.Date('2026-03-05'), type = 'short')
+        expect_match(output$preview$html, 'Analyte: [[:space:]]*<strong>IL 6/total</strong>')
+        pdf <- output$download_pdf
+        expect_equal(basename(pdf), '2026-03-05_IL_6-total_report_short.pdf')
+        expect_identical(readBin(pdf, 'raw', 4), charToRaw('%PDF'))
+        xlsx <- output$download_tables
+        expect_equal(basename(xlsx), '2026-03-05_IL_6-total_tables.xlsx')
+        # in the order of the steps, the legend last; a step that fails gives no sheet
+        expect_equal(openxlsx::getSheetNames(xlsx), c('Imported data', 'Results', 'Legend'))
+    })
+})
+
 test_that('the report module gives the units, the status of the calibration and the tables of C.est', {
     curve <- fake_curve()
     r <- shiny::isolate(curve$result())
@@ -526,9 +548,33 @@ test_that('no data are loaded before the type of analysis is chosen', {
     })
     ui <- as.character(LinearityApp:::mod_import_ui('import', 'en'))
     at <- function(pattern) regexpr(pattern, ui, fixed = TRUE)[1]
-    expect_lt(at('id="criteria-type"'), at('id="import-file"'))
-    expect_match(ui, 'data-display-if="input[&#39;criteria-type&#39;] != &#39;none&#39;"', fixed = TRUE)
+    expect_lt(at('id="criteria-type"'), at('id="import-analyte"'))
+    expect_lt(at('id="import-analyte"'), at('id="import-file"'))
+    # the file input waits for the type of analysis and for the analyte
+    shown <- paste0('data-display-if="input[&#39;criteria-type&#39;] != &#39;none&#39; &amp;&amp; ',
+                    '(input[&#39;import-analyte&#39;]')
+    expect_match(ui, shown, fixed = TRUE)
     expect_match(ui, 'data-value="criteria"', fixed = TRUE)
+})
+
+test_that('the analyte is required to load a file and is passed on trimmed', {
+    type <- shiny::reactiveVal('ich_m10')
+    shiny::testServer(LinearityApp:::mod_import_server, args = list(lang = 'en', type = type), {
+        expect_match(output$empty$html, 'No analyte is given', fixed = TRUE)
+        expect_equal(session$returned$analyte(), '')
+        session$setInputs(analyte = '  IL-6 ')
+        expect_equal(session$returned$analyte(), 'IL-6')
+        expect_match(output$empty$html, 'No file loaded yet', fixed = TRUE)
+        expect_length(Filter(Negate(is.null), session$returned$sheets()), 0)
+        session$setInputs(file = list(datapath = sample_path('griess.xlsx'), name = 'griess.xlsx'))
+        sheets <- Filter(Negate(is.null), session$returned$sheets())
+        expect_equal(vapply(sheets, `[[`, '', 'name'), 'Imported data')
+        expect_equal(nrow(sheets[[1]]$data), nrow(load_sample('griess')))
+        # cleared after the file is loaded: the data are kept (the exports are locked, see export_lock())
+        session$setInputs(analyte = ' ')
+        expect_equal(session$returned$analyte(), '')
+        expect_equal(nrow(session$returned$data()), nrow(load_sample('griess')))
+    })
 })
 
 test_that('imported wells are listed in the filling order', {
@@ -738,7 +784,7 @@ test_that('the rounding changes what the cells show, not the values', {
         expect_equal(qc_cell$OD, 0.30004)
         expect_equal(sort(cells$C), sort(exact))
         expect_equal(unique(cells$OD.net), 4e-5)
-        expect_equal(sort(session$returned()$C), sort(exact))
+        expect_equal(sort(session$returned$table()$C), sort(exact))
         # ...and show them rounded: the OD to four significant digits, the concentrations as chosen
         expect_equal(formats(path, 'Quality controls', 'OD'), '0.0000')
         expect_equal(formats(path, 'Quality controls', 'C'), '0.0')
@@ -778,7 +824,7 @@ test_that('results are ordered by well, columns are chosen and exported to Excel
     curve$result <- shiny::reactive(r)
     by <- shiny::reactiveVal('column')
     shiny::testServer(LinearityApp:::mod_results_server, args = list(lang = 'en', curve = curve, by = by), {
-        out <- session$returned()
+        out <- session$returned$table()
         expect_equal(names(out)[1:3], c('well', 'id', 'sample'))
         expect_equal(tail(names(out), 7), c('C', 'C.est', 'C.low', 'C.up', 'RS', 'VS', 'Inc'))
         # the headers survive an import into R as they are
@@ -786,10 +832,10 @@ test_that('results are ordered by well, columns are chosen and exported to Excel
         expect_equal(out$well[1:3], c('A3', 'B3', 'C3'))
         by('row')
         session$flushReact()
-        expect_equal(session$returned()$well[1:3], c('A3', 'A4', 'A5'))
+        expect_equal(session$returned$table()$well[1:3], c('A3', 'A4', 'A5'))
 
         session$setInputs(columns = c('well', 'C', 'RS'))
-        expect_equal(names(session$returned()), c('well', 'C', 'RS'))
+        expect_equal(names(session$returned$table()), c('well', 'C', 'RS'))
         saved <- readxl::read_excel(output$download, sheet = 'Results')
         expect_equal(names(saved), c('well', 'C', 'RS'))
         expect_equal(saved$well[1:3], c('A3', 'A4', 'A5'))

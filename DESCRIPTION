@@ -10,7 +10,7 @@ Description: A 'shiny' application and a set of functions to calculate analyte
     weighting, compares the models, inverts the fitted curve for samples
     with confidence intervals, flags results outside the calibration range,
     lets the user exclude standard points with a reason and produces
-    Excel, CSV and Word outputs. The interface is available in English and
+    Excel, CSV, Word and PDF outputs. The interface is available in English and
     Russian.
 License: MIT + file LICENSE
 URL: https://github.com/ilya-v-smirnov/Linearity-App
@@ -32,6 +32,7 @@ Imports:
     rlang,
     shiny (>= 1.7.1),
     stats,
+    systemfonts,
     tools,
     utils,
     yaml

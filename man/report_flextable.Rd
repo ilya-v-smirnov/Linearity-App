@@ -4,7 +4,7 @@
 \alias{report_flextable}
 \title{A Report Table for Word}
 \usage{
-report_flextable(data, merge = NULL, width = 0)
+report_flextable(data, merge = NULL, width = 0, font = "Aptos Narrow")
 }
 \arguments{
 \item{data}{A data.frame.}
@@ -13,6 +13,9 @@ report_flextable(data, merge = NULL, width = 0)
 \code{NULL}.}
 
 \item{width}{Preferred fraction of the text width; zero uses the default.}
+
+\item{font}{Font family of the table (the PDF report uses one installed,
+see \code{\link[=pdf_fonts]{pdf_fonts()}}).}
 }
 \value{
 A flextable.

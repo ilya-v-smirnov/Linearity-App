@@ -23,8 +23,8 @@ The **Linearity App** is an R package with a Shiny application that calculates a
 - Quality assessment of each run (ICH M10 defaults, editable): back-calculated standards, LLOQ/ULOQ from accepted standard levels, replicate CV, QC bias with the 4-6-X rule, dilution linearity, run verdict
 - Provides standard curve and residual plots
 - Flags samples outside the calibration range instead of extrapolating
-- Exports results in Excel or CSV format
-- Generates reports in Word (.docx) format
+- Exports results in Excel or CSV format, and all the tables of the app in one workbook (a sheet per table, filters on the result sheets)
+- Generates reports in Word (.docx) and PDF format
 - English and Russian interface (`?lang=ru` in the URL or the language selector)
 
 ## Installation
@@ -81,6 +81,7 @@ The template generated in Russian has Russian sheet names; both languages are re
 The background is the arithmetic mean OD of the wells chosen in **Standard curve → Background**, the same rule whatever the sign of the values. Reagent blank, zero calibrator and negative control are separate roles; combine them only if the method says so. By default the reagent blank is used; without it the zero calibrator; the negative controls only when the plate has neither — this keeps files of earlier versions, where `NC` meant the blank, working, and the import step and the warnings say so. The **Background** sub-tab of the standard curve step lists the wells used out of the wells of the chosen roles (e.g. `3/4`), their mean, SD and the value subtracted, and plots every background well next to the calibrators as measured (from the lowest level), so that the scatter of the blanks can be judged against their signal. **Click a background well** on this plot to exclude it with a reason (a red cross; click again to restore it); excluded wells are listed and reported. The results keep the OD as measured (`OD`) and after the correction (`OD.corrected`).
 
 ### 3. Import Data
+- Choose the **type of analysis** and enter the **analyte** (e.g. `IL-6`): the file can be loaded only once both are given. The analyte is shown in the report and in the names of the exported files; cleared later, the data are kept but nothing is exported until it is given again.
 - Click **"Browse"** and choose the file; the format is recognised automatically.
 - All problems are listed in a table with the well or row where they occur. Errors stop the analysis, warnings do not.
 
@@ -145,7 +146,8 @@ The quality assessment is split between two steps:
 The run is rejected if the calibration or the QC rule fails; replicate CV, dilution linearity and curve quality give warnings. For chromatographic assays use 15 % / 20 %; the quantification range can also be set to all standards used in the fit. From the console, `assess_samples(res$result, res$calibration_range, group_vars = c("sample.name", "dilution"))` assesses the samples with any grouping.
 
 ### 7. Generate a Summary Report
-- Navigate to the **Report** tab, enter an **experiment title** and click **"Download Report"**.
+- Navigate to the **Report** tab, enter an **experiment title** and download the report as **Word** or **PDF** (the same content; the PDF is drawn with the fonts installed on the computer).
+- **Download all tables (Excel)** saves every table of the app in one workbook: each on a sheet named as the table in the app, with all its columns (also those hidden on the Results and Result Summary steps). The sheets of the results, the quality controls and the result summary have filters and a frozen header; a table the design plans but without a result says why on its sheet.
 
 See the [User Manual](inst/app/www/user-manual.pdf) for detailed instructions.
 
@@ -191,6 +193,7 @@ Continuous integration (GitHub Actions) runs `R CMD check` on Windows, macOS and
 | `R/quality.R` | acceptance criteria, standards, replicates, QC, dilution linearity, run verdict |
 | `R/io.R`, `R/plate.R`, `R/validate.R`, `R/template.R` | reading (table and plate formats), validation, templates |
 | `R/aggregate.R`, `R/plots.R`, `R/report.R` | summary tables, plots, Word report |
+| `R/report_pdf.R`, `R/export_tables.R` | PDF report, workbook of all tables |
 | `R/i18n.R`, `inst/i18n/*.yml` | translations |
 | `R/app_*.R`, `R/mod_*.R` | Shiny application and modules |
 | `inst/extdata`, `data-raw` | example data and the script that creates them |

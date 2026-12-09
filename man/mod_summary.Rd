@@ -25,8 +25,10 @@ table of the technical replicates of the sample result, see
 \code{\link[=quality_tables]{quality_tables()}}), \code{tables} (the tables of the sample result as
 exported, see \code{\link[=sample_tables]{sample_tables()}}), \code{estimates} (the same tables of the
 exploratory values, \code{NULL} without values beyond the sample result, see
-\code{\link[=assess_estimates]{assess_estimates()}}), \code{assessment} (see \code{\link[=assess_samples]{assess_samples()}}) and
-\code{warnings} (translated warnings of the samples).
+\code{\link[=assess_estimates]{assess_estimates()}}), \code{assessment} (see \code{\link[=assess_samples]{assess_samples()}}),
+\code{warnings} (translated warnings of the samples) and \code{sheets} (the tables
+the design allows, with all their columns, for the workbook of all
+tables, see \code{\link[=table_sheet]{table_sheet()}}).
 }
 \description{
 The sidebar holds the additional columns of the data shown in the tables

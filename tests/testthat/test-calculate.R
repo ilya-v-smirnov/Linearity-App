@@ -467,6 +467,9 @@ test_that('an unavailable background suspends the verdict and the concentrations
     expect_equal(LinearityApp:::export_lock(FALSE, 'unavailable'), 'units')
     expect_equal(LinearityApp:::export_lock(TRUE, 'unavailable'), 'background')
     expect_null(LinearityApp:::export_lock(TRUE, 'none'))
+    # the analyte comes first, as its step
+    expect_equal(LinearityApp:::export_lock(FALSE, 'unavailable', analyte_ok = FALSE), 'analyte')
+    expect_null(LinearityApp:::export_lock(TRUE, 'none', analyte_ok = TRUE))
     expect_match(as.character(LinearityApp:::background_modal('ru')), 'Без вычитания фона', fixed = TRUE)
 })
 
