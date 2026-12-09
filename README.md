@@ -188,14 +188,19 @@ Continuous integration (GitHub Actions) runs `R CMD check` on Windows, macOS and
 
 | Path | Content |
 |------|---------|
-| `R/calibration.R` | background subtraction, standards, flags, `calculate()` |
+| `R/calibration.R` | `calculate()`: the whole calculation of a run |
+| `R/background.R`, `R/standards.R`, `R/well_flags.R` | background subtraction, standards used for fitting, flags and values of wells |
 | `R/models.R` | calibration models, weighting, inverse prediction with confidence intervals, model comparison |
-| `R/quality.R` | acceptance criteria, standards, replicates, QC, dilution linearity, run verdict |
+| `R/criteria.R` | acceptance criteria and their presets |
+| `R/quality.R`, `R/quality_standards.R`, `R/quality_samples.R` | run verdict and QC, standards, samples |
+| `R/replicates.R`, `R/dilution.R` | replicate sets, dilution linearity |
 | `R/io.R`, `R/plate.R`, `R/validate.R`, `R/template.R` | reading (table and plate formats), validation, templates |
-| `R/aggregate.R`, `R/plots.R`, `R/report.R` | summary tables, plots, Word report |
+| `R/aggregate.R`, `R/plots.R` | summary tables, plots |
+| `R/report.R`, `R/report_diagnostics.R`, `R/report_tables.R`, `R/report_word.R` | content of the report, Word report |
 | `R/report_pdf.R`, `R/export_tables.R` | PDF report, workbook of all tables |
 | `R/i18n.R`, `inst/i18n/*.yml` | translations |
 | `R/app_*.R`, `R/mod_*.R` | Shiny application and modules |
+| `R/export_lock.R`, `R/curve_display.R` | export buttons shared by the steps, display helpers of the standard curve step |
 | `inst/extdata`, `data-raw` | example data and the script that creates them |
 | `tests/testthat` | automated tests |
 

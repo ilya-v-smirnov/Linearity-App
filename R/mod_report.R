@@ -1,3 +1,6 @@
+# Report step (Shiny module): experiment details, short/detailed report preview and Word/PDF/Excel exports.
+# Key: mod_report_ui(), mod_report_server(). Builds blocks with report_blocks() (report.R).
+
 #' Report Step Module
 #'
 #' The sidebar holds the experiment (date chosen with a calendar, title,

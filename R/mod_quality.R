@@ -1,3 +1,7 @@
+# Quality tables and acceptance criteria UI: HTML/limit formatting, quality tables and summaries, standard
+# points table, criteria editor/viewer modules.
+# Key: quality_tables(), quality_summary(), standard_points_table(), mod_criteria_server() -> criteria, type.
+
 #' Escape Text for HTML
 #'
 #' @param x Character vector.

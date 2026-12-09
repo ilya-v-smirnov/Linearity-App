@@ -1,3 +1,5 @@
+# Table-format data template: standard dilution series and the template workbook (make_template()).
+
 #' Concentrations of a Standard Dilution Series
 #'
 #' @param start Highest concentration.

@@ -1,3 +1,6 @@
+# Template step (Shiny module): plate layout parameters, editable plate map, template download.
+# Also shared sidebar helpers: step_sidebar(), sidebar_group(), with_tooltip().
+
 #' Template Step Module
 #'
 #' Step 1 of the analysis. The sidebar holds the parameters of the plate

@@ -1,3 +1,6 @@
+# Plots of the standard curve (ggplot2): themes, concentration axis, curve, residuals and bias of standards.
+# Key: lin_theme(), report_theme(), plot_standard_curve(), plot_fitted_resid(), plot_bias(), get_plots().
+
 #' Plot Theme of the Application
 #'
 #' @return A ggplot2 theme.

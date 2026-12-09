@@ -1,3 +1,8 @@
+# Calibration models LIN, QUAD, LRM, QRM, 4PL, 5PL: weighting, fitting (lm / Levenberg-Marquardt),
+# curve and inverse functions, inverse prediction with CIs, coefficients, lack of fit, model comparison.
+# Key: calibration_models(), weight_function(), fit_curve(), curve_fun(), inverse_fun(), inverse_predict_ci(),
+# coef_table_fit(), lack_of_fit(), back_calculate(), compare_models().
+
 #' Calibration Models
 #'
 #' Polynomial models (`C` is the concentration, `OD` the background-subtracted

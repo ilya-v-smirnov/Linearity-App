@@ -1,3 +1,7 @@
+# Translations: YAML dictionaries inst/i18n/<lang>.yml (same keys in every language), tr() for texts,
+# lin_message()/lin_abort() for translatable messages and conditions, flag translation.
+# Key: supported_languages(), i18n_dict(), tr(), translate_flags(), lin_message(), lin_abort(), message_text().
+
 #' Translations
 #'
 #' Interface texts, messages and flags are stored in YAML dictionaries

@@ -1,3 +1,6 @@
+# Effect of excluded standard points: original vs refitted calibration and its tables/UI.
+# Key: exclusion_effect(), exclusion_effect_tables(), exclusion_effect_ui().
+
 #' Effect of Excluded Standard Points
 #'
 #' Compares the calibration fitted on all standards (original) with the

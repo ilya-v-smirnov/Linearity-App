@@ -1,3 +1,7 @@
+# Sample infographics: quantification status colours, figure of sample groups and its legend/tiles,
+# dilution linearity plot, QC accuracy plot.
+# Key: plot_sample_groups(), samples_tiles_ui(), plot_dilution_linearity(), plot_qc_accuracy().
+
 #' Colours of the Sample Infographics
 #'
 #' The quantification status uses the colours of the infographic of the

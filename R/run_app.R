@@ -1,3 +1,5 @@
+# Entry point run_app(), UI cached per language, language from the browser, validation wrapper, notes box.
+
 #' Run the Linearity App
 #'
 #' @param lang Default interface language (see [supported_languages()]). It can

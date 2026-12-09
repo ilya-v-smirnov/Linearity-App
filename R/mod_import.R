@@ -1,3 +1,6 @@
+# Data import step (Shiny module): analysis type and file input, validation, imported table, analyte.
+# Key: mod_import_ui(), mod_import_server() -> data, analyte, sheets; export_filename(), clean_analyte().
+
 #' Data Import Step Module
 #'
 #' Step 2 of the analysis: the type of analysis and the file input (sidebar)

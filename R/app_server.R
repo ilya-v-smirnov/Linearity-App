@@ -1,3 +1,6 @@
+# Application server: wires the step modules together (template -> criteria -> import -> curve ->
+# summary/results -> report). Start here to see which reactive flows into which module.
+
 #' Application Server
 #'
 #' @param input,output,session Shiny server arguments.

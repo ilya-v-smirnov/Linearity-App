@@ -1,3 +1,7 @@
+# Plate workbook format: reading sheets and grids, problems with their locations, well codes and types,
+# layout generation and editing for the template step, plate template workbook.
+# Key: read_plate(), classify_codes(), well_types(), plate_layout_codes(), edit_layout(), make_plate_template().
+
 #' Plate Format
 #'
 #' The plate workbook has the sheets:

@@ -1,3 +1,6 @@
+# PDF report drawn with grid: fonts, page layout, paragraphs and tables, pagination of the report blocks.
+# Key: write_report_pdf(). Same blocks as the Word report (report_blocks(), report.R).
+
 #' Fonts of the PDF Report
 #'
 #' The Word report names Aptos and Aptos Narrow, which Word supplies; a PDF is

@@ -1,3 +1,7 @@
+# Plate map (HTML grid coloured by well type, editable in the template step) and summary of imported data.
+# Key: plate_map(), well_types_ui(), data_plate_grids(), data_counts(), data_summary_ui().
+# JS: inst/app/www/plate-editor.js.
+
 #' Plate Map
 #'
 #' An HTML grid of a plate with wells coloured by type. An editable map lets

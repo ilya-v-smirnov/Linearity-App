@@ -1,3 +1,5 @@
+# Rounding module: rounding function and precision of the values shown (not of the calculation).
+
 #' Rounding Module
 #'
 #' @param id Module id.

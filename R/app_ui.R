@@ -1,3 +1,6 @@
+# Application UI: one bslib nav_panel per step (template, data, curve, results, summary, report),
+# step navigation, theme, language selector, manual and about tabs.
+
 #' Application User Interface
 #'
 #' Every step of the analysis is a tab with its own sidebar of parameters

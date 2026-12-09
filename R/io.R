@@ -1,3 +1,8 @@
+# Reading and writing tables: CSV with ; or , auto-detection, table/plate input to a normalized table of
+# wells, CSV/Excel export.
+# Key: read_csv_auto(), read_table(), read_assay(), normalize_table(), save_table().
+# Plate formats: plate.R, plate_maps.R.
+
 #' Read a Semicolon- or Comma-Delimited CSV File
 #'
 #' Semicolon-separated files are expected to use a comma as decimal separator,

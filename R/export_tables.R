@@ -1,3 +1,6 @@
+# Workbook of all tables of the app: one sheet per table with Excel-safe names and number formats.
+# Key: table_sheet(), write_tables_xlsx(). Each module returns its sheets; collected in mod_report.R.
+
 #' A Sheet of the Workbook of All Tables
 #'
 #' @param name Name of the table in the app, the name of the sheet.

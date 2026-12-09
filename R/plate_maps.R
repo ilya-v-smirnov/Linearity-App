@@ -1,3 +1,6 @@
+# Plate maps workbook (one grid per variable) and long table templates built from a layout.
+# Key: make_long_table(), make_plate_maps(), is_plate_maps_workbook(), read_plate_maps().
+
 #' Plate Maps Format
 #'
 #' A workbook with one plate grid (rows A, B, ...; columns 1, 2, ...) per

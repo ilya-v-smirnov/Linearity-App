@@ -1,3 +1,6 @@
+# Result summary step (Shiny module): sample assessment tables, dilution linearity, QC, extra columns.
+# Key: sample_tables(), mod_summary_ui(), mod_summary_server() -> sheets and tables for the report.
+
 #' Result Summary Step Module
 #'
 #' The sidebar holds the additional columns of the data shown in the tables

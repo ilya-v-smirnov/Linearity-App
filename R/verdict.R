@@ -1,3 +1,7 @@
+# Verdict of the calibration: coloured box and text, standard levels that need attention, wells of a level,
+# point context in the exclusion dialog, acceptance of the calibration by each model.
+# Key: verdict_ui(), verdict_text(), verdict_levels(), point_context_ui(), model_acceptance().
+
 #' Verdict of the Calibration
 #'
 #' A green, orange or red box with the acceptance of the calibration (the

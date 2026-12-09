@@ -1,3 +1,7 @@
+# Background correction for display: role labels and choices, background table and notes, wells table,
+# background plots and comparison of background roles (with significance stars).
+# Key: background_table(), background_text(), plot_background(), background_comparison(). Core logic: background.R.
+
 #' Labels of Background Roles
 #'
 #' @param roles Roles (see [background_roles()]).

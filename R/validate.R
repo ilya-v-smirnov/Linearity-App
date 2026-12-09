@@ -1,3 +1,6 @@
+# Validation of input data: all problems with locations, stop on errors, problems as a table.
+# Key: validate_assay(), check_assay(), check_input_file(), problems_table().
+
 #' Locations of Rows
 #'
 #' Uses well names when available, otherwise spreadsheet row numbers

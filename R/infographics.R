@@ -1,3 +1,7 @@
+# Infographics of the results: counts of wells by quantification status and flags, statistics of the
+# standard curve (R2, mean error, lack of fit) as tiles and as report lines.
+# Key: quantification_counts(), quantification_ui(), flags_ui(), r2_ui(), lof_ui(), curve_stat_lines().
+
 #' Counts of Sample Wells by Quantification Status
 #'
 #' @param flags Flags of the sample wells (see [FLAGS]); combined flags

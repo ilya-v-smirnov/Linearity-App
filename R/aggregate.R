@@ -1,3 +1,8 @@
+# Result tables: aggregation by grouping columns, rounding and display/Excel number formats, workbook of
+# results, translation of status columns, short column names and their abbreviations legend.
+# Key: aggregate_result(), round_result(), value_formats(), write_result_xlsx(), localize_result(),
+# abbreviate_columns(), abbreviations_table().
+
 #' Aggregate Results by Grouping Parameters
 #'
 #' @param result Result table from [calculate()].

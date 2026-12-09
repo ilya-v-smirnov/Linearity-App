@@ -1,3 +1,7 @@
+# Results step (Shiny module): handling of samples outside the quantification range (mod_quant_options),
+# interactive result table (DT) and exports.
+# Key: results_datatable(), mod_quant_options_server(), mod_results_server(), lod_text().
+
 #' Results Step Module
 #'
 #' The sidebar holds the handling of samples outside the quantification range
