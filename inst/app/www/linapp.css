@@ -761,6 +761,11 @@
     font-size: 0.8rem;
 }
 
+.report-metrics {
+    font-size: 1.05em;
+    text-align: center;
+}
+
 .report-more {
     font-size: 0.8rem;
     font-style: italic;

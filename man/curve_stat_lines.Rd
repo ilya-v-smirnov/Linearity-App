@@ -4,12 +4,14 @@
 \alias{curve_stat_lines}
 \title{Statistics of the Standard Curve in the Report}
 \usage{
-curve_stat_lines(result, lang = "en")
+curve_stat_lines(result, lang = "en", compact = FALSE)
 }
 \arguments{
 \item{result}{Output of \code{\link[=calculate]{calculate()}}.}
 
 \item{lang}{Language code.}
+
+\item{compact}{Use the p-value without commentary, or a dash, for a one-line summary.}
 }
 \value{
 A list of \code{line} blocks (see \code{\link[=report_blocks]{report_blocks()}}).

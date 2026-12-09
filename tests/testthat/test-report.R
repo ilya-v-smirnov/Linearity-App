@@ -35,9 +35,10 @@ test_that('Word report is generated with a warnings section', {
 })
 
 test_that('the head of the report has the date and the title, the page header the operator and the plate', {
+    diagnostics <- LinearityApp:::report_run_diagnostics(calculate(load_sample('bca'), 'QRM'))
     blocks <- function(operator, plate, lang = 'en') {
         LinearityApp:::report_blocks('short', date = '2026-11-14', title = 'Test report', method = 'm',
-                                     model_table = data.frame(), result_table = data.frame(),
+                                     model_table = data.frame(), result_table = data.frame(), diagnostics = diagnostics,
                                      operator = operator, plate = plate, lang = lang)
     }
     b <- blocks('I. Smirnov', 'P-07')
@@ -68,7 +69,7 @@ report_args <- function(lang = 'en') {
          means_table = aggregate_result(r$result), qc_table = NULL,
          exclusions = data.frame(key = character(0)), comparison = comparison_table(compare_models(r$standard_data), lang),
          quality = list(summary = LinearityApp:::quality_summary(r, lang), tables = quality_tables(r$quality, lang)),
-         notes = c('note one'), lang = lang)
+         notes = c('note one'), lang = lang, diagnostics = LinearityApp:::report_run_diagnostics(r, lang = lang))
 }
 
 test_that('short and detailed reports have different sections', {
@@ -111,7 +112,8 @@ test_that('the report states that the model was refitted and compares it with th
     expect_false(any(grepl('refitted without', texts(short), fixed = TRUE)))
     i <- which(vapply(short, function(b) identical(b$label, 'Excluded wells: '), TRUE))
     expect_equal(short[[i]]$value, 'B1')
-    expect_identical(short[[i - 1]]$data, args$model_table)
+    expect_equal(unname(as.list(short[[i - 1]]$data)), unname(as.list(args$model_table)))
+    expect_equal(names(short[[i - 1]]$data), c('Coefficient', 'Estimate', 'CI lower', 'CI upper'))
     expect_false('Effect of the excluded points' %in% texts(short))
 
     detailed <- do.call(LinearityApp:::report_blocks, c(list('detailed'), args))
@@ -153,31 +155,40 @@ test_that('the short report gives the units, the fit, the status of the calibrat
         equation = model_equation_text(r$fit), curve_stats = LinearityApp:::curve_stat_lines(r, 'en'),
         exploration = LinearityApp:::exploration_lines(r, 'en', 'nM'),
         result_table = abbreviate_columns(wells$result), est_table = abbreviate_columns(wells$estimates),
-        est_means_table = NULL, quality = list(tables = list(qc = qc))))
+        est_means_table = NULL, quality = list(tables = list(qc = qc)),
+        diagnostics = LinearityApp:::report_run_diagnostics(r)))
     short <- do.call(LinearityApp:::report_blocks, c(list('short'), args))
     texts <- vapply(short, function(b) if (is.null(b$text)) '' else b$text, '')
     types <- vapply(short, `[[`, '', 'type')
-    # the units come first among the parameters of the calibration
-    params <- Filter(function(b) b$type == 'params', short)
-    expect_equal(params[[length(params)]]$items[[1]]$label, 'Concentration units: ')
-    expect_equal(params[[length(params)]]$items[[1]]$value, 'nM')
-    # the statistics of the fit follow the equation
-    labels <- vapply(params[[length(params)]]$items, `[[`, '', 'label')
-    at <- match('Model equation: ', labels)
-    expect_equal(labels[at + 1:3], c('R\u00b2: ', 'Mean |error|: ', 'Lack-of-fit: '))
-    values <- report_values(short)
-    expect_equal(values[['R\u00b2: ']], sprintf('%.4f', r$quality$curve$r2))
-    expect_match(values[['Mean |error|: ']], '^[0-9.]+%$')
-    expect_match(values[['Lack-of-fit: ']], '^(p = .* [(](not detected|borderline|significant)[)]|unavailable: .*)$')
-    # the status of the calibration ends the standard curve, the QC come before the result
-    status <- which(startsWith(texts, 'Calibration accepted'))
-    expect_length(status, 1)
-    expect_equal(types[status], 'strong')
-    expect_match(texts[status + 1], 'Accepted calibration range: .* nM[.]$')
-    expect_true(status < which(texts == 'Quality controls') && which(texts == 'Quality controls') < which(texts == 'Result'))
+    # the first page: the diagnostics with the units and the status of the calibration, the plot and
+    # the statistics of the fit under it
+    br <- which(types == 'page_break')
+    expect_length(br, 1)
+    rows <- Filter(function(b) isTRUE(b$status), short)[[1]]$items
+    values <- stats::setNames(vapply(rows, `[[`, '', 'value'), vapply(rows, `[[`, '', 'label'))
+    expect_equal(values[['Units']], 'nM')
+    expect_match(values[['Calibration']], '^Passed \u00b7 [0-9]+/[0-9]+ levels \u00b7 .* nM')
+    plot <- which(types == 'plot')
+    expect_lt(plot, br)
+    expect_equal(types[plot + 1], 'metrics')
+    expect_match(texts[plot + 1], sprintf('R\u00b2: %.4f', r$quality$curve$r2), fixed = TRUE)
+    expect_match(texts[plot + 1], 'Mean |error|: [0-9.]+%')
+    # then the equation without the statistics of the first page, the exploratory values with the result
+    params <- Filter(function(b) b$type == 'params', short[-seq_len(br)])
+    labels <- unlist(lapply(params, function(b) vapply(b$items, `[[`, '', 'label')))
+    expect_true('Model equation: ' %in% labels)
+    expect_false(any(c('Concentration units: ', 'R\u00b2: ', 'Mean |error|: ') %in% labels))
+    explored <- which(vapply(short, function(b) {
+        identical(b$type, 'params') && 'Extrapolation (C.est): ' %in% vapply(b$items, `[[`, '', 'label')
+    }, TRUE))
+    expect_length(explored, 1)
+    expect_gt(explored, which(texts == 'Result'))
+    # a QC level not on the first page (the QC are not in the design of the run) comes before the result
+    expect_true(which(texts == 'Quality controls') < which(texts == 'Result'))
     # each table of results (wells, technical replicates, dilutions) is given for C, then for C.est, under a
     # caption; the technical replicates and the dilutions in the result summary
-    expect_equal(texts[types == 'heading'][-1], c('Quality controls', 'Result', 'Result summary'))
+    expect_equal(texts[types == 'heading'], c('Standard curve', 'Quality controls', 'Result',
+                                              'Result summary'))
     expect_equal(texts[types == 'subheading'], c('Technical replicates', 'Agreement between sample dilutions'))
     expect_equal(texts[types == 'caption'], rep(c('Samples (C)', 'Exploratory values (C.est)'), 3))
     expect_equal(types[which(types == 'caption') + 1][c(1, 3, 5)], rep('table', 3))
@@ -227,7 +238,7 @@ test_that('the criteria of a custom type of analysis end the report as a table',
         types <- vapply(blocks, `[[`, '', 'type')
         at <- which(vapply(blocks, function(b) identical(b$text, 'Acceptance criteria: Custom'), TRUE))
         expect_length(at, 1)
-        # after the legend, the table with its groups merged
+        # after the legend of the codes, the table with its groups merged
         expect_lt(which(types == 'legend'), at)
         expect_equal(blocks[[at + 1]]$merge, 1)
         expect_identical(blocks[[at + 1]]$data, tab)
@@ -256,11 +267,17 @@ test_that('the scale is stated in the detailed report only, the weighting when g
         b <- do.call(LinearityApp:::report_blocks, utils::modifyList(c(list(type), args), list(...)))
         names(report_values(b))
     }
+    # the short report gives the weighting in the row of the model of its first page
+    model_row <- function(...) {
+        b <- do.call(LinearityApp:::report_blocks, utils::modifyList(c(list('short'), args), list(...)))
+        report_values(b)[['Model / weighting']]
+    }
     expect_false('Scale: ' %in% labels('short'))
     expect_true('Scale: ' %in% labels('detailed'))
-    expect_true('Weighting: ' %in% labels('short'))
-    args$weights <- NULL
     expect_false('Weighting: ' %in% labels('short'))
+    expect_match(model_row(), '\u00b7 None \u00b7', fixed = TRUE)
+    args$weights <- NULL
+    expect_match(model_row(), '\u00b7 unweighted \u00b7', fixed = TRUE)
     expect_false('Weighting: ' %in% labels('detailed'))
 })
 
@@ -350,11 +367,234 @@ test_that('the short report has the agreement between dilutions and the paramete
     i <- which(vapply(short, function(b) identical(b$text, 'Agreement between sample dilutions'), TRUE))
     expect_equal(short[[i + 1]]$data$Accepted, c('✓', 'n/a'))
     params <- Filter(function(b) b$type == 'params', short)
-    expect_equal(vapply(params[[1]]$items, `[[`, '', 'label'), c('Calibration method: ', 'Weighting: '))
-    # in Word: a table without lines, the values in bold
+    expect_equal(vapply(params[[1]]$items, `[[`, '', 'label'),
+                 c('Run status', 'Background', 'Calibration', 'Model / weighting', 'Units', 'Quality controls',
+                   'Samples with a result'))
+    # in Word: a table without lines and without a header
     path <- tempfile(fileext = '.docx')
     LinearityApp:::write_report(short, path, get_plots(calculate(load_sample('bca'), 'QRM')))
     text <- officer::docx_summary(officer::read_docx(path))
-    expect_true(all(c('Calibration method: ', tr('model.QRM', 'en')) %in% text$text[text$content_type == 'table cell']))
+    cells <- text$text[text$content_type == 'table cell']
+    expect_true('Model / weighting' %in% cells)
+    expect_false(any(c('Criterion', 'Run diagnostics') %in% text$text))
+    # the coefficients are centred and as wide as their content
+    coefs <- Filter(function(b) identical(b$type, 'table') && 'Estimate' %in% names(b$data), short)[[1]]
+    expect_equal(coefs$align, 'center')
+    expect_equal(coefs$width, 0)
+    expect_true(any(startsWith(cells, tr('model.QRM', 'en'))))
     expect_true('Agreement between sample dilutions' %in% text$text)
+})
+
+test_that('the diagnostic page reports run and QC decisions separately', {
+    result <- list(quality = list(accepted = FALSE, background = 'ok',
+                                  qc = list(accepted = FALSE, wells = data.frame(pass = c(TRUE, TRUE, FALSE)))))
+    result$fit <- list(log_scale = TRUE)
+    d <- LinearityApp:::report_run_diagnostics(result, 'ich_m10')
+    expect_equal(list(d$run, d$qc, d$qc_pass, d$qc_total), list('failed', 'failed', 2L, 3L))
+    result$quality$accepted <- TRUE
+    result$quality$qc <- NULL
+    # a run without QC in its design is accepted on its calibration
+    d0 <- LinearityApp:::report_run_diagnostics(result, 'colorimetric')
+    expect_identical(d0$run, 'passed')
+    expect_identical(d0$qc, 'not_planned')
+    expect_identical(LinearityApp:::report_diagnostic_rows(d0, NULL, '4PL', NULL, NULL, NULL, NULL, 'en')[[6]]$value,
+                     'Not in the design')
+    result$quality$accepted <- FALSE
+    result$quality$background <- 'unavailable'
+    expect_identical(LinearityApp:::report_run_diagnostics(result)$run, 'not_assessed')
+
+    cal <- list(title = 'Calibration accepted', head = 'Accepted calibration range: 7.81\u20131000 pg/mL.')
+    qct <- data.frame(ID = 'QC-H', Accepted = 'X')
+    args <- list(date = '2026-12-08', title = 'Test', method = '4PL',
+                 model_table = NULL, result_table = data.frame(Sample = 'P1'),
+                 quality = list(tables = list(qc = qct)), calibration_status = cal, diagnostics = d)
+    short <- do.call(LinearityApp:::report_blocks, c(list('short'), args))
+    types <- vapply(short, `[[`, '', 'type')
+    br <- which(types == 'page_break')
+    expect_length(br, 1)
+    first <- short[seq_len(br - 1L)]
+    block <- Filter(function(b) isTRUE(b$status), first)[[1]]
+    expect_identical(first[[which(vapply(first, function(b) isTRUE(b$status), TRUE)) - 1L]]$type, 'title')
+    values <- stats::setNames(vapply(block$items, `[[`, '', 'value'), vapply(block$items, `[[`, '', 'label'))
+    expect_match(values[['Calibration']], 'Calibration accepted', fixed = TRUE)
+    expect_match(values[['Run status']], 'Failed · for review only', fixed = TRUE)
+    expect_identical(values[['Quality controls']], 'Failed · 2/3 wells within limits')
+    expect_identical(values[['Model / weighting']], '4PL · unweighted · residuals: log₁₀(OD)')
+    expect_true(any(vapply(first, function(b) identical(b$data, qct), TRUE)))
+    qc_first <- Filter(function(b) identical(b$data, qct), first)
+    expect_identical(qc_first[[1]]$width, 1)
+    expect_true(any(types[seq_len(br)] == 'plot'))
+    expect_identical(values[['Units']], 'Not specified')
+    expect_identical(LinearityApp:::report_status_parts(block$items[[1]])$label, 'Failed')
+    expect_false(any(types[-seq_len(br)] == 'plot'))
+
+    args$quality$tables$qc <- qct[rep(1L, 7L), , drop = FALSE]
+    long_qc <- do.call(LinearityApp:::report_blocks, c(list('short'), args))
+    br <- which(vapply(long_qc, `[[`, '', 'type') == 'page_break')
+    expect_true(any(vapply(long_qc[-seq_len(br)], function(b) identical(b$data, args$quality$tables$qc),
+                           TRUE)))
+})
+
+test_that('the Word report numbers its pages with fields of the current and the total page', {
+    b <- LinearityApp:::report_blocks('detailed', date = '2026-12-08', title = 'Test', method = '4PL',
+                                      model_table = NULL, result_table = NULL)
+    f <- tempfile(fileext = '.docx')
+    on.exit(unlink(f))
+    LinearityApp:::write_report(b, f, ggplot2::ggplot())
+    footer <- grep('^word/footer[0-9]+\\.xml$', utils::unzip(f, list = TRUE)$Name, value = TRUE)
+    expect_length(footer, 1)
+    xml <- paste(readLines(unz(f, footer), warn = FALSE), collapse = '')
+    expect_match(xml, '>PAGE<', fixed = TRUE)
+    expect_match(xml, '>NUMPAGES<', fixed = TRUE)
+    expect_match(xml, '> / <|>/<', perl = TRUE)
+})
+
+test_that('diagnostics count original samples, not dilutions, wells, or exploratory results', {
+    wells <- data.frame(sample.name = rep(LETTERS[1:6], each = 2),
+                        dilution = rep(c(1, 10), 6),
+                        conc = c(10, 9, 10, 11, 10, NA, NA, NA, 10, NA, 5, NA),
+                        conc.est = c(10, 9, 10, 11, 10, 7, 2, 3, 10, 7, 5, 4))
+    # the sets of the result summary, one per sample and dilution, of two wells each
+    sets <- data.frame(sample.name = wells$sample.name, dilution = wells$dilution, n = 2,
+                       n.quantified = c(2, 2, 2, 2, 1, 0, 0, 0, 2, 0, 1, 0),
+                       mean = c(10, 9, 10, 11, 10, NA, NA, NA, 10, NA, NA, NA),
+                       cv.status = c(rep('ok', 4), rep('not_assessable', 4), 'ok', rep('not_assessable', 3)))
+    assessed <- list(sets = sets, dilution = data.frame(sample.name = c('A', 'B'), pass = c(TRUE, FALSE)))
+    # A counts once over its two dilutions, B has dilutions that disagree, C one replicate reported
+    # (the rule "report"), D only exploratory values, E one dilution with a result, F one replicate
+    # withheld (the rule "withhold": no mean)
+    count <- LinearityApp:::report_sample_counts
+    result <- count(wells, assessed, 'passed')
+    expect_equal(result[c('total', 'qualified')], list(total = 6L, qualified = 3L))
+    expect_equal(as.integer(result$reasons[c('no_value', 'single', 'dilutions')]), c(1L, 1L, 1L))
+    expect_equal(sum(result$reasons), 3L)
+    # a run not accepted reports no sample
+    expect_equal(count(wells, assessed, 'failed'), list(total = 6L, qualified = NULL))
+    expect_equal(count(wells, assessed, 'not_assessed'), list(total = 6L, qualified = NULL))
+    sets$cv.status[sets$sample.name == 'E'] <- 'high_cv'
+    assessed$sets <- sets
+    result <- count(wells, assessed, 'passed')
+    expect_equal(result[c('total', 'qualified')], list(total = 6L, qualified = 2L))
+    expect_equal(as.integer(result$reasons['precision']), 1L)
+    # a design without technical replicates: every sample of one well with a value counts
+    one <- sets[sets$dilution == 1, ]
+    one$n <- 1
+    one$n.quantified <- ifelse(is.na(one$mean), 0, 1)
+    one$cv.status <- 'not_assessable'
+    single <- count(wells[wells$dilution == 1, ], list(sets = one), 'passed')
+    expect_equal(single$qualified, 4L)
+    expect_equal(names(single$reasons), 'no_value')
+})
+
+
+test_that('report diagnoses failed levels using the configured minimum, not the aggregate alone', {
+    q <- list(background = 'ok', accepted = FALSE, calibration = list(accepted = TRUE),
+              qc = list(accepted = FALSE, wells = data.frame(pass = rep(c(TRUE, FALSE), c(6, 3))),
+                        levels = data.frame(id = c('QC-L', 'QC-M', 'QC-H'), n = 3, n.pass = c(3, 3, 0),
+                                            pass = c(TRUE, TRUE, FALSE))),
+              criteria = qc_criteria())
+    d <- LinearityApp:::report_run_diagnostics(list(quality = q))
+    rows <- LinearityApp:::report_diagnostic_rows(d, NULL, '4PL', NULL, 'pg/mL',
+                                                  list(status = 'none'), NULL, 'en')
+    values <- stats::setNames(vapply(rows, `[[`, '', 'value'), vapply(rows, `[[`, '', 'label'))
+    expect_identical(values[['Quality controls']], 'Failed · 6/9 wells within limits · QC-H 0/3 (min. 2)')
+    expect_identical(values[['Background']], 'Not subtracted')
+    q$calibration$accepted <- FALSE
+    q$standards <- data.frame(pass = c(FALSE, FALSE, TRUE), status = c('fail', 'outside_interval', 'pass'),
+                              bias = c(25, 1, 1), bias.limit = 20, calc.cv = c(30, NA, 1), cv.limit = 20)
+    d <- LinearityApp:::report_run_diagnostics(list(quality = q))
+    expect_identical(d$qc, 'not_assessed')
+    expect_equal(d$calibration_failures, c(bias = 1, precision = 1, range = 1))
+})
+
+
+test_that('first-page status color preserves the plain explanation in preview and Word', {
+    params <- list(type = 'params', status = TRUE, items = list(
+        list(label = 'Calibration', value = 'Passed · 8/8', status = 'passed', status_text = 'Passed'),
+        list(label = 'QC', value = 'Failed · QC-H 0/3', status = 'failed', status_text = 'Failed'),
+        list(label = 'Run', value = 'Not assessed', status = 'not_assessed', status_text = 'Not assessed')
+    ))
+    blocks <- list(params)
+    html <- as.character(LinearityApp:::report_preview(blocks, NULL))
+    expect_match(html, 'color: #146C43', fixed = TRUE)
+    expect_match(html, 'color: #B42318', fixed = TRUE)
+    expect_match(html, 'QC-H 0/3', fixed = TRUE)
+    expect_null(LinearityApp:::report_status_parts(params$items[[3]]))
+    path <- tempfile(fileext = '.docx')
+    on.exit(unlink(path))
+    LinearityApp:::write_report(blocks, path, NULL)
+    xml <- xml2::read_xml(unz(path, 'word/document.xml'))
+    ns <- xml2::xml_ns(xml)
+    for (case in list(c('Passed', '146C43'), c('Failed', 'B42318'))) {
+        node <- xml2::xml_find_first(xml, sprintf('//w:r[w:t="%s"]/w:rPr/w:color', case[[1]]), ns)
+        expect_identical(xml2::xml_attr(node, 'val'), case[[2]])
+    }
+})
+
+test_that('the three calibration metrics share one line directly below the diagnostic plots', {
+    r <- calculate(load_sample('griess'), 'QRM')
+    d <- LinearityApp:::report_run_diagnostics(r)
+    full <- LinearityApp:::curve_stat_lines(r)
+    expect_equal(d$curve_metrics[1:2], full[1:2])
+    args <- list(date = '2026-12-09', title = 'Demo', method = 'QRM',
+                 model_table = NULL, result_table = NULL, diagnostics = d, curve_stats = full)
+    brief <- do.call(LinearityApp:::report_blocks, c(list(type = 'short'), args))
+    plot <- which(vapply(brief, function(b) identical(b$type, 'plot'), TRUE))
+    expect_equal(brief[[plot]]$height, 3.4)
+    metrics <- brief[[plot + 1L]]
+    expect_identical(metrics$type, 'metrics')
+    for (key in c('R²:', 'Mean |error|:', 'Lack-of-fit:')) expect_match(metrics$text, key, fixed = TRUE)
+    # in Word: centred, in 11.5 pt (23 half-points); in the preview: its own class
+    path <- tempfile(fileext = '.docx')
+    on.exit(unlink(path))
+    LinearityApp:::write_report(list(metrics), path, NULL)
+    xml <- paste(readLines(unz(path, 'word/document.xml'), warn = FALSE, encoding = 'UTF-8'), collapse = '')
+    paragraph <- regmatches(xml, regexpr('<w:p>(?:(?!</w:p>).)*Lack-of-fit(?:(?!</w:p>).)*</w:p>', xml, perl = TRUE))
+    expect_match(paragraph, '<w:jc w:val="center"/>', fixed = TRUE)
+    expect_match(paragraph, '<w:sz w:val="23"/>', fixed = TRUE)
+    expect_match(as.character(LinearityApp:::report_preview(list(metrics), NULL)), 'class="report-metrics"', fixed = TRUE)
+    r$lack_of_fit$p <- NA_real_
+    compact <- LinearityApp:::curve_stat_lines(r, compact = TRUE)
+    expect_identical(compact[[3]]$value, '—')
+    expect_false(identical(LinearityApp:::curve_stat_lines(r)[[3]]$value, '—'))
+})
+
+test_that('the short report keeps coefficients without repeating first-page calibration metrics', {
+    r <- calculate(load_sample('griess'), 'QRM')
+    r$lack_of_fit$p <- 0.23
+    stats <- LinearityApp:::curve_stat_lines(r)
+    args <- list(date = '2026-12-09', title = 'Demo', method = 'QRM', units = 'mg/L', weights = '1/y',
+                 model_table = get_coef_ci(r$fit), result_table = NULL, equation = 'model equation',
+                 curve_stats = stats, diagnostics = LinearityApp:::report_run_diagnostics(r),
+                 at_blank = 'Rule for blank', exploration = list(list(type = 'line', label = 'Exploration: ',
+                                                                        value = 'Example')))
+    params <- function(blocks) unlist(lapply(Filter(function(x) x$type == 'params', blocks), function(x) {
+        vapply(x$items, `[[`, '', 'label')
+    }), use.names = FALSE)
+    after_break <- function(blocks) {
+        br <- which(vapply(blocks, function(x) identical(x$type, 'page_break'), TRUE))
+        blocks[-seq_len(br)]
+    }
+    short <- do.call(LinearityApp:::report_blocks, c(list(type = 'short'), args))
+    after <- after_break(short)
+    expect_false(any(c('Concentration units: ', 'Calibration method: ', 'Weighting: ',
+                       'R²: ', 'Mean |error|: ', 'Lack-of-fit: ') %in% params(after)))
+    table <- Filter(function(x) x$type == 'table', after)[[1]]
+    expect_identical(names(table$data), c('Coefficient', 'Estimate', 'CI lower', 'CI upper'))
+    expect_equal(unname(as.list(table$data)), unname(as.list(args$model_table)))
+    expect_true('Model equation: ' %in% params(after))
+    result_start <- which(vapply(after, function(x) identical(x$text, 'Result'), TRUE))
+    expect_false('Exploration: ' %in% params(after[seq_len(result_start)]))
+    expect_true('Exploration: ' %in% params(after[-seq_len(result_start)]))
+
+    r$lack_of_fit$p <- NA_real_
+    args$curve_stats <- LinearityApp:::curve_stat_lines(r)
+    args$diagnostics <- LinearityApp:::report_run_diagnostics(r)
+    after <- after_break(do.call(LinearityApp:::report_blocks, c(list(type = 'short'), args)))
+    expect_true('Lack-of-fit: ' %in% params(after))
+    expect_false('R²: ' %in% params(after))
+
+    # the short report has its first page only
+    args$diagnostics <- NULL
+    expect_error(do.call(LinearityApp:::report_blocks, c(list(type = 'short'), args)), 'run diagnostics')
 })

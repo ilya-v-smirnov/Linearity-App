@@ -35,7 +35,8 @@ save_report(
   est_means_table = NULL,
   est_dilution_table = NULL,
   curve_stats = NULL,
-  criteria = NULL
+  criteria = NULL,
+  diagnostics = NULL
 )
 }
 \arguments{
@@ -96,9 +97,8 @@ blocks (see \code{exploration_lines()}), or \code{NULL} without them.}
 \item{units}{Units of concentration (text shown first in the parameters of
 the calibration), or \code{NULL}.}
 
-\item{calibration_status}{The status of the calibration shown at the end
-of the standard curve of the short report (see \code{verdict_text()}), or
-\code{NULL}.}
+\item{calibration_status}{The status of the calibration on the first page
+of the short report (see \code{verdict_text()}), or \code{NULL}.}
 
 \item{est_table}{Exploratory values of the wells (see
 \code{\link[=report_result_tables]{report_result_tables()}}), or \code{NULL} without the exploration mode.}
@@ -114,6 +114,9 @@ result.}
 \item{criteria}{The acceptance criteria of a custom type of analysis (a
 \code{lin_criteria} object, shown after the legend, see \code{criteria_table()}),
 or \code{NULL} for none.}
+
+\item{diagnostics}{The run diagnostics of the short report (see
+\code{report_run_diagnostics()}); required for it.}
 }
 \value{
 Called for its side effect.

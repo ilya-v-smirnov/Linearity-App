@@ -557,16 +557,23 @@ test_that('the background correction is shown and reported', {
     pts <- LinearityApp:::standard_points_table(r, 'en')
     expect_equal(pts[['OD as measured']][1], sprintf('%.4f', 0.1 * 32 + 0.05))
     expect_equal(pts[['Corrected OD']][1], sprintf('%.4f', 0.1 * 32))
-    blocks <- LinearityApp:::report_blocks('short', date = '2026-11-20', title = 't', method = 'm',
+    # the detailed report: its own section, before the standard curve
+    blocks <- LinearityApp:::report_blocks('detailed', date = '2026-11-20', title = 't', method = 'm',
                                            background = r$background,
                                            model_table = get_coef_ci(r$fit), result_table = r$result)
-    # its own section, before the standard curve
     texts <- vapply(blocks, function(b) if (is.null(b$text)) '' else b$text, '')
     expect_lt(which(texts == 'Background'), which(texts == 'Standard curve'))
     values <- report_values(blocks)
     expect_equal(unname(values[c('Type: ', 'Wells used: ', 'Mean OD (±SD): ')]),
                  c('Wash-buffer blank', '2/2', '0.0500 (±0.0000)'))
     expect_false('Excluded wells: ' %in% names(values))
+    # the short report: one row of its first page
+    short <- LinearityApp:::report_blocks('short', date = '2026-11-20', title = 't', method = 'm',
+                                          background = r$background, diagnostics = LinearityApp:::report_run_diagnostics(r),
+                                          model_table = get_coef_ci(r$fit), result_table = r$result)
+    rows <- Filter(function(b) isTRUE(b$status), short)[[1]]$items
+    expect_equal(rows[[2]]$label, 'Background')
+    expect_equal(rows[[2]]$value, 'Subtracted: 0.0500 OD (SD 0.0000) · Wash-buffer blank (2/2 wells)')
     # the wells excluded by the user: only their positions in the short report, with the reasons in the detailed one
     key <- r$background$wells$key[1]
     ex <- calculate(data, 'LIN', exclude_background = data.frame(key = key, reason = 'Outlier'))
@@ -781,6 +788,7 @@ test_that('without the exploration mode only the values of the sample result are
     on <- calculate(data, 'LIN', criteria = accept_any(), extrapolate = 'below', lod = 0.25, substitution = 'lod_half')
     blocks <- LinearityApp:::report_blocks('short', date = '2026-11-30', title = 't', method = 'm',
                                            exploration = LinearityApp:::exploration_lines(on, 'en', 'nM'),
+                                           diagnostics = LinearityApp:::report_run_diagnostics(on),
                                            model_table = get_coef_ci(on$fit), result_table = on$result)
     values <- report_values(blocks)
     expect_equal(values[['Extrapolation (C.est): ']], 'below the lowest calibrator')

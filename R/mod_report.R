@@ -108,6 +108,7 @@ mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reacti
                           exploration = exploration_lines(r, lang, units),
                           units = units,
                           calibration_status = verdict_text(r, lang, units),
+                          diagnostics = if (type() == 'short') report_run_diagnostics(r, criteria_type(), assessment, lang),
                           equation = model_equation_text(r$fit),
                           curve_stats = curve_stat_lines(r, lang),
                           criteria = if (identical(criteria_type(), 'custom')) r$quality$criteria,
@@ -129,7 +130,11 @@ mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reacti
         })
 
         output$preview <- shiny::renderUI({
-            report_preview(blocks(), shiny::plotOutput(session$ns('plot'), height = '260px'), lang)
+            plot_ui <- function(block) {
+                height <- if (is.null(block$height)) '260px' else paste0(round(block$height * 120), 'px')
+                shiny::plotOutput(session$ns('plot'), height = height)
+            }
+            report_preview(blocks(), plot_ui, lang)
         })
         output$plot <- shiny::renderPlot(plot())
 

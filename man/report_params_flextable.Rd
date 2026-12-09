@@ -4,10 +4,12 @@
 \alias{report_params_flextable}
 \title{Parameters of a Report Section for Word}
 \usage{
-report_params_flextable(items)
+report_params_flextable(items, status = FALSE)
 }
 \arguments{
 \item{items}{The \code{items} of a \code{params} block (see \code{\link[=report_blocks]{report_blocks()}}).}
+
+\item{status}{Whether the block is the table of the run diagnostics.}
 }
 \value{
 A flextable.
@@ -16,5 +18,10 @@ A flextable.
 The labels in one column and the values, in bold, in the other: a table
 without lines, so that the values are aligned under each other and a
 long value wraps within its column.
+}
+\details{
+With \code{status} (the run diagnostics of the short report) the labels are in
+bold and the values plain, with the status word that begins a value
+coloured (see \code{\link[=report_status_parts]{report_status_parts()}}).
 }
 \keyword{internal}

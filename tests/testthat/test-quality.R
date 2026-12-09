@@ -655,6 +655,7 @@ test_that('the equation of the model is written in the reports', {
     for (type in c('short', 'detailed')) {
         blocks <- LinearityApp:::report_blocks(type, date = '2026-11-21', title = 't', method = 'm',
                                                equation = LinearityApp:::model_equation_text(r$fit),
+                                               diagnostics = LinearityApp:::report_run_diagnostics(r),
                                                model_table = get_coef_ci(r$fit), result_table = r$result)
         expect_equal(report_values(blocks)[[tr('report.equation', 'en')]], 'log₁₀(OD) = a + b · log₁₀(C)')
         # the last parameter, right before the coefficients
@@ -756,6 +757,7 @@ test_that('a planned singlet is told apart from a replicate left alone', {
     blocks <- function(type) {
         LinearityApp:::report_blocks(type, date = '2026-11-21', title = 't', method = 'm',
                                      model_table = get_coef_ci(r$fit), result_table = r$result,
+                                     diagnostics = LinearityApp:::report_run_diagnostics(r),
                                      quality = list(summary = LinearityApp:::quality_summary(r, 'en'), tables = tabs))
     }
     wells_table <- function(b) {

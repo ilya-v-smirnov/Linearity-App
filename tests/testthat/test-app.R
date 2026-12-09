@@ -408,9 +408,14 @@ test_that('the report module gives the units, the status of the calibration and 
     shiny::testServer(LinearityApp:::mod_report_server,
                       args = list(lang = 'en', curve = curve, summary = summary), {
         html <- output$preview$html
-        expect_match(html, 'Concentration units: </td>[[:space:]]*<td>[[:space:]]*<strong>nM</strong>')
+        # the first page: the diagnostics with the units and the status of the run and of the calibration
+        expect_false(grepl('<th>Criterion</th>', html, fixed = TRUE))
+        expect_false(grepl('Run diagnostics', html, fixed = TRUE))
+        expect_match(html, '<strong>Units</strong>[[:space:]]*</td>[[:space:]]*<td>nM</td>')
+        expect_match(html, '<strong>Calibration</strong>[[:space:]]*</td>[[:space:]]*<td>[[:space:]]*<strong style="color: #[0-9A-F]{6}">(Passed|Failed)</strong>')
+        expect_match(html, '<strong>Quality controls</strong>[[:space:]]*</td>[[:space:]]*<td>Not in the design</td>')
+        expect_match(html, '<hr/>', fixed = TRUE)
         expect_match(html, 'Extrapolation (C.est): ', fixed = TRUE)
-        expect_match(html, '<strong>Calibration (accepted|rejected)')
         expect_match(html, 'Lack-of-fit: ', fixed = TRUE)
         expect_match(html, '<div class="report-caption">Exploratory values (C.est)</div>', fixed = TRUE)
         # the criteria only with a custom type of analysis

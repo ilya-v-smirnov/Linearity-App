@@ -4,13 +4,15 @@
 \alias{report_flextable}
 \title{A Report Table for Word}
 \usage{
-report_flextable(data, merge = NULL)
+report_flextable(data, merge = NULL, width = 0)
 }
 \arguments{
 \item{data}{A data.frame.}
 
 \item{merge}{Indices of the columns whose equal cells are merged, or
 \code{NULL}.}
+
+\item{width}{Preferred fraction of the text width; zero uses the default.}
 }
 \value{
 A flextable.

@@ -3,13 +3,16 @@
 #' The report is a list of blocks; the same blocks are written to Word
 #' ([write_report()]) and shown as a preview in the app ([report_preview()]).
 #'
-#' * `short`: the background, the standard curve (plots, units, model and
-#'   its parameters with the statistics of the fit, the standard wells
-#'   excluded by the user, the standard levels that deviate from the plan of
-#'   the wells when there are any, and the status of the calibration at the
-#'   end), the quality controls (when the plate has some), the sample results,
-#'   and the result summary: the technical replicates and the agreement
-#'   between dilutions;
+#' * `short`: a first page with the run diagnostics (the status of the run,
+#'   the background, the calibration, the model, the units, the quality
+#'   controls and the samples with a result, see [report_run_diagnostics()]),
+#'   the plot with the statistics of the fit and, when there are a few, the
+#'   levels of the quality controls; then the standard curve (the equation and
+#'   the coefficients, the standard wells excluded by the user, the standard
+#'   levels that deviate from the plan of the wells when there are any), the
+#'   quality controls when they did not fit on the first page, the sample
+#'   results, and the result summary: the technical replicates and the
+#'   agreement between dilutions;
 #' * `detailed`: the analysis parameters, the background, the standard curve
 #'   with the statistics of the fit, the comparison of models, the excluded
 #'   points and their effect on the calibration, the full quality assessment
@@ -48,9 +51,12 @@
 #'
 #' @return A list of blocks, each a list with `type` (`page_header`, `date`,
 #'   `title`, `heading`, `subheading`, `caption`, `params`, `line`, `strong`,
-#'   `text`, `legend`, `list`, `plot`, `table`) and its content; a `table` has
+#'   `text`, `legend`, `metrics` (the statistics of the fit under the plot),
+#'   `list`, `plot`, `table`, `page_break`) and its content; a `table` has
 #'   an `align` (`"left"`, or `"center"` for the coefficients of the model)
 #'   and may have `merge`, the columns whose equal cells are merged.
+#' @param diagnostics The run diagnostics of the first page of the short report
+#'   (see [report_run_diagnostics()]); required for it.
 #' @keywords internal
 report_blocks <- function(type = c('short', 'detailed'), date, title, method, scale = NULL, weights = NULL,
                           background = NULL, at_blank = NULL, equation = NULL,
@@ -59,12 +65,21 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
                           notes = character(0), lang = 'en', exclusion_effect = NULL,
                           operator = NULL, plate = NULL, exploration = NULL, units = NULL,
                           calibration_status = NULL, est_table = NULL, est_means_table = NULL,
-                          est_dilution_table = NULL, curve_stats = NULL, criteria = NULL) {
+                          est_dilution_table = NULL, curve_stats = NULL, criteria = NULL, diagnostics = NULL) {
     type <- match.arg(type)
     t <- function(key) tr(key, lang)
     b <- function(type, ...) list(type = type, ...)
     has_rows <- function(x) !is.null(x) && nrow(x) > 0
-    table <- function(x, align = 'left') if (has_rows(x)) list(b('table', data = x, align = align))
+    # The columns of the coefficients (see get_coef_ci()) under their names
+    if (has_rows(model_table)) {
+        keys <- c(coef = 'report.coef_label', est = 'report.coef_estimate',
+                  ci.lower = 'report.coef_ci_lower', ci.upper = 'report.coef_ci_upper')
+        cols <- intersect(names(model_table), names(keys))
+        names(model_table)[match(cols, names(model_table))] <- vapply(keys[cols], t, '')
+    }
+    table <- function(x, align = 'left', width = 0) {
+        if (has_rows(x)) list(b('table', data = x, align = align, width = width))
+    }
     line <- function(key, value) list(b('line', label = t(key), value = value))
     # The lines of a section as one block of parameters
     params <- function(...) {
@@ -110,11 +125,6 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
     # The equation of the model, before its coefficients
     equation_line <- if (given(equation)) line('report.equation', equation)
     units_line <- if (given(units)) line('report.units', trimws(units))
-    # The status of the calibration: its decision, then the range or the rule not met (see verdict_text())
-    status_part <- if (!is.null(calibration_status)) {
-        c(list(b('strong', text = calibration_status$title, space = TRUE)),
-          lapply(c(calibration_status$head, calibration_status$tail), function(x) b('text', text = x)))
-    }
     # A table of results and, in the exploration mode, its exploratory values, each under its label
     pair <- function(x, est, label, note = FALSE) {
         if (!exploring) return(table(x))
@@ -137,16 +147,40 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
     }
 
     if (type == 'short') {
+        if (is.null(diagnostics)) stop('The short report needs the run diagnostics', call. = FALSE)
         excluded_keys <- if (has_rows(exclusions)) exclusions[[t('exclusion.key')]]
+        qc_levels <- quality$tables$qc
+        # A few QC levels fit on the first page; more go after the curve
+        qc_on_first <- diagnostics$qc %in% c('passed', 'failed') && has_rows(qc_levels) && nrow(qc_levels) <= 4L
+        plot_on_first <- !identical(calibration_status$status, 'background')
+        # The first page has the fitting setup and the statistics of the fit; a lack-of-fit
+        # shown there as a dash keeps its reason with the curve
+        stat_details <- if (!plot_on_first || !length(diagnostics$curve_metrics)) stats_lines else
+            if (isTRUE(diagnostics$lof_unavailable) && length(stats_lines) >= 3L) stats_lines[3L]
+        rows <- report_diagnostic_rows(diagnostics, calibration_status, method, weights, units,
+                                       background, excluded_keys, lang)
+        first_page <- c(
+            list(b('params', items = rows, status = TRUE)),
+            if (plot_on_first) {
+                # Two nearly square panels across the page
+                c(list(b('plot', height = 3.4)),
+                  if (length(diagnostics$curve_metrics)) {
+                      metrics <- vapply(diagnostics$curve_metrics, function(x) paste0(x$label, x$value), '')
+                      list(b('metrics', text = paste(metrics, collapse = '   \u00b7   ')))
+                  })
+            },
+            if (qc_on_first) {
+                bias <- match(t('col.bias'), names(qc_levels))
+                if (!is.na(bias)) names(qc_levels)[bias] <- t('report.diagnostic_qc_bias')
+                c(list(b('heading', text = t('report.diagnostic_qc_levels'), compact = TRUE)),
+                  table(qc_levels, width = 1))
+            },
+            list(b('page_break')))
         return(c(head,
-                 background_part,
-                 list(b('heading', text = t('report.section_curve')), b('plot')),
-                 params(units_line,
-                        line('report.method', method),
-                        if (!is.null(weights)) line('report.weights', weights),
-                        equation_line,
-                        stats_lines,
-                        exploration_line),
+                 first_page,
+                 list(b('heading', text = t('report.section_curve'))),
+                 if (!plot_on_first) list(b('plot')),
+                 params(equation_line, stat_details),
                  table(model_table, align = 'center'),
                  if (length(excluded_keys) > 0) {
                      list(c(line('report.excluded_wells', paste(excluded_keys, collapse = ', '))[[1]], space = TRUE))
@@ -155,11 +189,13 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
                  if (has_rows(quality$tables$wells_deviating)) {
                      c(list(b('subheading', text = t('quality.section_wells'))), table(quality$tables$wells_deviating))
                  },
-                 status_part,
-                 # The quality controls of the run, as on their tab of the result summary
-                 if (has_rows(quality$tables$qc)) c(list(b('heading', text = t('report.section_qc'))),
-                                                    table(quality$tables$qc)),
+                 # The decision is on the first page; a rejected calibration says here which range is used
+                 lapply(calibration_status$tail, function(x) b('text', text = x)),
+                 if (!qc_on_first && has_rows(qc_levels)) {
+                     c(list(b('heading', text = t('report.section_qc'))), table(qc_levels, width = 1))
+                 },
                  list(b('heading', text = t('report.section_result'))),
+                 params(if (!is.null(at_blank)) line('report.at_blank', at_blank), exploration_line),
                  pair(result_table, est_table, caption, note = TRUE),
                  # The result summary: the technical replicates and the agreement between dilutions
                  if (shown(means_table, est_means_table) || shown(dilution_table, est_dilution_table)) {
@@ -234,6 +270,222 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
       legend,
       criteria_part,
       if (length(notes) > 0) list(b('heading', text = t('report.section_warnings')), b('list', items = notes)))
+}
+
+
+#' Aligned Summary Rows for the Diagnostic Page
+#' @keywords internal
+report_diagnostic_rows <- function(d, cal, method, weights, units, bg, excluded, lang) {
+    t <- function(key, ...) tr(paste0('report.diagnostic_', key), lang, ...)
+    row <- function(label, value, status = NULL) {
+        list(list(label = sub(':[[:space:]]*$', '', label), value = value,
+                  status = status, status_text = if (length(status)) t(status)))
+    }
+    join <- function(...) paste(Filter(function(x) length(x) > 0L && nzchar(x), list(...)), collapse = ' · ')
+
+    run <- t(d$run)
+    if (d$run == 'failed') run <- join(run, t('review_only'))
+    if (d$profile %in% setdiff(analysis_types(), 'none')) {
+        run <- join(run, tr(paste0('crit.preset_', d$profile), lang))
+    }
+
+    background <- if (is.null(bg)) t('background_missing') else if (identical(bg$status, 'ok')) {
+        avg <- sprintf('%.4f OD', bg$value)
+        if (is.finite(bg$sd)) avg <- sprintf('%.4f OD (SD %.4f)', bg$value, bg$sd)
+        join(t('background_subtracted', value = avg),
+             paste0(paste(role_labels(bg$roles, lang), collapse = ' + '), ' (',
+                    t('background_wells', n = bg$n, total = bg$n_roles), ')'))
+    } else if (identical(bg$status, 'unavailable')) {
+        t('background_unavailable', total = bg$n_roles)
+    } else {
+        t('background_not_subtracted')
+    }
+
+    counts <- d$calibration
+    cal_status <- if (!is.null(cal) && !is.null(counts) && !identical(cal$status, 'background')) {
+        if (isFALSE(counts$accepted)) 'failed' else 'passed'
+    }
+    calibration <- if (is.null(cal)) t('not_assessed') else if (identical(cal$status, 'background')) {
+        t('not_assessed')
+    } else if (is.null(counts)) {
+        join(cal$title, sub('[.]$', '', paste(cal$head, collapse = ' ')))
+    } else {
+        levels <- t('cal_levels', n = counts$n_pass, total = counts$n_levels)
+        if (isFALSE(counts$accepted)) {
+            reasons <- if (length(d$calibration_failures)) {
+                paste(vapply(names(d$calibration_failures), function(k) {
+                    paste0(t(paste0('cal_', k)), ': ', d$calibration_failures[[k]])
+                }, ''), collapse = '; ')
+            }
+            join(t('failed'), paste0(levels, ' (', t('minimum', n = counts$n_needed), ')'), reasons)
+        } else {
+            accepted_range <- if (length(d$range) == 2L && all(is.finite(d$range))) {
+                paste0(paste(signif(d$range, 3), collapse = '–'),
+                       if (length(units) == 1L && !is.na(units) && nzchar(trimws(units))) paste0(' ', trimws(units)))
+            }
+            join(t('passed'), levels, accepted_range,
+                 if (identical(cal$status, 'no_cv')) t('cal_cv_unassessed', n = counts$n_no_cv))
+        }
+    }
+    if (length(excluded) > 0L) calibration <- join(calibration, t('cal_wells_excluded', n = length(excluded)))
+
+    qc <- t(d$qc)
+    if (d$qc %in% c('passed', 'failed')) {
+        qc <- join(qc, t('qc_counts', n = d$qc_pass, total = d$qc_total))
+    }
+    if (length(d$qc_failure) > 0L) {
+        limit <- function(p, n) ceiling((p - 1e-9) * n)
+        q <- d$qc_failure
+        if (nrow(q$levels) > 0L) {
+            # Show up to three offenders; the full table remains available later if needed.
+            levels <- utils::head(q$levels, 3L)
+            needed <- limit(q$level_fraction, levels$n)
+            labels <- if (length(needed) == nrow(levels)) {
+                sprintf('%s %s/%s (%s)', levels$id, levels$n.pass, levels$n,
+                        vapply(needed, function(n) t('minimum', n = n), ''))
+            } else sprintf('%s %s/%s', levels$id, levels$n.pass, levels$n)
+            if (nrow(q$levels) > 3L) labels <- c(labels, t('more_levels', n = nrow(q$levels) - 3L))
+            qc <- join(qc, paste(labels, collapse = '; '))
+        }
+        target <- limit(q$fraction, d$qc_total)
+        if (length(target) == 1L && d$qc_pass < target) qc <- join(qc, t('minimum_overall', n = target))
+    }
+
+    sm <- d$samples
+    samples <- if (!is.null(sm$qualified)) {
+        reasons <- if (length(sm$reasons)) {
+            paste(vapply(names(sm$reasons), function(k) {
+                paste0(t(paste0('sample_', k)), ': ', sm$reasons[[k]])
+            }, ''), collapse = '; ')
+        }
+        join(paste0(sm$qualified, '/', sm$total), reasons)
+    } else if (!is.null(sm$total) && sm$total > 0L) {
+        t('samples_withheld', total = sm$total)
+    } else {
+        t('no_samples')
+    }
+    unit <- if (length(units) == 1L && !is.na(units) && nzchar(trimws(units))) trimws(units)
+        else t('units_missing')
+    c(row(t('run'), run, d$run),
+      row(tr('report.section_background', lang), background),
+      row(t('calibration_row'), calibration, cal_status),
+      row(t('model_weighting'), join(method, if (length(weights)) weights else t('unweighted'),
+                                    if (length(d$residual_scale)) t('residual_scale', scale = d$residual_scale))),
+      row(t('units_row'), unit),
+      row(t('qc'), qc, d$qc),
+      row(t('samples'), samples))
+}
+
+
+#' Status and QC Counts for the Diagnostic Page
+#'
+#' The status of the run is the decision of [assess_run()]: a run without
+#' quality controls in its design is accepted on its calibration. The quality
+#' controls are `"not_planned"` without QC wells in the data, `"not_assessed"`
+#' when they were planned but the background or the calibration gives no basis
+#' for them, else `"passed"` or `"failed"`.
+#'
+#' @param result Output of [calculate()].
+#' @param profile Type of analysis (see [analysis_types()]).
+#' @param assessment The assessment of the samples of the result summary (see
+#'   [assess_samples()]).
+#' @param lang Language code.
+#'
+#' @return A list for [report_diagnostic_rows()].
+#' @keywords internal
+report_run_diagnostics <- function(result, profile = 'none', assessment = result$quality, lang = 'en') {
+    q <- result$quality
+    qc <- q$qc
+    measurable <- !identical(q$background, 'unavailable')
+    calibration_ok <- !isFALSE(q$calibration$accepted)
+    qc_planned <- !is.null(qc)
+    qc_assessed <- qc_planned && measurable && calibration_ok && !is.null(qc$accepted) && !is.na(qc$accepted)
+    run <- if (!measurable) 'not_assessed' else if (isTRUE(q$accepted)) 'passed' else 'failed'
+    list(profile = if (length(profile) == 1L && !is.na(profile)) profile else 'none',
+         run = run,
+         qc = if (!qc_planned) 'not_planned' else if (!qc_assessed) 'not_assessed' else
+             if (isTRUE(qc$accepted)) 'passed' else 'failed',
+         calibration = q$calibration,
+         range = result$calibration_range,
+         calibration_failures = if (measurable && !calibration_ok) report_calibration_failures(q$standards),
+         qc_pass = if (qc_assessed) sum(qc$wells$pass, na.rm = TRUE),
+         qc_total = if (qc_assessed) nrow(qc$wells),
+         qc_failure = if (qc_assessed && isFALSE(qc$accepted)) {
+             list(levels = if (is.null(qc$levels)) data.frame()
+                  else qc$levels[which(!qc$levels$pass), , drop = FALSE],
+                  level_fraction = q$criteria$qc_level_fraction, fraction = q$criteria$qc_fraction)
+         },
+         residual_scale = if (!is.null(result$fit)) {
+             if (isTRUE(result$fit$log_scale)) 'log₁₀(OD)' else 'OD'
+         },
+         curve_metrics = if (inherits(result$fit, 'lin_fit')) curve_stat_lines(result, lang, compact = TRUE),
+         lof_unavailable = length(result$lack_of_fit$p) != 1L || is.na(result$lack_of_fit$p),
+         samples = report_sample_counts(result$result, assessment, run))
+}
+
+
+#' Count Causes on Rejected Calibration Levels
+#' @keywords internal
+report_calibration_failures <- function(standards) {
+    if (is.null(standards)) return(NULL)
+    bad <- standards[which(!standards$pass), , drop = FALSE]
+    metric <- bad$status == 'fail'
+    bias <- !within_limit(bad$bias, bad$bias.limit) & !is.na(bad$bias)
+    cv <- !within_limit(bad$calc.cv, bad$cv.limit) & !is.na(bad$calc.cv)
+    reasons <- c(bias = sum(metric & bias), precision = sum(metric & cv),
+                 range = sum(bad$status == 'outside_interval'),
+                 wells = sum(!metric & bad$status != 'outside_interval'))
+    reasons[reasons > 0]
+}
+
+
+#' Count Original Samples with a Result for the Diagnostic Page
+#'
+#' A sample (the identity of the agreement between dilutions) counts once
+#' when one of its technical replicate sets has a mean within the range, its
+#' replicate precision is not above the limit and its dilutions do not
+#' disagree: the sets and the dilutions of the result summary (see
+#' [assess_samples()]), so that the count follows its rules (a single
+#' replicate counts unless it is withheld). Exploratory values do not count.
+#' The other samples get one reason each, as the warnings of the summary:
+#' the dilutions disagree, the precision is above the limit, one replicate
+#' only was usable, or no value lies within the range.
+#'
+#' @param wells Well-level sample results.
+#' @param assessment Output of [assess_samples()].
+#' @param run Status of the run (see [report_run_diagnostics()]): only an
+#'   accepted run reports its samples.
+#'
+#' @return A list with `total` (samples), `qualified` (`NULL` when the run is
+#'   not accepted) and `reasons` (a named count).
+#' @keywords internal
+report_sample_counts <- function(wells, assessment, run) {
+    if (is.null(wells) || nrow(wells) == 0L) return(list(total = 0L, qualified = NULL))
+    cols <- sample_key_columns(wells)
+    if (length(cols) == 0L) return(list(total = NULL, qualified = NULL))
+    keys <- unique(row_keys(wells, cols))
+    out <- list(total = length(keys), qualified = NULL)
+    if (!identical(run, 'passed') || is.null(assessment$sets)) return(out)
+
+    sets <- assessment$sets
+    per_set <- row_keys(sets, cols)
+    high_cv <- sets$cv.status %in% 'high_cv'
+    eligible <- per_set[is.finite(sets$mean) & !high_cv]
+    dil <- assessment$dilution
+    failed <- if (!is.null(dil)) row_keys(dil[which(!dil$pass), , drop = FALSE], cols)
+    qualified <- setdiff(intersect(keys, eligible), failed)
+    out$qualified <- length(qualified)
+    lost <- setdiff(keys, qualified)
+    if (length(lost)) {
+        single <- per_set[sets$n >= 2 & sets$n.quantified == 1 & !is.finite(sets$mean)]
+        reasons <- vapply(lost, function(k) {
+            if (k %in% failed) 'dilutions' else if (k %in% per_set[high_cv]) 'precision' else
+                if (k %in% single) 'single' else 'no_value'
+        }, '')
+        out$reasons <- table(factor(reasons, levels = c('no_value', 'single', 'precision', 'dilutions')))
+        out$reasons <- out$reasons[out$reasons > 0L]
+    }
+    out
 }
 
 
@@ -439,9 +691,10 @@ report_table_text <- function(data) {
 #' @param merge Indices of the columns whose equal cells are merged, or
 #'   `NULL`.
 #'
+#' @param width Preferred fraction of the text width; zero uses the default.
 #' @return A flextable.
 #' @keywords internal
-report_flextable <- function(data, merge = NULL) {
+report_flextable <- function(data, merge = NULL, width = 0) {
     # Numbers, also those given as text (the tables of the samples are formatted before), to the right
     numbers <- which(vapply(data, function(x) {
         if (is.numeric(x)) return(TRUE)
@@ -476,7 +729,18 @@ report_flextable <- function(data, merge = NULL) {
         ft <- flextable::bg(ft, i = seq(2, nrow(data), by = 2), bg = '#F2F2F2', part = 'body')
     }
     # A row is not split between two pages
-    flextable::set_table_properties(ft, layout = 'autofit', opts_word = list(split = FALSE))
+    flextable::set_table_properties(ft, layout = 'autofit', width = width, opts_word = list(split = FALSE))
+}
+
+
+#' Split a Diagnostic Value into the Status Word and Its Explanation
+#' @keywords internal
+report_status_parts <- function(item) {
+    colors <- c(passed = '#146C43', failed = '#B42318')
+    if (length(item$status) != 1L || !item$status %in% names(colors) ||
+        length(item$status_text) != 1L || !startsWith(item$value, item$status_text)) return(NULL)
+    list(label = item$status_text, rest = substring(item$value, nchar(item$status_text) + 1L),
+         color = unname(colors[item$status]))
 }
 
 
@@ -486,11 +750,16 @@ report_flextable <- function(data, merge = NULL) {
 #' without lines, so that the values are aligned under each other and a
 #' long value wraps within its column.
 #'
+#' With `status` (the run diagnostics of the short report) the labels are in
+#' bold and the values plain, with the status word that begins a value
+#' coloured (see [report_status_parts()]).
+#'
 #' @param items The `items` of a `params` block (see [report_blocks()]).
+#' @param status Whether the block is the table of the run diagnostics.
 #'
 #' @return A flextable.
 #' @keywords internal
-report_params_flextable <- function(items) {
+report_params_flextable <- function(items, status = FALSE) {
     data <- data.frame(label = vapply(items, `[[`, '', 'label'), value = vapply(items, `[[`, '', 'value'))
     ft <- flextable::flextable(data)
     ft <- flextable::delete_part(ft, part = 'header')
@@ -502,6 +771,21 @@ report_params_flextable <- function(items) {
     ft <- flextable::align(ft, align = 'left', part = 'all')
     ft <- flextable::valign(ft, valign = 'top', part = 'all')
     ft <- flextable::padding(ft, padding.top = 1, padding.bottom = 1, padding.left = 0, padding.right = 8)
+    if (isTRUE(status)) {
+        ft <- flextable::bold(ft, j = 1, bold = TRUE)
+        ft <- flextable::bold(ft, j = 2, bold = FALSE)
+        for (i in seq_along(items)) {
+            parts <- report_status_parts(items[[i]])
+            if (is.null(parts)) next
+            emph <- officer::fp_text(font.family = 'Aptos', font.size = 11, bold = TRUE, color = parts$color)
+            plain <- officer::fp_text(font.family = 'Aptos', font.size = 11)
+            ft <- flextable::compose(ft, i = i, j = 'value',
+                       value = flextable::as_paragraph(flextable::as_chunk(parts$label, props = emph),
+                                                       flextable::as_chunk(parts$rest, props = plain)))
+        }
+        ft <- flextable::width(ft, j = 1:2, width = c(1.65, 18 / 2.54 - 1.65))
+        return(flextable::set_table_properties(ft, layout = 'fixed', opts_word = list(split = FALSE)))
+    }
     # The labels on one line each; the values take the rest of the page (18 cm) and wrap when longer
     widths <- flextable::dim_pretty(ft)$widths
     ft <- flextable::width(ft, j = 1:2, width = c(widths[1], min(widths[2], 18 / 2.54 - widths[1])))
@@ -544,8 +828,10 @@ write_report <- function(blocks, file, plot) {
     spaced <- officer::fp_par(padding.top = 6, padding.bottom = 2)
     # The empty line before a table stays with it
     before_table <- officer::fp_par(padding.bottom = 2, keep_with_next = TRUE)
-    styled <- function(style, text) {
-        officer::fpar(officer::ftext(text, styles[[style]]$text), fp_p = styles[[style]]$par)
+    compact_heading <- officer::fp_par(padding.top = 6, padding.bottom = 2, keep_with_next = TRUE)
+    styled <- function(style, text, compact = FALSE) {
+        prop <- if (compact) compact_heading else styles[[style]]$par
+        officer::fpar(officer::ftext(text, styles[[style]]$text), fp_p = prop)
     }
     cm <- function(x) x / 2.54
 
@@ -560,11 +846,17 @@ write_report <- function(blocks, file, plot) {
         }), recursive = FALSE)
         officer::block_list(do.call(officer::fpar, c(runs, list(fp_p = officer::fp_par(text.align = 'right')))))
     }
+    # The page and the number of pages, as fields that Word updates
+    footer <- officer::block_list(officer::fpar(officer::run_word_field('PAGE', prop = small_text),
+                                                officer::ftext('/', small_text),
+                                                officer::run_word_field('NUMPAGES', prop = small_text),
+                                                fp_p = officer::fp_par(text.align = 'right')))
     section <- officer::prop_section(
         page_size = officer::page_size(orient = 'portrait', width = cm(21), height = cm(29.7)),
         page_margins = officer::page_mar(top = cm(2), bottom = cm(2.5), left = cm(1.5), right = cm(1.5),
                                          header = cm(1.25), footer = cm(1.25), gutter = 0),
         header_default = header,
+        footer_default = footer,
         type = 'continuous')
 
     report <- officer::read_docx()
@@ -577,7 +869,7 @@ write_report <- function(blocks, file, plot) {
         report <- switch(
             block$type,
             date = , heading = , subheading = , caption = {
-                officer::body_add_fpar(report, styled(block$type, block$text))
+                officer::body_add_fpar(report, styled(block$type, block$text, isTRUE(block$compact)))
             },
             title = {
                 # Each line of a title written on several lines
@@ -596,13 +888,23 @@ write_report <- function(blocks, file, plot) {
             text = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$text, norm_text), fp_p = plain)),
             legend = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$text, small_text),
                                                                   fp_p = officer::fp_par(padding.top = 6))),
+            # The statistics of the fit, centred under the plot and a little larger than the text
+            metrics = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$text, font(11.5)),
+                                                                   fp_p = officer::fp_par(text.align = 'center',
+                                                                                          padding.top = 4))),
             list = Reduce(function(r, item) {
                 officer::body_add_fpar(r, officer::fpar(officer::ftext(paste('-', item), norm_text), fp_p = plain))
             }, block$items, report),
-            plot = officer::body_add_gg(report, plot, width = 7, height = 3.2),
-            params = flextable::body_add_flextable(report, report_params_flextable(block$items), align = 'left'),
-            table = flextable::body_add_flextable(spacer(report), report_flextable(block$data, block$merge),
-                                                  align = if (is.null(block$align)) 'left' else block$align),
+            page_break = officer::body_add_break(report),
+            plot = officer::body_add_gg(report, plot, width = 7,
+                                       height = if (is.null(block$height)) 3.2 else block$height),
+            params = flextable::body_add_flextable(report, report_params_flextable(block$items, block$status), align = 'left'),
+            table = {
+                width <- if (is.null(block$width)) 0 else block$width
+                ft <- report_flextable(block$data, block$merge, width)
+                flextable::body_add_flextable(spacer(report), ft,
+                                             align = if (is.null(block$align)) 'left' else block$align)
+            },
             report
         )
         previous <- block$type
@@ -618,7 +920,7 @@ write_report <- function(blocks, file, plot) {
 #' An HTML page with the blocks of the report; long tables are cut.
 #'
 #' @param blocks Output of [report_blocks()].
-#' @param plot_output UI of the plot (e.g. a [shiny::plotOutput()]).
+#' @param plot_output UI of the plot, or a function taking its report block and returning the UI.
 #' @param lang Language code.
 #' @param max_rows Rows of a table shown in the preview.
 #'
@@ -652,15 +954,27 @@ report_preview <- function(blocks, plot_output, lang = 'en', max_rows = 8) {
                heading = shiny::div(class = 'report-heading', block$text),
                subheading = shiny::div(class = 'report-subheading', block$text),
                caption = shiny::div(class = 'report-caption', block$text),
-               params = shiny::tags$table(class = 'report-params', lapply(block$items, function(item) {
-                   shiny::tags$tr(shiny::tags$td(item$label), shiny::tags$td(shiny::strong(item$value)))
-               })),
+               params = shiny::tags$table(class = 'report-params',
+                   shiny::tags$tbody(lapply(block$items, function(item) {
+                       if (!isTRUE(block$status)) {
+                           shiny::tags$tr(shiny::tags$td(item$label), shiny::tags$td(shiny::strong(item$value)))
+                       } else {
+                           status <- report_status_parts(item)
+                           value <- if (is.null(status)) item$value else {
+                               shiny::tagList(shiny::strong(style = paste0('color: ', status$color), status$label),
+                                              status$rest)
+                           }
+                           shiny::tags$tr(shiny::tags$td(shiny::strong(item$label)), shiny::tags$td(value))
+                       }
+                   }))),
                line = shiny::p(block$label, shiny::strong(block$value)),
                strong = shiny::p(shiny::strong(block$text)),
                text = shiny::p(block$text),
                legend = shiny::p(class = 'report-legend', block$text),
+               metrics = shiny::p(class = 'report-metrics', block$text),
                list = shiny::tags$ul(lapply(block$items, shiny::tags$li)),
-               plot = plot_output,
+               page_break = shiny::tags$hr(),
+               plot = if (is.function(plot_output)) plot_output(block) else plot_output,
                table = shiny::div(class = if (identical(block$align, 'center')) 'report-center',
                                   html_table(block$data)),
                NULL)
@@ -695,9 +1009,10 @@ report_preview <- function(blocks, plot_output, lang = 'en', max_rows = 8) {
 #' @param criteria The acceptance criteria of a custom type of analysis (a
 #'   `lin_criteria` object, shown after the legend, see `criteria_table()`),
 #'   or `NULL` for none.
-#' @param calibration_status The status of the calibration shown at the end
-#'   of the standard curve of the short report (see `verdict_text()`), or
-#'   `NULL`.
+#' @param calibration_status The status of the calibration on the first page
+#'   of the short report (see `verdict_text()`), or `NULL`.
+#' @param diagnostics The run diagnostics of the short report (see
+#'   `report_run_diagnostics()`); required for it.
 #' @param exclusions Optional table of standard points excluded by the user.
 #' @param exclusion_effect Optional tables comparing the calibration on all
 #'   standards with the refitted one (see [exclusion_effect_tables()]).
@@ -751,7 +1066,8 @@ save_report <- function(file,
                         est_means_table = NULL,
                         est_dilution_table = NULL,
                         curve_stats = NULL,
-                        criteria = NULL) {
+                        criteria = NULL,
+                        diagnostics = NULL) {
     blocks <- report_blocks(type, date = date, title = title, method = method, scale = scale, weights = weights,
                             background = background, at_blank = at_blank, equation = equation,
                             model_table = model_table, result_table = result_table, means_table = means_table,
@@ -760,6 +1076,6 @@ save_report <- function(file,
                             operator = operator, plate = plate, exploration = exploration, units = units,
                             calibration_status = calibration_status, est_table = est_table,
                             est_means_table = est_means_table, est_dilution_table = est_dilution_table,
-                            curve_stats = curve_stats, criteria = criteria)
+                            curve_stats = curve_stats, criteria = criteria, diagnostics = diagnostics)
     write_report(blocks, file, plot)
 }

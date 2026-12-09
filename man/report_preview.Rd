@@ -9,7 +9,7 @@ report_preview(blocks, plot_output, lang = "en", max_rows = 8)
 \arguments{
 \item{blocks}{Output of \code{\link[=report_blocks]{report_blocks()}}.}
 
-\item{plot_output}{UI of the plot (e.g. a \code{\link[shiny:plotOutput]{shiny::plotOutput()}}).}
+\item{plot_output}{UI of the plot, or a function taking its report block and returning the UI.}
 
 \item{lang}{Language code.}
 

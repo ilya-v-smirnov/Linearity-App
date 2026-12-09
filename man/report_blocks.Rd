@@ -33,7 +33,8 @@ report_blocks(
   est_means_table = NULL,
   est_dilution_table = NULL,
   curve_stats = NULL,
-  criteria = NULL
+  criteria = NULL,
+  diagnostics = NULL
 )
 }
 \arguments{
@@ -94,9 +95,8 @@ blocks (see \code{exploration_lines()}), or \code{NULL} without them.}
 \item{units}{Units of concentration (text shown first in the parameters of
 the calibration), or \code{NULL}.}
 
-\item{calibration_status}{The status of the calibration shown at the end
-of the standard curve of the short report (see \code{verdict_text()}), or
-\code{NULL}.}
+\item{calibration_status}{The status of the calibration on the first page
+of the short report (see \code{verdict_text()}), or \code{NULL}.}
 
 \item{est_table}{Exploratory values of the wells (see
 \code{\link[=report_result_tables]{report_result_tables()}}), or \code{NULL} without the exploration mode.}
@@ -112,11 +112,15 @@ result.}
 \item{criteria}{The acceptance criteria of a custom type of analysis (a
 \code{lin_criteria} object, shown after the legend, see \code{criteria_table()}),
 or \code{NULL} for none.}
+
+\item{diagnostics}{The run diagnostics of the first page of the short report
+(see \code{\link[=report_run_diagnostics]{report_run_diagnostics()}}); required for it.}
 }
 \value{
 A list of blocks, each a list with \code{type} (\code{page_header}, \code{date},
 \code{title}, \code{heading}, \code{subheading}, \code{caption}, \code{params}, \code{line}, \code{strong},
-\code{text}, \code{legend}, \code{list}, \code{plot}, \code{table}) and its content; a \code{table} has
+\code{text}, \code{legend}, \code{metrics} (the statistics of the fit under the plot),
+\code{list}, \code{plot}, \code{table}, \code{page_break}) and its content; a \code{table} has
 an \code{align} (\code{"left"}, or \code{"center"} for the coefficients of the model)
 and may have \code{merge}, the columns whose equal cells are merged.
 }
@@ -126,13 +130,16 @@ The report is a list of blocks; the same blocks are written to Word
 }
 \details{
 \itemize{
-\item \code{short}: the background, the standard curve (plots, units, model and
-its parameters with the statistics of the fit, the standard wells
-excluded by the user, the standard levels that deviate from the plan of
-the wells when there are any, and the status of the calibration at the
-end), the quality controls (when the plate has some), the sample results,
-and the result summary: the technical replicates and the agreement
-between dilutions;
+\item \code{short}: a first page with the run diagnostics (the status of the run,
+the background, the calibration, the model, the units, the quality
+controls and the samples with a result, see \code{\link[=report_run_diagnostics]{report_run_diagnostics()}}),
+the plot with the statistics of the fit and, when there are a few, the
+levels of the quality controls; then the standard curve (the equation and
+the coefficients, the standard wells excluded by the user, the standard
+levels that deviate from the plan of the wells when there are any), the
+quality controls when they did not fit on the first page, the sample
+results, and the result summary: the technical replicates and the
+agreement between dilutions;
 \item \code{detailed}: the analysis parameters, the background, the standard curve
 with the statistics of the fit, the comparison of models, the excluded
 points and their effect on the calibration, the full quality assessment

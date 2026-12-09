@@ -239,16 +239,20 @@ lof_p_text <- function(p) if (p < 1e-3) '< 0.001' else format(signif(p, 2))
 #' @param result Output of [calculate()].
 #' @param lang Language code.
 #'
+#' @param compact Use the p-value without commentary, or a dash, for a one-line summary.
 #' @return A list of `line` blocks (see [report_blocks()]).
 #' @keywords internal
-curve_stat_lines <- function(result, lang = 'en') {
+curve_stat_lines <- function(result, lang = 'en', compact = FALSE) {
     line <- function(label, value) list(type = 'line', label = label, value = value)
     dash <- '\u2014'
     r2 <- result$quality$curve$r2
     e <- mean_abs_error(result$fit)
     lof <- result$lack_of_fit
     p <- lof$p
-    lof_value <- if (length(p) != 1 || is.na(p)) {
+    lof_value <- if (compact) {
+        if (length(p) != 1 || is.na(p)) dash else paste('p', if (p < 1e-3) '< 0.001' else
+                                                        paste('=', lof_p_text(p)))
+    } else if (length(p) != 1 || is.na(p)) {
         reason <- if (is.null(lof$reason) || is.na(lof$reason)) 'no_replicates' else lof$reason
         tr('report.lof_unavailable', lang, reason = tr(paste0('infographic.lof_na_', reason), lang))
     } else {
