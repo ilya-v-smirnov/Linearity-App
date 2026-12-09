@@ -19,7 +19,8 @@
 #' @return `mod_curve_server()` returns a list of reactives: `result`
 #'   (output of [calculate()]), `coef_table`, `notes` (translated warnings
 #'   without those of the samples, see [sample_warning_keys()]),
-#'   `plot_args` (axis titles), `units_ok`, `export_lock` (why the exports
+#'   `plot_args` (axis titles), `units_ok`, `units` (the units of
+#'   concentration, e.g. `"pg/ml"`; empty for none), `export_lock` (why the exports
 #'   are locked, see [export_lock()]), `model`, `weights`, `background` (settings),
 #'   `exclusions` (user exclusions: `key`, `reason`), `background_exclusions`
 #'   (background wells excluded by the user) and `comparison`
@@ -1078,6 +1079,7 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
              notes = notes,
              plot_args = plot_args,
              units_ok = units_ok,
+             units = shiny::reactive(sub('^, ', '', input$xunits)),
              export_lock = lock,
              model = shiny::reactive(settings()$model),
              weights = shiny::reactive(settings()$weights),

@@ -26,11 +26,22 @@ report_blocks(
   exclusion_effect = NULL,
   operator = NULL,
   plate = NULL,
-  exploration = NULL
+  exploration = NULL,
+  units = NULL,
+  calibration_status = NULL,
+  est_table = NULL,
+  est_means_table = NULL,
+  est_dilution_table = NULL,
+  curve_stats = NULL,
+  criteria = NULL
 )
 }
 \arguments{
-\item{type}{\code{"short"} or \code{"detailed"}.}
+\item{type}{\code{"short"} or \code{"detailed"}.
+
+The parameters of a section (the background, the calibration) are a
+\code{params} block: a label and a value on each line, written as a table
+without lines so that the values are aligned under each other.}
 
 \item{date}{Analysis date (\code{"YYYY-MM-DD"}).}
 
@@ -38,12 +49,13 @@ report_blocks(
 
 \item{method}{Calibration method (text shown in the report).}
 
-\item{scale}{Scale of the fit (text shown in the report).}
+\item{scale}{Scale of the fit (text shown in the detailed report).}
 
-\item{weights}{Weighting (text shown in the report).}
+\item{weights}{Weighting (text shown in the report), or \code{NULL} to leave it
+out (no weighting).}
 
-\item{background}{Background correction (text shown in the report, see
-\code{background_text()}).}
+\item{background}{The \code{background} element of \code{\link[=calculate]{calculate()}} (see
+\code{\link[=background_lines]{background_lines()}}), or \code{NULL}.}
 
 \item{at_blank}{Rule for a signal at or below the background (text shown
 in the report, see \code{blank_rule_text()}); \code{NULL} for none (log10 scales).}
@@ -53,7 +65,8 @@ see \code{model_equation_text()}), or \code{NULL}.}
 
 \item{model_table}{Coefficients table from \code{\link[=get_coef_ci]{get_coef_ci()}}.}
 
-\item{result_table}{Sample results.}
+\item{result_table}{Sample results (in the exploration mode without the
+exploratory values, see \code{\link[=report_result_tables]{report_result_tables()}}).}
 
 \item{means_table}{Optional aggregated results.}
 
@@ -73,15 +86,39 @@ see \code{model_equation_text()}), or \code{NULL}.}
 \item{exclusion_effect}{Optional tables comparing the calibration on all
 standards with the refitted one (see \code{\link[=exclusion_effect_tables]{exclusion_effect_tables()}}).}
 
-\item{operator, plate}{Optional operator and plate, shown under the title.}
+\item{operator, plate}{Optional operator and plate, shown in the page header.}
 
-\item{exploration}{The exploratory values of the result table (text shown
-in the report, see \code{exploration_text()}), or \code{NULL} without them.}
+\item{exploration}{The exploratory values of the result table: \code{line}
+blocks (see \code{exploration_lines()}), or \code{NULL} without them.}
+
+\item{units}{Units of concentration (text shown first in the parameters of
+the calibration), or \code{NULL}.}
+
+\item{calibration_status}{The status of the calibration shown at the end
+of the standard curve of the short report (see \code{verdict_text()}), or
+\code{NULL}.}
+
+\item{est_table}{Exploratory values of the wells (see
+\code{\link[=report_result_tables]{report_result_tables()}}), or \code{NULL} without the exploration mode.}
+
+\item{est_means_table, est_dilution_table}{The technical replicates and the
+agreement between dilutions of the exploratory values (see
+\code{\link[=sample_tables]{sample_tables()}}); \code{NULL} without exploratory values beyond the sample
+result.}
+
+\item{curve_stats}{The statistics of the fit shown after the equation:
+\code{line} blocks (see \code{curve_stat_lines()}), or \code{NULL}.}
+
+\item{criteria}{The acceptance criteria of a custom type of analysis (a
+\code{lin_criteria} object, shown after the legend, see \code{criteria_table()}),
+or \code{NULL} for none.}
 }
 \value{
-A list of blocks, each a list with \code{type} (\code{date}, \code{title},
-\code{heading}, \code{subheading}, \code{line}, \code{strong}, \code{text}, \code{list}, \code{plot},
-\code{table}) and its content.
+A list of blocks, each a list with \code{type} (\code{page_header}, \code{date},
+\code{title}, \code{heading}, \code{subheading}, \code{caption}, \code{params}, \code{line}, \code{strong},
+\code{text}, \code{legend}, \code{list}, \code{plot}, \code{table}) and its content; a \code{table} has
+an \code{align} (\code{"left"}, or \code{"center"} for the coefficients of the model)
+and may have \code{merge}, the columns whose equal cells are merged.
 }
 \description{
 The report is a list of blocks; the same blocks are written to Word
@@ -89,20 +126,41 @@ The report is a list of blocks; the same blocks are written to Word
 }
 \details{
 \itemize{
-\item \code{short}: the standard curve (plots, model and its parameters), the
-standard levels that deviate from the plan of the wells (when there are
-any), the sample results and the means;
-\item \code{detailed}: the analysis parameters, the standard curve with the
-comparison of models, the excluded points and their effect on the
-calibration, the full quality assessment (with the wells of all standard
-levels against the plan when a level deviates from it), the results with
-the quality controls and the means, and the warnings.
+\item \code{short}: the background, the standard curve (plots, units, model and
+its parameters with the statistics of the fit, the standard wells
+excluded by the user, the standard levels that deviate from the plan of
+the wells when there are any, and the status of the calibration at the
+end), the quality controls (when the plate has some), the sample results,
+and the result summary: the technical replicates and the agreement
+between dilutions;
+\item \code{detailed}: the analysis parameters, the background, the standard curve
+with the statistics of the fit, the comparison of models, the excluded
+points and their effect on the calibration, the full quality assessment
+(with the wells of all standard levels against the plan when a level
+deviates from it), the results with the quality controls, the result
+summary and the warnings.
 }
 
-With excluded points, the model and its parameters are those of the
-calibration refitted without them, as accepted by the user; a line says so.
+In the exploration mode (\code{est_table} given) every table of results is
+split in two, so that a page holds it: the sample result (\code{C}, under the
+label of the Samples tab) and the exploratory values (\code{C.est}, under the
+label of their tab), each with its label as a \code{caption} (italic, centred);
+see \code{\link[=report_result_tables]{report_result_tables()}}. An analysis of the samples without
+exploratory values beyond the sample result says so in place of its
+\code{C.est} table.
 
-The head of the report has the date, the title and, when given, the
-operator and the plate.
+With \code{criteria} (a custom type of analysis), the criteria applied follow
+the legend, as a compact table under their group.
+
+With excluded points, the model and its parameters are those of the
+calibration refitted without them, as accepted by the user; the detailed
+report says so in a line.
+
+The head of the report has the date and the title; the operator and the
+plate, when given, go to the page header (a \code{page_header} block).
+
+In the tables, the range status (\code{RS}), the value source (\code{VS}) and the
+inclusion (\code{Inc}) are written as compact codes (see \code{\link[=report_codes]{report_codes()}}),
+explained in the legend under the last table of results.
 }
 \keyword{internal}

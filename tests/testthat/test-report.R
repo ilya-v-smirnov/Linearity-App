@@ -78,9 +78,13 @@ test_that('short and detailed reports have different sections', {
     headings <- function(blocks) {
         vapply(Filter(function(b) b$type %in% c('heading', 'subheading'), blocks), `[[`, '', 'text')
     }
-    expect_equal(headings(short), c('Standard curve', 'Result', 'Technical replicates', 'Agreement between sample dilutions'))
+    expect_equal(headings(short), c('Standard curve', 'Result', 'Result summary', 'Technical replicates',
+                                    'Agreement between sample dilutions'))
     expect_true(all(c('Analysis parameters', 'Standard curve', 'Comparison of models', 'Quality of the run',
-                      'Standards (level means)', 'Dilution linearity', 'Result', 'Technical replicates', 'Warnings') %in% headings(detailed)))
+                      'Standards (level means)', 'Dilution linearity', 'Result', 'Result summary',
+                      'Technical replicates', 'Warnings') %in% headings(detailed)))
+    # without the exploration mode the tables have no captions
+    expect_false(any(vapply(short, `[[`, '', 'type') == 'caption'))
     # the empty exclusions table is left out
     expect_false('Excluded standard points' %in% headings(detailed))
     expect_equal(sum(vapply(short, function(b) b$type == 'plot', TRUE)), 1)
@@ -121,6 +125,118 @@ test_that('the report states that the model was refitted and compares it with th
     LinearityApp:::write_report(detailed, path, get_plots(r, show_original = FALSE))
     text <- officer::docx_summary(officer::read_docx(path))$text
     expect_true('Effect of the excluded points' %in% text)
+})
+
+test_that('in the exploration mode the wells give a table of C and one of C.est', {
+    wells <- data.frame(well = 'A1', id = 'X1', sample.name = 'P1', note = 'n', dilution = 2, OD = 1, OD.corrected = 0.9,
+                        conc = 10, conc.est = 10, conc.lower = 9, conc.upper = 11, flag = 'OK',
+                        value.source = 'Interpolated', included = 'Yes')
+    tables <- LinearityApp:::report_result_tables(wells)
+    expect_equal(names(tables$result),
+                 c('well', 'id', 'sample.name', 'note', 'dilution', 'OD', 'OD.corrected', 'conc', 'flag', 'included'))
+    expect_equal(names(tables$estimates), c('well', 'id', 'sample.name', 'note', 'dilution', 'conc.est', 'conc.lower',
+                                            'conc.upper', 'flag', 'value.source'))
+    # without the exploration mode one table, as before
+    one <- LinearityApp:::report_result_tables(wells[, setdiff(names(wells), 'conc.est')])
+    expect_null(one$estimates)
+    expect_equal(names(one$result), LinearityApp:::result_columns(setdiff(names(wells), 'conc.est')))
+})
+
+test_that('the short report gives the units, the fit, the status of the calibration, the QC and the tables of C and C.est', {
+    r <- calculate(check_assay(read_assay(sample_path('bca_plate.xlsx'))), 'QRM', extrapolate = c('below', 'above'))
+    wells <- LinearityApp:::report_result_tables(localize_result(r$result, 'en'))
+    qc <- data.frame(ID = 'QC-L', Accepted = '✓')
+    estimates <- sample_tables(assess_estimates(r$result, r$calibration_range, r$quality$criteria),
+                               r$quality$criteria, 'en')
+    args <- utils::modifyList(report_args(), list(
+        units = 'nM', calibration_status = LinearityApp:::verdict_text(r, 'en', 'nM'),
+        equation = model_equation_text(r$fit), curve_stats = LinearityApp:::curve_stat_lines(r, 'en'),
+        exploration = LinearityApp:::exploration_lines(r, 'en', 'nM'),
+        result_table = abbreviate_columns(wells$result), est_table = abbreviate_columns(wells$estimates),
+        est_means_table = NULL, quality = list(tables = list(qc = qc))))
+    short <- do.call(LinearityApp:::report_blocks, c(list('short'), args))
+    texts <- vapply(short, function(b) if (is.null(b$text)) '' else b$text, '')
+    types <- vapply(short, `[[`, '', 'type')
+    # the units come first among the parameters of the calibration
+    params <- Filter(function(b) b$type == 'params', short)
+    expect_equal(params[[length(params)]]$items[[1]]$label, 'Concentration units: ')
+    expect_equal(params[[length(params)]]$items[[1]]$value, 'nM')
+    # the statistics of the fit follow the equation
+    labels <- vapply(params[[length(params)]]$items, `[[`, '', 'label')
+    at <- match('Model equation: ', labels)
+    expect_equal(labels[at + 1:3], c('R\u00b2: ', 'Mean |error|: ', 'Lack-of-fit: '))
+    values <- report_values(short)
+    expect_equal(values[['R\u00b2: ']], sprintf('%.4f', r$quality$curve$r2))
+    expect_match(values[['Mean |error|: ']], '^[0-9.]+%$')
+    expect_match(values[['Lack-of-fit: ']], '^(p = .* [(](not detected|borderline|significant)[)]|unavailable: .*)$')
+    # the status of the calibration ends the standard curve, the QC come before the result
+    status <- which(startsWith(texts, 'Calibration accepted'))
+    expect_length(status, 1)
+    expect_equal(types[status], 'strong')
+    expect_match(texts[status + 1], 'Accepted calibration range: .* nM[.]$')
+    expect_true(status < which(texts == 'Quality controls') && which(texts == 'Quality controls') < which(texts == 'Result'))
+    # each table of results (wells, technical replicates, dilutions) is given for C, then for C.est, under a
+    # caption; the technical replicates and the dilutions in the result summary
+    expect_equal(texts[types == 'heading'][-1], c('Quality controls', 'Result', 'Result summary'))
+    expect_equal(texts[types == 'subheading'], c('Technical replicates', 'Agreement between sample dilutions'))
+    expect_equal(texts[types == 'caption'], rep(c('Samples (C)', 'Exploratory values (C.est)'), 3))
+    expect_equal(types[which(types == 'caption') + 1][c(1, 3, 5)], rep('table', 3))
+    tables <- Filter(function(b) b$type == 'table', short)
+    expect_true(any(vapply(tables, function(b) identical(names(b$data), names(abbreviate_columns(wells$estimates))), TRUE)))
+    expect_false(any(vapply(tables, function(b) all(c('C', 'C.est') %in% names(b$data)), TRUE)))
+    # an analysis without exploratory values beyond the sample result says so
+    expect_true(tr('report.estimates_same', 'en') %in% texts)
+    expect_equal(sum(texts == tr('report.estimates_note', 'en')), 1)
+
+    # in Word the parameters keep their labels on one line: the column of the labels fits the longest
+    ft <- LinearityApp:::report_params_flextable(params[[length(params)]]$items)
+    expect_equal(ft$properties$layout, 'fixed')
+    path <- tempfile(fileext = '.docx')
+    LinearityApp:::write_report(short, path, get_plots(r))
+    text <- officer::docx_summary(officer::read_docx(path))$text
+    expect_true(all(c('Samples (C)', 'Exploratory values (C.est)', 'Quality controls', 'Result summary') %in% text))
+    # a caption: italic, not bold, centred
+    paragraphs <- strsplit(as.character(officer::docx_body_xml(officer::read_docx(path))), '</w:p>', fixed = TRUE)[[1]]
+    caption <- paragraphs[grepl('>Samples (C)</w:t>', paragraphs, fixed = TRUE)][1]
+    expect_match(caption, '<w:jc w:val="center"/>', fixed = TRUE)
+    expect_match(caption, '<w:i w:val="true"/>', fixed = TRUE)
+    expect_match(caption, '<w:b w:val="false"/>', fixed = TRUE)
+
+    # the detailed report splits the table of the wells too, and has the result summary
+    detailed <- do.call(LinearityApp:::report_blocks, c(list('detailed'), args))
+    captions <- vapply(Filter(function(b) b$type == 'caption', detailed), `[[`, '', 'text')
+    expect_true(all(c('Samples (C)', 'Exploratory values (C.est)') %in% captions))
+    expect_true('Result summary' %in% vapply(Filter(function(b) b$type == 'heading', detailed), `[[`, '', 'text'))
+})
+
+test_that('the criteria of a custom type of analysis end the report as a table', {
+    cr <- qc_criteria(std_bias = 10, singlets = FALSE, single_replicate = 'withhold')
+    tab <- LinearityApp:::criteria_table(cr, 'en')
+    expect_equal(names(tab), c('Group', 'Criterion', 'Value'))
+    # every limit and rule of the editor, under its group
+    expect_equal(nrow(tab), nrow(LinearityApp:::criteria_fields()) + 5)
+    expect_equal(unique(tab$Group), c('Standards', 'Replicates', 'Quality controls (QC)', 'Dilution linearity'))
+    expect_equal(tab$Value[tab$Criterion == 'Bias, \u00b1%' & tab$Group == 'Standards'], '10')
+    expect_equal(tab$Value[tab$Criterion == tr('crit.singlets', 'en')], tr('crit.singlets_reject', 'en'))
+    expect_equal(tab$Value[tab$Criterion == tr('crit.single_replicate', 'en')], tr('crit.single_replicate_withhold', 'en'))
+    expect_equal(LinearityApp:::criteria_table(cr, 'ru')[[1]][1], tr('crit.group_standards', 'ru'))
+
+    args <- report_args()
+    for (type in c('short', 'detailed')) {
+        blocks <- do.call(LinearityApp:::report_blocks, c(list(type), args, list(criteria = cr)))
+        types <- vapply(blocks, `[[`, '', 'type')
+        at <- which(vapply(blocks, function(b) identical(b$text, 'Acceptance criteria: Custom'), TRUE))
+        expect_length(at, 1)
+        # after the legend, the table with its groups merged
+        expect_lt(which(types == 'legend'), at)
+        expect_equal(blocks[[at + 1]]$merge, 1)
+        expect_identical(blocks[[at + 1]]$data, tab)
+        expect_false(any(vapply(do.call(LinearityApp:::report_blocks, c(list(type), args)),
+                                function(b) identical(b$text, 'Acceptance criteria: Custom'), TRUE)))
+    }
+    path <- tempfile(fileext = '.docx')
+    LinearityApp:::write_report(blocks, path, get_plots(calculate(load_sample('bca'), 'QRM')))
+    expect_true('Acceptance criteria: Custom' %in% officer::docx_summary(officer::read_docx(path))$text)
 })
 
 test_that('the preview shows the blocks and cuts long tables', {

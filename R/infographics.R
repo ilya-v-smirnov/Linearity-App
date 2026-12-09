@@ -162,10 +162,8 @@ r2_ui <- function(r2, lang = 'en') {
 #' @return A shiny tag, or `NULL` when the error cannot be computed.
 #' @keywords internal
 mean_error_ui <- function(fit, lang = 'en') {
-    if (is.null(fit)) return(NULL)
-    err <- abs(back_calculate(fit)$recovery - 100)
-    if (all(is.na(err))) return(NULL)
-    e <- mean(err, na.rm = TRUE)
+    e <- mean_abs_error(fit)
+    if (is.na(e)) return(NULL)
     curve_stat_ui(paste0(tr('infographic.mean_error', lang), ' = '), sprintf('%.1f%%', e), NA,
                   tr('infographic.error_desc', lang))
 }
@@ -193,7 +191,70 @@ lof_ui <- function(lof, lang = 'en') {
                              reason = tr(paste0('infographic.lof_na_', reason), lang))))
     }
     label <- paste0(tr('infographic.lof_title', lang), ': ')
-    zone <- if (p <= 0.05) 'poor' else if (p <= 0.10) 'fair' else 'good'
-    value <- if (p < 1e-3) '< 0.001' else format(signif(p, 2))
-    curve_stat_ui(paste0(label, 'p = '), value, zone, tr(paste0('infographic.lof_', zone), lang))
+    zone <- lof_zone(p)
+    curve_stat_ui(paste0(label, 'p = '), lof_p_text(p), zone, tr(paste0('infographic.lof_', zone), lang))
+}
+
+
+#' Mean Absolute Error of the Back-Calculated Standards (%)
+#'
+#' @param fit A `lin_fit` object, or `NULL`.
+#'
+#' @return The mean absolute relative error (%) of the back-calculated wells,
+#'   `NA` when it cannot be computed.
+#' @keywords internal
+mean_abs_error <- function(fit) {
+    if (is.null(fit)) return(NA_real_)
+    err <- abs(back_calculate(fit)$recovery - 100)
+    if (all(is.na(err))) NA_real_ else mean(err, na.rm = TRUE)
+}
+
+
+#' Zone and Text of a Lack-of-Fit p-Value
+#'
+#' @param p The p-value of the lack-of-fit test.
+#'
+#' @return `lof_zone()`: `"poor"` (up to 0.05), `"fair"` (up to 0.10) or
+#'   `"good"`. `lof_p_text()`: the p-value with two significant digits, or
+#'   `"< 0.001"`.
+#' @name lof_p
+#' @keywords internal
+NULL
+
+#' @rdname lof_p
+lof_zone <- function(p) if (p <= 0.05) 'poor' else if (p <= 0.10) 'fair' else 'good'
+
+#' @rdname lof_p
+lof_p_text <- function(p) if (p < 1e-3) '< 0.001' else format(signif(p, 2))
+
+
+#' Statistics of the Standard Curve in the Report
+#'
+#' The statistics shown under the plots of the standard curve step (see
+#' [r2_ui()], [mean_error_ui()], [lof_ui()]), as lines of the parameters of
+#' the calibration: R2, the mean absolute error of the back-calculated wells
+#' and the lack-of-fit test with its verdict, or why it is unavailable. A
+#' statistic that cannot be computed is shown as a dash.
+#'
+#' @param result Output of [calculate()].
+#' @param lang Language code.
+#'
+#' @return A list of `line` blocks (see [report_blocks()]).
+#' @keywords internal
+curve_stat_lines <- function(result, lang = 'en') {
+    line <- function(label, value) list(type = 'line', label = label, value = value)
+    dash <- '\u2014'
+    r2 <- result$quality$curve$r2
+    e <- mean_abs_error(result$fit)
+    lof <- result$lack_of_fit
+    p <- lof$p
+    lof_value <- if (length(p) != 1 || is.na(p)) {
+        reason <- if (is.null(lof$reason) || is.na(lof$reason)) 'no_replicates' else lof$reason
+        tr('report.lof_unavailable', lang, reason = tr(paste0('infographic.lof_na_', reason), lang))
+    } else {
+        paste0('p = ', lof_p_text(p), ' (', tr(paste0('infographic.lof_', lof_zone(p)), lang), ')')
+    }
+    list(line('R\u00b2: ', if (length(r2) != 1 || is.na(r2)) dash else sprintf('%.4f', r2)),
+         line(paste0(tr('infographic.mean_error', lang), ': '), if (is.na(e)) dash else sprintf('%.1f%%', e)),
+         line(paste0(tr('infographic.lof_title', lang), ': '), lof_value))
 }

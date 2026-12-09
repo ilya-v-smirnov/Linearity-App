@@ -13,7 +13,8 @@ mod_report_server(
   lang,
   curve,
   summary,
-  rounding = shiny::reactive(list(fun = signif, par = 3))
+  rounding = shiny::reactive(list(fun = signif, par = 3)),
+  criteria_type = shiny::reactive("none")
 )
 }
 \arguments{
@@ -24,11 +25,14 @@ mod_report_server(
 \item{curve}{List of reactives returned by \code{\link[=mod_curve_server]{mod_curve_server()}}.}
 
 \item{summary}{List of reactives returned by \code{\link[=mod_summary_server]{mod_summary_server()}}: the
-table of the technical replicates, the tables of the dilutions and the
-assessment of the samples.}
+table of the technical replicates, the tables of the dilutions, those of
+the exploratory values and the assessment of the samples.}
 
 \item{rounding}{Reactive from \code{\link[=mod_rounding_server]{mod_rounding_server()}}: the rounding of the
 concentrations in the tables of the report (see \code{\link[=round_result]{round_result()}}).}
+
+\item{criteria_type}{Reactive: the code of the type of analysis (see
+\code{\link[=analysis_types]{analysis_types()}}); the criteria of a custom type end the report.}
 }
 \description{
 The sidebar holds the experiment (date chosen with a calendar, title,

@@ -27,8 +27,10 @@
 #' @return `mod_summary_server()` returns a list of reactives: `table` (the
 #'   table of the technical replicates of the sample result, see
 #'   [quality_tables()]), `tables` (the tables of the sample result as
-#'   exported, see [sample_tables()]), `assessment` (see [assess_samples()])
-#'   and `warnings` (translated warnings of the samples).
+#'   exported, see [sample_tables()]), `estimates` (the same tables of the
+#'   exploratory values, `NULL` without values beyond the sample result, see
+#'   [assess_estimates()]), `assessment` (see [assess_samples()]) and
+#'   `warnings` (translated warnings of the samples).
 #' @name mod_summary
 #' @keywords internal
 NULL
@@ -339,7 +341,7 @@ mod_summary_server <- function(id, lang, curve, rounding) {
             }
         )
 
-        list(table = shiny::reactive(final_plain()$replicates), tables = final_plain, assessment = assessment,
-             warnings = warnings)
+        list(table = shiny::reactive(final_plain()$replicates), tables = final_plain,
+             estimates = shiny::reactive(tables(estimates(), FALSE)), assessment = assessment, warnings = warnings)
     })
 }

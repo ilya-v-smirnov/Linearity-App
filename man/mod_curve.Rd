@@ -37,7 +37,8 @@ samples outside the quantification range.}
 \code{mod_curve_server()} returns a list of reactives: \code{result}
 (output of \code{\link[=calculate]{calculate()}}), \code{coef_table}, \code{notes} (translated warnings
 without those of the samples, see \code{\link[=sample_warning_keys]{sample_warning_keys()}}),
-\code{plot_args} (axis titles), \code{units_ok}, \code{export_lock} (why the exports
+\code{plot_args} (axis titles), \code{units_ok}, \code{units} (the units of
+concentration, e.g. \code{"pg/ml"}; empty for none), \code{export_lock} (why the exports
 are locked, see \code{\link[=export_lock]{export_lock()}}), \code{model}, \code{weights}, \code{background} (settings),
 \code{exclusions} (user exclusions: \code{key}, \code{reason}), \code{background_exclusions}
 (background wells excluded by the user) and \code{comparison}

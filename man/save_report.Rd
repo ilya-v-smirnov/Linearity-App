@@ -28,7 +28,14 @@ save_report(
   exclusion_effect = NULL,
   operator = NULL,
   plate = NULL,
-  exploration = NULL
+  exploration = NULL,
+  units = NULL,
+  calibration_status = NULL,
+  est_table = NULL,
+  est_means_table = NULL,
+  est_dilution_table = NULL,
+  curve_stats = NULL,
+  criteria = NULL
 )
 }
 \arguments{
@@ -42,12 +49,13 @@ save_report(
 
 \item{method}{Calibration method (text shown in the report).}
 
-\item{scale}{Scale of the fit (text shown in the report).}
+\item{scale}{Scale of the fit (text shown in the detailed report).}
 
-\item{weights}{Weighting (text shown in the report).}
+\item{weights}{Weighting (text shown in the report), or \code{NULL} to leave it
+out (no weighting).}
 
-\item{background}{Background correction (text shown in the report, see
-\code{background_text()}).}
+\item{background}{The \code{background} element of \code{\link[=calculate]{calculate()}} (see
+\code{\link[=background_lines]{background_lines()}}), or \code{NULL}.}
 
 \item{at_blank}{Rule for a signal at or below the background (text shown
 in the report, see \code{blank_rule_text()}); \code{NULL} for none (log10 scales).}
@@ -57,7 +65,8 @@ see \code{model_equation_text()}), or \code{NULL}.}
 
 \item{model_table}{Coefficients table from \code{\link[=get_coef_ci]{get_coef_ci()}}.}
 
-\item{result_table}{Sample results.}
+\item{result_table}{Sample results (in the exploration mode without the
+exploratory values, see \code{\link[=report_result_tables]{report_result_tables()}}).}
 
 \item{means_table}{Optional aggregated results.}
 
@@ -79,10 +88,32 @@ see \code{model_equation_text()}), or \code{NULL}.}
 \item{exclusion_effect}{Optional tables comparing the calibration on all
 standards with the refitted one (see \code{\link[=exclusion_effect_tables]{exclusion_effect_tables()}}).}
 
-\item{operator, plate}{Optional operator and plate, shown under the title.}
+\item{operator, plate}{Optional operator and plate, shown in the page header.}
 
-\item{exploration}{The exploratory values of the result table (text shown
-in the report, see \code{exploration_text()}), or \code{NULL} without them.}
+\item{exploration}{The exploratory values of the result table: \code{line}
+blocks (see \code{exploration_lines()}), or \code{NULL} without them.}
+
+\item{units}{Units of concentration (text shown first in the parameters of
+the calibration), or \code{NULL}.}
+
+\item{calibration_status}{The status of the calibration shown at the end
+of the standard curve of the short report (see \code{verdict_text()}), or
+\code{NULL}.}
+
+\item{est_table}{Exploratory values of the wells (see
+\code{\link[=report_result_tables]{report_result_tables()}}), or \code{NULL} without the exploration mode.}
+
+\item{est_means_table, est_dilution_table}{The technical replicates and the
+agreement between dilutions of the exploratory values (see
+\code{\link[=sample_tables]{sample_tables()}}); \code{NULL} without exploratory values beyond the sample
+result.}
+
+\item{curve_stats}{The statistics of the fit shown after the equation:
+\code{line} blocks (see \code{curve_stat_lines()}), or \code{NULL}.}
+
+\item{criteria}{The acceptance criteria of a custom type of analysis (a
+\code{lin_criteria} object, shown after the legend, see \code{criteria_table()}),
+or \code{NULL} for none.}
 }
 \value{
 Called for its side effect.

@@ -19,5 +19,5 @@ app_server <- function(input, output, session, default_lang = 'en') {
     curve <- mod_curve_server('curve', lang, data, rounding, criteria$criteria, options)
     summary <- mod_summary_server('summary', lang, curve, rounding)
     mod_results_server('results', lang, curve, by = template$by, rounding = rounding)
-    mod_report_server('report', lang, curve, summary, rounding)
+    mod_report_server('report', lang, curve, summary, rounding, criteria$type)
 }

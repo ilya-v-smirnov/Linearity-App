@@ -3,15 +3,30 @@
 #' The report is a list of blocks; the same blocks are written to Word
 #' ([write_report()]) and shown as a preview in the app ([report_preview()]).
 #'
-#' * `short`: the background, the standard curve (plots, model and its
-#'   parameters, the standard wells excluded by the user), the standard levels
-#'   that deviate from the plan of the wells (when there are any), the sample
-#'   results and the means;
+#' * `short`: the background, the standard curve (plots, units, model and
+#'   its parameters with the statistics of the fit, the standard wells
+#'   excluded by the user, the standard levels that deviate from the plan of
+#'   the wells when there are any, and the status of the calibration at the
+#'   end), the quality controls (when the plate has some), the sample results,
+#'   and the result summary: the technical replicates and the agreement
+#'   between dilutions;
 #' * `detailed`: the analysis parameters, the background, the standard curve
-#'   with the comparison of models, the excluded points and their effect on
-#'   the calibration, the full quality assessment (with the wells of all
-#'   standard levels against the plan when a level deviates from it), the
-#'   results with the quality controls and the means, and the warnings.
+#'   with the statistics of the fit, the comparison of models, the excluded
+#'   points and their effect on the calibration, the full quality assessment
+#'   (with the wells of all standard levels against the plan when a level
+#'   deviates from it), the results with the quality controls, the result
+#'   summary and the warnings.
+#'
+#' In the exploration mode (`est_table` given) every table of results is
+#' split in two, so that a page holds it: the sample result (`C`, under the
+#' label of the Samples tab) and the exploratory values (`C.est`, under the
+#' label of their tab), each with its label as a `caption` (italic, centred);
+#' see [report_result_tables()]. An analysis of the samples without
+#' exploratory values beyond the sample result says so in place of its
+#' `C.est` table.
+#'
+#' With `criteria` (a custom type of analysis), the criteria applied follow
+#' the legend, as a compact table under their group.
 #'
 #' With excluded points, the model and its parameters are those of the
 #' calibration refitted without them, as accepted by the user; the detailed
@@ -32,16 +47,19 @@
 #' without lines so that the values are aligned under each other.
 #'
 #' @return A list of blocks, each a list with `type` (`page_header`, `date`,
-#'   `title`, `heading`, `subheading`, `params`, `line`, `strong`, `text`,
-#'   `legend`, `list`, `plot`, `table`) and its content; a `table` has an
-#'   `align` (`"left"`, or `"center"` for the coefficients of the model).
+#'   `title`, `heading`, `subheading`, `caption`, `params`, `line`, `strong`,
+#'   `text`, `legend`, `list`, `plot`, `table`) and its content; a `table` has
+#'   an `align` (`"left"`, or `"center"` for the coefficients of the model)
+#'   and may have `merge`, the columns whose equal cells are merged.
 #' @keywords internal
 report_blocks <- function(type = c('short', 'detailed'), date, title, method, scale = NULL, weights = NULL,
                           background = NULL, at_blank = NULL, equation = NULL,
                           model_table, result_table, means_table = NULL, qc_table = NULL,
                           exclusions = NULL, comparison = NULL, quality = NULL,
                           notes = character(0), lang = 'en', exclusion_effect = NULL,
-                          operator = NULL, plate = NULL, exploration = NULL) {
+                          operator = NULL, plate = NULL, exploration = NULL, units = NULL,
+                          calibration_status = NULL, est_table = NULL, est_means_table = NULL,
+                          est_dilution_table = NULL, curve_stats = NULL, criteria = NULL) {
     type <- match.arg(type)
     t <- function(key) tr(key, lang)
     b <- function(type, ...) list(type = type, ...)
@@ -57,14 +75,21 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
     }
 
     # The tables of results with compact codes; the legend explains the codes used
+    exploring <- has_rows(est_table)
     coded <- lapply(list(result = result_table, qc = qc_table, means = means_table,
-                         dilution = if (type == 'short') quality$tables$dilution),
+                         dilution = if (type == 'short') quality$tables$dilution,
+                         est = est_table, est_means = if (exploring) est_means_table,
+                         est_dilution = if (exploring) est_dilution_table),
                     report_codes, lang = lang)
     result_table <- coded$result$data
     qc_table <- coded$qc$data
     means_table <- coded$means$data
     dilution_table <- coded$dilution$data
-    legend_parts <- c(list(coded$result), if (type == 'detailed') list(coded$qc), list(coded$means, coded$dilution))
+    est_table <- coded$est$data
+    est_means_table <- coded$est_means$data
+    est_dilution_table <- coded$est_dilution$data
+    legend_parts <- c(list(coded$result, coded$est), if (type == 'detailed') list(coded$qc),
+                      list(coded$means, coded$est_means, coded$dilution, coded$est_dilution))
     legend_text <- report_legend(legend_parts, lang)
     legend <- if (nzchar(legend_text)) list(b('legend', text = legend_text))
 
@@ -80,19 +105,48 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
           params(if (!is.null(background)) background_lines(background, lang, reasons = type == 'detailed'),
                  if (!is.null(at_blank)) line('report.at_blank', at_blank)))
     }
-    exploration_line <- if (given(exploration)) line('report.exploration', exploration)
+    # The exploratory values: the extrapolation, the non-detects, the LOD and their value (see exploration_lines())
+    exploration_line <- if (length(exploration) > 0) exploration
     # The equation of the model, before its coefficients
     equation_line <- if (given(equation)) line('report.equation', equation)
+    units_line <- if (given(units)) line('report.units', trimws(units))
+    # The status of the calibration: its decision, then the range or the rule not met (see verdict_text())
+    status_part <- if (!is.null(calibration_status)) {
+        c(list(b('strong', text = calibration_status$title, space = TRUE)),
+          lapply(c(calibration_status$head, calibration_status$tail), function(x) b('text', text = x)))
+    }
+    # A table of results and, in the exploration mode, its exploratory values, each under its label
+    pair <- function(x, est, label, note = FALSE) {
+        if (!exploring) return(table(x))
+        c(list(label(t('summary.tab_final'))), table(x),
+          list(label(t('summary.tab_estimates'))),
+          if (note) list(b('text', text = t('report.estimates_note'))),
+          if (has_rows(est)) table(est) else list(b('text', text = t('report.estimates_same'))))
+    }
+    shown <- function(x, est) has_rows(x) || (exploring && has_rows(est))
+    caption <- function(text) b('caption', text = text)
+    # The statistics of the fit, after the equation (see curve_stat_lines())
+    stats_lines <- if (length(curve_stats) > 0) curve_stats
+    # The criteria of a custom type of analysis, after the legend
+    criteria_part <- if (!is.null(criteria)) {
+        list(b('heading', text = paste0(t('crit.title'), ': ', t('crit.preset_custom'))),
+             b('table', data = criteria_table(criteria, lang), align = 'left', merge = 1))
+    }
+    means_part <- if (shown(means_table, est_means_table)) {
+        c(list(b('subheading', text = t('report.section_means'))), pair(means_table, est_means_table, caption))
+    }
 
     if (type == 'short') {
         excluded_keys <- if (has_rows(exclusions)) exclusions[[t('exclusion.key')]]
         return(c(head,
                  background_part,
                  list(b('heading', text = t('report.section_curve')), b('plot')),
-                 params(line('report.method', method),
+                 params(units_line,
+                        line('report.method', method),
                         if (!is.null(weights)) line('report.weights', weights),
-                        exploration_line,
-                        equation_line),
+                        equation_line,
+                        stats_lines,
+                        exploration_line),
                  table(model_table, align = 'center'),
                  if (length(excluded_keys) > 0) {
                      list(c(line('report.excluded_wells', paste(excluded_keys, collapse = ', '))[[1]], space = TRUE))
@@ -101,15 +155,27 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
                  if (has_rows(quality$tables$wells_deviating)) {
                      c(list(b('subheading', text = t('quality.section_wells'))), table(quality$tables$wells_deviating))
                  },
-                 list(b('heading', text = t('report.section_result'))), table(result_table),
-                 if (has_rows(means_table)) c(list(b('heading', text = t('report.section_means'))),
-                                              table(means_table)),
-                 if (has_rows(dilution_table)) c(list(b('heading', text = t('summary.dilution_table'))),
-                                                 table(dilution_table)),
-                 legend))
+                 status_part,
+                 # The quality controls of the run, as on their tab of the result summary
+                 if (has_rows(quality$tables$qc)) c(list(b('heading', text = t('report.section_qc'))),
+                                                    table(quality$tables$qc)),
+                 list(b('heading', text = t('report.section_result'))),
+                 pair(result_table, est_table, caption, note = TRUE),
+                 # The result summary: the technical replicates and the agreement between dilutions
+                 if (shown(means_table, est_means_table) || shown(dilution_table, est_dilution_table)) {
+                     list(b('heading', text = t('report.section_summary')))
+                 },
+                 means_part,
+                 if (shown(dilution_table, est_dilution_table)) {
+                     c(list(b('subheading', text = t('summary.dilution_table'))),
+                       pair(dilution_table, est_dilution_table, caption))
+                 },
+                 legend,
+                 criteria_part))
     }
 
-    parameters <- c(params(line('report.method', method),
+    parameters <- c(params(units_line,
+                           line('report.method', method),
                            if (!is.null(scale)) line('report.scale', scale),
                            if (!is.null(weights)) line('report.weights', weights),
                            exploration_line),
@@ -139,7 +205,7 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
       background_part,
       list(b('heading', text = t('report.section_curve')), b('plot'),
            b('subheading', text = t('curve.coefs'))),
-      params(equation_line),
+      params(equation_line, stats_lines),
       table(model_table, align = 'center'),
       if (has_rows(comparison)) {
           c(list(b('subheading', text = t('report.section_models'))), table(comparison),
@@ -153,11 +219,46 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
             list(b('strong', text = t('effect.section_back_calc'))), table(exclusion_effect$back_calc))
       },
       quality_part,
-      list(b('heading', text = t('report.section_result'))), table(result_table),
+      list(b('heading', text = t('report.section_result'))),
+      pair(result_table, est_table, caption, note = TRUE),
       if (has_rows(qc_table)) c(list(b('subheading', text = t('report.section_qc'))), table(qc_table)),
-      if (has_rows(means_table)) c(list(b('subheading', text = t('report.section_means'))), table(means_table)),
+      # The result summary; the agreement between dilutions of the sample result is in the quality of the run
+      if (!is.null(means_part) || (exploring && has_rows(est_dilution_table))) {
+          list(b('heading', text = t('report.section_summary')))
+      },
+      means_part,
+      if (exploring && has_rows(est_dilution_table)) {
+          c(list(b('subheading', text = t('summary.dilution_table')),
+                 caption(t('summary.tab_estimates'))), table(est_dilution_table))
+      },
       legend,
+      criteria_part,
       if (length(notes) > 0) list(b('heading', text = t('report.section_warnings')), b('list', items = notes)))
+}
+
+
+#' Tables of the Wells in the Report
+#'
+#' Without the exploration mode the wells give one table. In it (a column
+#' `conc.est`) they give two, which a page holds: the sample result (the
+#' measurement, `C` and the inclusion) and the exploratory values (`C.est`,
+#' its interval and the value source); both keep the identification of the
+#' wells, the dilution and the range status.
+#'
+#' @param wells Well-level results with the column names of [calculate()].
+#'
+#' @return A list with `result` and `estimates` (`NULL` without the
+#'   exploration mode), their columns in display order (see
+#'   [result_columns()]).
+#' @keywords internal
+report_result_tables <- function(wells) {
+    if (is.null(wells)) return(list(result = NULL, estimates = NULL))
+    columns <- result_columns(names(wells))
+    if (!'conc.est' %in% columns) return(list(result = wells[, columns, drop = FALSE], estimates = NULL))
+    estimates_only <- c('conc.est', 'conc.lower', 'conc.upper', 'value.source')
+    result_only <- c('OD', 'OD.corrected', 'conc', 'included')
+    list(result = wells[, setdiff(columns, estimates_only), drop = FALSE],
+         estimates = wells[, setdiff(columns, result_only), drop = FALSE])
 }
 
 
@@ -181,7 +282,7 @@ background_lines <- function(bg, lang = 'en', reasons = FALSE) {
     c(list(line('report.bg_type', paste(role_labels(bg$roles, lang), collapse = ' + ')),
            line('report.bg_used', paste0(bg$n, '/', bg$n_roles)),
            line('report.bg_mean', if (isTRUE(bg$empty)) tr('bg.unavailable', lang) else {
-               paste0(num(bg$mean), ' (', num(bg$sd), ')')
+               paste0(num(bg$mean), ' (\u00b1', num(bg$sd), ')')
            })),
       if (nrow(excluded) > 0) {
           list(line('report.excluded_wells', if (reasons) excluded_text(bg) else paste(excluded$key, collapse = ', ')))
@@ -330,13 +431,17 @@ report_table_text <- function(data) {
 #' Aptos Narrow; the header in bold; thin lines above and under the header
 #' and under the last row; alternate rows of values on a light grey
 #' background; numbers aligned to the right. The header is repeated on each
-#' page, and a row is not split between pages.
+#' page, and a row is not split between pages. With `merge`, the equal
+#' cells of these columns are merged and each group is closed by a line,
+#' without the shading.
 #'
 #' @param data A data.frame.
+#' @param merge Indices of the columns whose equal cells are merged, or
+#'   `NULL`.
 #'
 #' @return A flextable.
 #' @keywords internal
-report_flextable <- function(data) {
+report_flextable <- function(data, merge = NULL) {
     # Numbers, also those given as text (the tables of the samples are formatted before), to the right
     numbers <- which(vapply(data, function(x) {
         if (is.numeric(x)) return(TRUE)
@@ -359,7 +464,17 @@ report_flextable <- function(data) {
     ft <- flextable::hline_top(ft, border = thin, part = 'header')
     ft <- flextable::hline_bottom(ft, border = thin, part = 'header')
     ft <- flextable::hline_bottom(ft, border = thin, part = 'body')
-    if (nrow(data) > 1) ft <- flextable::bg(ft, i = seq(2, nrow(data), by = 2), bg = '#F2F2F2', part = 'body')
+    if (length(merge) > 0) {
+        # Equal cells merged, each group closed by a line instead of the shading of every other row
+        ft <- flextable::merge_v(ft, j = merge)
+        ft <- flextable::valign(ft, j = merge, valign = 'top', part = 'body')
+        ends <- which(c(data[[merge[1]]][-1] != data[[merge[1]]][-nrow(data)], FALSE))
+        if (length(ends) > 0) {
+            ft <- flextable::hline(ft, i = ends, border = officer::fp_border(width = 0.25, color = 'grey50'))
+        }
+    } else if (nrow(data) > 1) {
+        ft <- flextable::bg(ft, i = seq(2, nrow(data), by = 2), bg = '#F2F2F2', part = 'body')
+    }
     # A row is not split between two pages
     flextable::set_table_properties(ft, layout = 'autofit', opts_word = list(split = FALSE))
 }
@@ -387,7 +502,10 @@ report_params_flextable <- function(items) {
     ft <- flextable::align(ft, align = 'left', part = 'all')
     ft <- flextable::valign(ft, valign = 'top', part = 'all')
     ft <- flextable::padding(ft, padding.top = 1, padding.bottom = 1, padding.left = 0, padding.right = 8)
-    flextable::set_table_properties(ft, layout = 'autofit')
+    # The labels on one line each; the values take the rest of the page (18 cm) and wrap when longer
+    widths <- flextable::dim_pretty(ft)$widths
+    ft <- flextable::width(ft, j = 1:2, width = c(widths[1], min(widths[2], 18 / 2.54 - widths[1])))
+    flextable::set_table_properties(ft, layout = 'fixed')
 }
 
 
@@ -412,7 +530,11 @@ write_report <- function(blocks, file, plot) {
         heading = list(text = font(11, bold = TRUE),
                        par = officer::fp_par(padding.bottom = 4, padding.top = 12, keep_with_next = TRUE)),
         subheading = list(text = font(11, bold = TRUE, italic = TRUE),
-                          par = officer::fp_par(padding.bottom = 4, padding.top = 8, keep_with_next = TRUE))
+                          par = officer::fp_par(padding.bottom = 4, padding.top = 8, keep_with_next = TRUE)),
+        # The name of a table, centred above it
+        caption = list(text = font(11, italic = TRUE),
+                       par = officer::fp_par(text.align = 'center', padding.bottom = 3, padding.top = 10,
+                                             keep_with_next = TRUE))
     )
     norm_text <- font(11)
     bold_text <- font(11, bold = TRUE)
@@ -446,10 +568,17 @@ write_report <- function(blocks, file, plot) {
         type = 'continuous')
 
     report <- officer::read_docx()
+    previous <- ''
     for (block in blocks) {
+        # A table right under its caption has no empty line between them
+        spacer <- function(r) {
+            if (previous == 'caption') r else officer::body_add_fpar(r, officer::fpar(fp_p = before_table))
+        }
         report <- switch(
             block$type,
-            date = , heading = , subheading = officer::body_add_fpar(report, styled(block$type, block$text)),
+            date = , heading = , subheading = , caption = {
+                officer::body_add_fpar(report, styled(block$type, block$text))
+            },
             title = {
                 # Each line of a title written on several lines
                 lines <- strsplit(block$text, '\r?\n')[[1]]
@@ -462,7 +591,8 @@ write_report <- function(blocks, file, plot) {
             line = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$label, norm_text),
                                                                 officer::ftext(block$value, bold_text),
                                                                 fp_p = if (isTRUE(block$space)) spaced else plain)),
-            strong = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$text, bold_text), fp_p = plain)),
+            strong = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$text, bold_text),
+                                                                  fp_p = if (isTRUE(block$space)) spaced else plain)),
             text = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$text, norm_text), fp_p = plain)),
             legend = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$text, small_text),
                                                                   fp_p = officer::fp_par(padding.top = 6))),
@@ -471,11 +601,11 @@ write_report <- function(blocks, file, plot) {
             }, block$items, report),
             plot = officer::body_add_gg(report, plot, width = 7, height = 3.2),
             params = flextable::body_add_flextable(report, report_params_flextable(block$items), align = 'left'),
-            table = flextable::body_add_flextable(officer::body_add_fpar(report, officer::fpar(fp_p = before_table)),
-                                                  report_flextable(block$data),
+            table = flextable::body_add_flextable(spacer(report), report_flextable(block$data, block$merge),
                                                   align = if (is.null(block$align)) 'left' else block$align),
             report
         )
+        previous <- block$type
     }
     report <- officer::body_set_default_section(report, section)
     print(report, target = file)
@@ -521,6 +651,7 @@ report_preview <- function(blocks, plot_output, lang = 'en', max_rows = 8) {
                                   lapply(strsplit(block$text, '\r?\n')[[1]], shiny::div)),
                heading = shiny::div(class = 'report-heading', block$text),
                subheading = shiny::div(class = 'report-subheading', block$text),
+               caption = shiny::div(class = 'report-caption', block$text),
                params = shiny::tags$table(class = 'report-params', lapply(block$items, function(item) {
                    shiny::tags$tr(shiny::tags$td(item$label), shiny::tags$td(shiny::strong(item$value)))
                })),
@@ -555,8 +686,18 @@ report_preview <- function(blocks, plot_output, lang = 'en', max_rows = 8) {
 #'   in the report, see `blank_rule_text()`); `NULL` for none (log10 scales).
 #' @param equation Equation of the model (text shown before its coefficients,
 #'   see `model_equation_text()`), or `NULL`.
-#' @param exploration The exploratory values of the result table (text shown
-#'   in the report, see `exploration_text()`), or `NULL` without them.
+#' @param exploration The exploratory values of the result table: `line`
+#'   blocks (see `exploration_lines()`), or `NULL` without them.
+#' @param units Units of concentration (text shown first in the parameters of
+#'   the calibration), or `NULL`.
+#' @param curve_stats The statistics of the fit shown after the equation:
+#'   `line` blocks (see `curve_stat_lines()`), or `NULL`.
+#' @param criteria The acceptance criteria of a custom type of analysis (a
+#'   `lin_criteria` object, shown after the legend, see `criteria_table()`),
+#'   or `NULL` for none.
+#' @param calibration_status The status of the calibration shown at the end
+#'   of the standard curve of the short report (see `verdict_text()`), or
+#'   `NULL`.
 #' @param exclusions Optional table of standard points excluded by the user.
 #' @param exclusion_effect Optional tables comparing the calibration on all
 #'   standards with the refitted one (see [exclusion_effect_tables()]).
@@ -564,8 +705,15 @@ report_preview <- function(blocks, plot_output, lang = 'en', max_rows = 8) {
 #' @param quality Optional quality assessment: a list with `summary` (from
 #'   `quality_summary()`) and `tables` (from [quality_tables()]).
 #' @param model_table Coefficients table from [get_coef_ci()].
-#' @param result_table Sample results.
+#' @param result_table Sample results (in the exploration mode without the
+#'   exploratory values, see [report_result_tables()]).
+#' @param est_table Exploratory values of the wells (see
+#'   [report_result_tables()]), or `NULL` without the exploration mode.
 #' @param means_table Optional aggregated results.
+#' @param est_means_table,est_dilution_table The technical replicates and the
+#'   agreement between dilutions of the exploratory values (see
+#'   [sample_tables()]); `NULL` without exploratory values beyond the sample
+#'   result.
 #' @param qc_table Optional quality control results.
 #' @param notes Character vector of warnings.
 #' @param lang Language of the report headings.
@@ -596,12 +744,22 @@ save_report <- function(file,
                         exclusion_effect = NULL,
                         operator = NULL,
                         plate = NULL,
-                        exploration = NULL) {
+                        exploration = NULL,
+                        units = NULL,
+                        calibration_status = NULL,
+                        est_table = NULL,
+                        est_means_table = NULL,
+                        est_dilution_table = NULL,
+                        curve_stats = NULL,
+                        criteria = NULL) {
     blocks <- report_blocks(type, date = date, title = title, method = method, scale = scale, weights = weights,
                             background = background, at_blank = at_blank, equation = equation,
                             model_table = model_table, result_table = result_table, means_table = means_table,
                             qc_table = qc_table, exclusions = exclusions, comparison = comparison,
                             quality = quality, notes = notes, lang = lang, exclusion_effect = exclusion_effect,
-                            operator = operator, plate = plate, exploration = exploration)
+                            operator = operator, plate = plate, exploration = exploration, units = units,
+                            calibration_status = calibration_status, est_table = est_table,
+                            est_means_table = est_means_table, est_dilution_table = est_dilution_table,
+                            curve_stats = curve_stats, criteria = criteria)
     write_report(blocks, file, plot)
 }

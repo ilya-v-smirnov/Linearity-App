@@ -23,8 +23,10 @@ mod_summary_server(id, lang, curve, rounding)
 \code{mod_summary_server()} returns a list of reactives: \code{table} (the
 table of the technical replicates of the sample result, see
 \code{\link[=quality_tables]{quality_tables()}}), \code{tables} (the tables of the sample result as
-exported, see \code{\link[=sample_tables]{sample_tables()}}), \code{assessment} (see \code{\link[=assess_samples]{assess_samples()}})
-and \code{warnings} (translated warnings of the samples).
+exported, see \code{\link[=sample_tables]{sample_tables()}}), \code{estimates} (the same tables of the
+exploratory values, \code{NULL} without values beyond the sample result, see
+\code{\link[=assess_estimates]{assess_estimates()}}), \code{assessment} (see \code{\link[=assess_samples]{assess_samples()}}) and
+\code{warnings} (translated warnings of the samples).
 }
 \description{
 The sidebar holds the additional columns of the data shown in the tables

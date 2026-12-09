@@ -288,31 +288,47 @@ mod_quant_options_server <- function(id, lang = 'en') {
 }
 
 
-#' Exploratory Values as Text
+#' Exploratory Values in the Report
 #'
-#' For the report: the extrapolations, the limit of detection and its origin
-#' (see [lod_text()]) and the substituted value.
+#' One line for each choice of the exploration mode: the direction of the
+#' extrapolation; the non-detects (below the LOD, or with a signal at or
+#' below the background when the value is fixed or the LOD is not used;
+#' without a value when none is assigned); the LOD and its origin, or why
+#' it is not used, when a value from it was chosen; the value given to the
+#' non-detects.
 #'
 #' @param result Output of [calculate()].
 #' @param lang Language code.
+#' @param unit Concentration unit appended to the LOD and the value (e.g.
+#'   `"nM"`); empty for none.
+#' @param digits Significant digits of the values shown.
 #'
-#' @return A character string, or `NULL` without the exploration mode.
+#' @return A list of `line` blocks (see [report_blocks()]), or `NULL` without
+#'   the exploration mode.
 #' @keywords internal
-exploration_text <- function(result, lang = 'en') {
+exploration_lines <- function(result, lang = 'en', unit = '', digits = 3) {
     if (!isTRUE(result$explore)) return(NULL)
+    line <- function(key, value) list(type = 'line', label = tr(key, lang), value = value)
+    unit <- if (length(unit) == 1 && nzchar(unit)) paste0(' ', unit) else ''
     ext <- result$extrapolate
     key <- if (length(ext) == 2) 'both' else if (length(ext) == 1) ext else 'none'
-    parts <- tr(paste0('results.report_extrapolate_', key), lang)
-    lod <- lod_text(result$lod, lang)
-    if (!is.null(lod)) parts <- c(parts, lod)
+    lod <- result$lod
     s <- result$substitution
-    if (!is.null(s) && s$method != 'none') {
-        where <- tr(if (isTRUE(result$lod$status == 'ok')) 'results.report_below_lod' else 'results.report_at_blank',
-                    lang)
-        parts <- c(parts, tr('results.report_substitution', lang, where = where,
-                             method = substitution_labels(s$method, lang)[[1]], value = signif(s$value, 3)))
+    substituted <- !is.null(s) && s$method != 'none'
+    nondetects <- if (!substituted) 'report.nd_none' else
+        if (isTRUE(lod$status == 'ok')) 'results.report_below_lod' else 'results.report_at_blank'
+    lod_value <- if (!is.null(lod)) {
+        if (lod$status != 'ok') tr(paste0('results.lod_status_', lod$status), lang, n = lod$n) else
+            tr(if (lod$source == 'blank') 'report.lod_blank' else 'report.lod_manual', lang,
+               lod = paste0(signif(lod$value, digits), unit), n = lod$n, od = signif(lod$od, digits))
     }
-    paste0(paste(parts, collapse = '; '), '. ', tr('results.report_not_reported', lang))
+    c(list(line('report.extrapolation', tr(paste0('report.extrapolate_', key), lang)),
+           line('report.nondetects', tr(nondetects, lang))),
+      if (!is.null(lod_value)) list(line('report.lod', lod_value)),
+      if (substituted) {
+          list(line('report.nd_value', tr('report.nd_value_text', lang, method = substitution_labels(s$method, lang)[[1]],
+                                          value = paste0(signif(s$value, digits), unit))))
+      })
 }
 
 

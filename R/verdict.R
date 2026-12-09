@@ -21,6 +21,36 @@
 #' @keywords internal
 verdict_ui <- function(result, lang, unit = '') {
     if (identical(result$background$status, 'unavailable')) return(background_unavailable_ui(lang))
+    v <- verdict_text(result, lang, unit)
+    items <- verdict_levels(result, lang)
+    style <- c(no_cv = 'alert-warning', accepted = 'alert-success', rejected = 'alert-danger')[[v$status]]
+    icon <- c(no_cv = 'triangle-exclamation', accepted = 'circle-check', rejected = 'circle-xmark')[[v$status]]
+    shiny::div(class = 'quality-verdict',
+               shiny::div(class = paste('alert', style),
+                          shiny::h4(shiny::icon(icon), ' ', v$title),
+                          lapply(v$head, shiny::p),
+                          items,
+                          lapply(v$tail, shiny::p)))
+}
+
+
+#' Verdict of the Calibration as Text
+#'
+#' The decision and the lines of [verdict_ui()] without the levels that need
+#' attention; the status of the calibration in the short report. With an
+#' unavailable background the verdict is suspended and says so.
+#'
+#' @inheritParams verdict_ui
+#'
+#' @return A list with `status` (`"accepted"`, `"no_cv"`, `"rejected"` or
+#'   `"background"`), `title` and the lines before (`head`) and after
+#'   (`tail`) the levels.
+#' @keywords internal
+verdict_text <- function(result, lang, unit = '') {
+    if (identical(result$background$status, 'unavailable')) {
+        return(list(status = 'background', title = tr('quality.background_unavailable', lang),
+                    head = character(0), tail = character(0)))
+    }
     cal <- result$quality$calibration
     st <- result$quality$standards
     accepted <- isTRUE(cal$accepted)
@@ -40,24 +70,19 @@ verdict_ui <- function(result, lang, unit = '') {
     }
     range <- do.call(tr, c(list('quality.calibration_range', lang), used))
     head <- if (no_cv) {
-        list(paste0(range, '. ', do.call(tr, c(list('verdict.passed_cv', lang, n_cv = cal$n_cv), counts))))
+        paste0(range, '. ', do.call(tr, c(list('verdict.passed_cv', lang, n_cv = cal$n_cv), counts)))
     } else if (accepted) {
-        list(paste0(range, '.'))
+        paste0(range, '.')
     } else {
-        list(do.call(tr, c(list('verdict.rule', lang), counts)))
+        do.call(tr, c(list('verdict.rule', lang), counts))
     }
-    items <- verdict_levels(result, lang)
     tail <- if (!accepted) {
-        list(tr('quality.range_not_established', lang), do.call(tr, c(list('quality.range_used', lang), used)))
+        c(tr('quality.range_not_established', lang), do.call(tr, c(list('quality.range_used', lang), used)))
+    } else {
+        character(0)
     }
-    style <- if (no_cv) 'alert-warning' else if (accepted) 'alert-success' else 'alert-danger'
-    icon <- if (no_cv) 'triangle-exclamation' else if (accepted) 'circle-check' else 'circle-xmark'
-    shiny::div(class = 'quality-verdict',
-               shiny::div(class = paste('alert', style),
-                          shiny::h4(shiny::icon(icon), ' ', title),
-                          lapply(head, shiny::p),
-                          items,
-                          lapply(tail, shiny::p)))
+    list(status = if (no_cv) 'no_cv' else if (accepted) 'accepted' else 'rejected',
+         title = title, head = head, tail = tail)
 }
 
 

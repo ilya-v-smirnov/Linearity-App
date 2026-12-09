@@ -565,7 +565,7 @@ test_that('the background correction is shown and reported', {
     expect_lt(which(texts == 'Background'), which(texts == 'Standard curve'))
     values <- report_values(blocks)
     expect_equal(unname(values[c('Type: ', 'Wells used: ', 'Mean OD (±SD): ')]),
-                 c('Wash-buffer blank', '2/2', '0.0500 (0.0000)'))
+                 c('Wash-buffer blank', '2/2', '0.0500 (±0.0000)'))
     expect_false('Excluded wells: ' %in% names(values))
     # the wells excluded by the user: only their positions in the short report, with the reasons in the detailed one
     key <- r$background$wells$key[1]
@@ -775,19 +775,30 @@ test_that('without the exploration mode only the values of the sample result are
     expect_equal(r$substitution$method, 'none')
     expect_equal(r$result$value.source, c('Interpolated', 'No estimate', 'No estimate'))
     expect_true(all(is.na(r$result$conc.lower[2:3])))
-    expect_null(LinearityApp:::exploration_text(r, 'en'))
+    expect_null(LinearityApp:::exploration_lines(r, 'en'))
     expect_null(assess_estimates(r$result))
-    # with it the report says what C.est holds
+    # with it the report gives a line for the extrapolation, the non-detects, the LOD and their value
     on <- calculate(data, 'LIN', criteria = accept_any(), extrapolate = 'below', lod = 0.25, substitution = 'lod_half')
-    text <- LinearityApp:::exploration_text(on, 'en')
-    expect_match(text, 'extrapolated below the lowest calibrator; LOD = 0.25 (known)', fixed = TRUE)
-    expect_match(text, 'below the LOD: LOD/2 = 0.125 in the well', fixed = TRUE)
     blocks <- LinearityApp:::report_blocks('short', date = '2026-11-30', title = 't', method = 'm',
-                                           exploration = text,
+                                           exploration = LinearityApp:::exploration_lines(on, 'en', 'nM'),
                                            model_table = get_coef_ci(on$fit), result_table = on$result)
     values <- report_values(blocks)
-    expect_equal(sum(names(values) == tr('report.exploration', 'en')), 1)
-    expect_equal(values[[tr('report.exploration', 'en')]], text)
+    expect_equal(values[['Extrapolation (C.est): ']], 'below the lowest calibrator')
+    expect_equal(values[['Non-detects: ']], 'below the LOD')
+    expect_match(values[['LOD: ']], '0.25 nM in the well (known); signal', fixed = TRUE)
+    expect_equal(values[['Value of non-detects: ']], 'LOD/2 = 0.125 nM in the well')
+    # a fixed value: the non-detects are the wells at the background, without a LOD
+    fixed <- calculate(data, 'LIN', criteria = accept_any(), substitution = 'fixed', fixed_value = 0.1)
+    values <- report_values(LinearityApp:::exploration_lines(fixed, 'en'))
+    expect_equal(names(values), c('Extrapolation (C.est): ', 'Non-detects: ', 'Value of non-detects: '))
+    expect_equal(unname(values), c('none', 'OD <= blank', 'Fixed value = 0.1 in the well'))
+    # a LOD that cannot be used says why, and the non-detects get no value
+    none <- calculate(data, 'LIN', criteria = accept_any(), lod = 'blank', substitution = 'lod_sqrt2',
+                      subtract_background = FALSE)
+    values <- report_values(LinearityApp:::exploration_lines(none, 'ru'))
+    expect_equal(values[[tr('report.nondetects', 'ru')]], tr('report.nd_none', 'ru'))
+    expect_equal(values[[tr('report.lod', 'ru')]], tr(paste0('results.lod_status_', none$lod$status), 'ru', n = none$lod$n))
+    expect_false(tr('report.nd_value', 'ru') %in% names(values))
 })
 
 test_that('a rejected calibration gives exploratory values and no accepted range', {

@@ -693,6 +693,13 @@
     margin: 0.8rem 0 0.4rem;
 }
 
+/* The name of a table, centred above it */
+.report-caption {
+    font-style: italic;
+    text-align: center;
+    margin: 0.6rem 0 0.2rem;
+}
+
 /* As in Word: thin lines above and under the header and under the last row, alternate rows shaded */
 .report-table {
     width: auto;

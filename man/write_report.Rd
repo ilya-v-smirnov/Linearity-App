@@ -17,6 +17,8 @@ write_report(blocks, file, plot)
 The path, invisibly.
 }
 \description{
-Write the Report to Word
+An A4 page with margins of 2 cm (top), 2.5 cm (bottom) and 1.5 cm (left and
+right); the text in Aptos, the tables in Aptos Narrow (see
+\code{\link[=report_flextable]{report_flextable()}}); the operator and the plate in the page header.
 }
 \keyword{internal}

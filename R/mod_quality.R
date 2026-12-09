@@ -718,6 +718,45 @@ criteria_view <- function(criteria, type, part = c('standards', 'samples'), lang
     )
 }
 
+#' Acceptance Criteria as a Table
+#'
+#' For the report of a custom type of analysis: the limits and rules of the
+#' editor of the criteria (see `mod_criteria_edit_ui()`), one per row, under
+#' their group (standards, replicates, quality controls, dilution
+#' linearity); the rule of a sample with one usable replicate goes with the
+#' replicates.
+#'
+#' @param criteria A `lin_criteria` object (see [qc_criteria()]).
+#' @param lang Language code.
+#'
+#' @return A data.frame with the group, the criterion and its value (text),
+#'   with translated column names.
+#' @keywords internal
+criteria_table <- function(criteria, lang = 'en') {
+    t <- function(key) tr(key, lang)
+    fields <- criteria_fields()
+    rule <- function(name) {
+        value <- criteria[[name]]
+        if (name == 'singlets') value <- if (isTRUE(value)) 'accept' else 'reject'
+        choices <- criteria_rule_choices(name, lang)
+        names(choices)[choices == value]
+    }
+    rows <- function(group, key, rules = character(0)) {
+        f <- fields[fields$group == group, ]
+        data.frame(group = t(key),
+                   criterion = vapply(paste0('crit.', c(f$name, rules)), t, '', USE.NAMES = FALSE),
+                   value = c(vapply(seq_len(nrow(f)), function(i) {
+                       format(round(criteria[[f$name[i]]] * f$scale[i], 1))
+                   }, ''), vapply(rules, rule, '', USE.NAMES = FALSE)))
+    }
+    out <- rbind(rows('standards', 'crit.group_standards', c('edge_levels', 'singlets', 'replicate_loss', 'range')),
+                 rows('replicates', 'crit.group_replicates', 'single_replicate'),
+                 rows('qc', 'crit.group_qc'),
+                 rows('dilution', 'crit.group_dilution'))
+    names(out) <- c(t('report.crit_group'), t('report.crit_criterion'), t('report.crit_value'))
+    out
+}
+
 #' @rdname mod_criteria
 mod_criteria_server <- function(id, lang) {
     shiny::moduleServer(id, function(input, output, session) {

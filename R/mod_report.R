@@ -9,10 +9,12 @@
 #' @param lang Language code.
 #' @param curve List of reactives returned by [mod_curve_server()].
 #' @param summary List of reactives returned by [mod_summary_server()]: the
-#'   table of the technical replicates, the tables of the dilutions and the
-#'   assessment of the samples.
+#'   table of the technical replicates, the tables of the dilutions, those of
+#'   the exploratory values and the assessment of the samples.
 #' @param rounding Reactive from [mod_rounding_server()]: the rounding of the
 #'   concentrations in the tables of the report (see [round_result()]).
+#' @param criteria_type Reactive: the code of the type of analysis (see
+#'   [analysis_types()]); the criteria of a custom type end the report.
 #'
 #' @name mod_report
 #' @keywords internal
@@ -59,7 +61,8 @@ mod_report_ui <- function(id, lang) {
 }
 
 #' @rdname mod_report
-mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reactive(list(fun = signif, par = 3))) {
+mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reactive(list(fun = signif, par = 3)),
+                              criteria_type = shiny::reactive('none')) {
     shiny::moduleServer(id, function(input, output, session) {
         type <- shiny::reactive(if (is.null(input$type)) 'short' else input$type)
         # The date of the experiment; today until the calendar answers or when it is cleared
@@ -87,6 +90,10 @@ mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reacti
             tables$dilution <- shown$dilution
             tables$dilution_detail <- shown$dilution_detail
             wells <- localize_result(round_result(r$result, rounding()$fun, rounding()$par), lang)
+            # In the exploration mode the wells give a table of C and one of C.est, as do the replicates and dilutions
+            wells <- report_result_tables(wells)
+            estimates <- if (!is.null(wells$estimates) && !is.null(summary$estimates)) summary$estimates()
+            units <- if (is.null(curve$units)) '' else curve$units()
             report_blocks(type(),
                           date = as.character(date()),
                           title = text_input(input$title),
@@ -98,11 +105,18 @@ mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reacti
                           weights = if (!identical(curve$weights(), 'none')) weight_labels(curve$weights(), lang),
                           background = r$background,
                           at_blank = blank_rule_text(r, lang),
-                          exploration = exploration_text(r, lang),
+                          exploration = exploration_lines(r, lang, units),
+                          units = units,
+                          calibration_status = verdict_text(r, lang, units),
                           equation = model_equation_text(r$fit),
+                          curve_stats = curve_stat_lines(r, lang),
+                          criteria = if (identical(criteria_type(), 'custom')) r$quality$criteria,
                           model_table = curve$coef_table(),
-                          result_table = abbreviate_columns(wells[, result_columns(names(wells)), drop = FALSE]),
+                          result_table = abbreviate_columns(wells$result),
+                          est_table = abbreviate_columns(wells$estimates),
                           means_table = summary$table(),
+                          est_means_table = estimates$replicates,
+                          est_dilution_table = estimates$dilution,
                           qc_table = abbreviate_columns(localize_result(
                               round_result(r$qc, rounding()$fun, rounding()$par, r$quality$qc$wells$bias.limit), lang)),
                           exclusions = exclusions_table(r$exclusions, lang),

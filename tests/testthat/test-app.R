@@ -394,6 +394,39 @@ test_that('download modules write files', {
     })
 })
 
+test_that('the report module gives the units, the status of the calibration and the tables of C.est', {
+    curve <- fake_curve()
+    r <- shiny::isolate(curve$result())
+    curve$units <- shiny::reactive('nM')
+    criteria <- r$quality$criteria
+    summary <- list(table = shiny::reactive(sample_tables(assess_samples(r$result, r$calibration_range, criteria),
+                                                          criteria, 'en')$replicates),
+                    tables = shiny::reactive(NULL),
+                    estimates = shiny::reactive(sample_tables(assess_estimates(r$result, r$calibration_range, criteria),
+                                                              criteria, 'en')),
+                    assessment = shiny::reactive(NULL))
+    shiny::testServer(LinearityApp:::mod_report_server,
+                      args = list(lang = 'en', curve = curve, summary = summary), {
+        html <- output$preview$html
+        expect_match(html, 'Concentration units: </td>[[:space:]]*<td>[[:space:]]*<strong>nM</strong>')
+        expect_match(html, 'Extrapolation (C.est): ', fixed = TRUE)
+        expect_match(html, '<strong>Calibration (accepted|rejected)')
+        expect_match(html, 'Lack-of-fit: ', fixed = TRUE)
+        expect_match(html, '<div class="report-caption">Exploratory values (C.est)</div>', fixed = TRUE)
+        # the criteria only with a custom type of analysis
+        expect_false(grepl('Acceptance criteria: Custom', html, fixed = TRUE))
+        expect_match(html, 'Exploratory values (C.est)', fixed = TRUE)
+        tables <- Filter(function(b) b$type == 'table', session$returned())
+        expect_false(any(vapply(tables, function(b) all(c('C', 'C.est') %in% names(b$data)), TRUE)))
+        expect_true(file.exists(output$download))
+    })
+    shiny::testServer(LinearityApp:::mod_report_server,
+                      args = list(lang = 'en', curve = curve, summary = summary,
+                                  criteria_type = shiny::reactive('custom')), {
+        expect_match(output$preview$html, 'Acceptance criteria: Custom', fixed = TRUE)
+    })
+})
+
 test_that('rounding module switches defaults', {
     shiny::testServer(LinearityApp:::mod_rounding_server, {
         session$setInputs(fun = 'signif', par = 4)
