@@ -22,7 +22,8 @@ test_that('a file without background wells is imported for the calculation witho
     shiny::testServer(LinearityApp:::mod_import_server, args = list(lang = 'en'), {
         session$setInputs(file = list(datapath = path, name = 'bare.csv'))
         expect_equal(nrow(session$returned$data()), 7)
-        expect_match(output$summary$html, 'The plate has no background wells: nothing is subtracted.', fixed = TRUE)
+        # the background is told on the Standard curve step, not on import
+        expect_no_match(output$summary$html, 'nothing is subtracted', fixed = TRUE)
     })
     r <- calculate(check_input_file(utils::read.csv(path)), 'LIN')
     expect_equal(r$background$status, 'none')
@@ -405,7 +406,8 @@ test_that('the report module exports the report as PDF and all the tables in one
     shiny::testServer(LinearityApp:::mod_report_server,
                       args = list(lang = 'en', curve = curve, summary = summary, sheets = tables), {
         session$setInputs(date = as.Date('2026-03-05'), type = 'short')
-        expect_match(output$preview$html, 'Analyte: [[:space:]]*<strong>IL 6/total</strong>')
+        expect_match(output$preview$html,
+                     '<td>[[:space:]]*<strong>Analyte</strong>[[:space:]]*</td>[[:space:]]*<td>IL 6/total</td>')
         pdf <- output$download_pdf
         expect_equal(basename(pdf), '2026-03-05_IL_6-total_report_short.pdf')
         expect_identical(readBin(pdf, 'raw', 4), charToRaw('%PDF'))
@@ -1653,4 +1655,33 @@ test_that('a click on the comparison of the background roles excludes a well of 
         expect_equal(background_compare()$summary$n[background_compare()$summary$role == 'zero'], 2)
         expect_equal(background_info()$value, 0.04)
     })
+})
+
+test_that('the default title of the X axis names the analyte', {
+    expect_equal(LinearityApp:::x_axis_default('IL-6', 'en'), 'IL-6 concentration')
+    expect_equal(LinearityApp:::x_axis_default(' IL-6 ', 'ru'), 'Концентрация IL-6')
+    expect_equal(LinearityApp:::x_axis_default('', 'en'), 'Concentration')
+    expect_equal(LinearityApp:::x_axis_default(NULL, 'ru'), 'Концентрация')
+})
+
+test_that('the imported table shows the concentrations and dilutions without trailing zeros', {
+    expect_equal(LinearityApp:::plain_numbers(c(1000, 2, 0.0625, NA, 1000 / 3)),
+                 c('1000', '2', '0.0625', NA, '333.333'))
+    type <- shiny::reactiveVal('ich_m10')
+    shiny::testServer(LinearityApp:::mod_import_server, args = list(lang = 'en', type = type), {
+        session$setInputs(analyte = 'NO2')
+        session$setInputs(file = list(datapath = sample_path('griess.xlsx'), name = 'griess.xlsx'))
+        html <- output$table
+        expect_false(grepl('[0-9][.]0000<', html))
+        expect_match(output$table_title$html, 'class="import-table-title">Well data<', fixed = TRUE)
+    })
+})
+
+test_that('the export buttons of the report have the colour of their file', {
+    expect_match(as.character(LinearityApp:::export_button_ui('pdf', 'PDF', 'file-pdf', TRUE, 'btn-danger')),
+                 'btn-danger w-100', fixed = TRUE)
+    expect_match(as.character(LinearityApp:::export_button_ui('x', 'Excel', 'file-excel', FALSE, 'btn-success')),
+                 'btn-success w-100 export-locked', fixed = TRUE)
+    expect_match(as.character(LinearityApp:::export_button_ui('w', 'Word', 'file-word', TRUE)), 'btn-primary w-100',
+                 fixed = TRUE)
 })

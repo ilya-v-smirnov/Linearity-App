@@ -123,44 +123,6 @@ background_text <- function(bg, lang = 'en') {
 }
 
 
-#' Background Wells of an Imported Plate
-#'
-#' Tells on import which wells are subtracted as background by default and
-#' which background-like wells are not.
-#'
-#' @param data Imported data.
-#' @param lang Language code.
-#'
-#' @return A shiny tag.
-#' @keywords internal
-background_import_ui <- function(data, lang = 'en') {
-    role <- default_background(data$type)
-    controls <- control_wells_text(data$type, lang)
-    count <- function(roles) stats::setNames(vapply(roles, function(r) sum(data$type %in% r), 0), roles)
-    unused <- count(setdiff(background_roles(), role))
-    unused <- unused[unused > 0]
-    if (length(role) == 0) {
-        # Background wells subtracted only when chosen (chromogen blank, blank sample)
-        if (length(unused) > 0) {
-            return(shiny::div(class = 'alert alert-light background-import', shiny::icon('fill-drip'), ' ',
-                              tr('bg.import_optional', lang, roles = roles_text(unused, lang)),
-                              paste0(' ', tr('bg.import_hint', lang)),
-                              if (!is.null(controls)) paste0(' ', controls)))
-        }
-        return(shiny::p(class = 'text-muted', shiny::icon('circle-info'), ' ', tr('bg.import_none', lang),
-                        if (!is.null(controls)) paste0(' ', controls)))
-    }
-    legacy <- identical(role, 'NC')
-    shiny::div(class = paste('alert', if (legacy) 'alert-warning' else 'alert-light', 'background-import'),
-               shiny::icon('fill-drip'), ' ',
-               tr('bg.import_used', lang, roles = roles_text(count(role), lang)),
-               if (legacy) paste0(' ', tr('bg.import_legacy', lang)),
-               if (length(unused) > 0) paste0(' ', tr('bg.unused', lang, roles = roles_text(unused, lang))),
-               paste0(' ', tr('bg.import_hint', lang)),
-               if (!is.null(controls)) paste0(' ', controls))
-}
-
-
 #' No-Capture Controls of a Plate
 #'
 #' The no-capture controls planned on the plate are recognised, neither
@@ -485,7 +447,7 @@ plot_background_comparison <- function(cmp, lang = 'en') {
         plot <- plot +
             ggplot2::expand_limits(y = max(sig$y) + step * 0.6) +
             ggsignif::geom_signif(xmin = sig$xmin, xmax = sig$xmax, annotations = sig$stars, y_position = sig$y,
-                                  tip_length = 0.02, textsize = 5, vjust = 0.4)
+                                  tip_length = 0.02, textsize = 9, vjust = 0.5)
     }
     plot
 }

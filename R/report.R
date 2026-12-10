@@ -7,14 +7,16 @@
 #' The report is a list of blocks; the same blocks are written to Word
 #' ([write_report()]) and shown as a preview in the app ([report_preview()]).
 #'
-#' * `short`: a first page with the run diagnostics (the status of the run,
-#'   the background, the calibration, the model, the units, the quality
-#'   controls and the samples with a result, see [report_run_diagnostics()]),
-#'   the plot with the statistics of the fit and, when there are a few, the
-#'   levels of the quality controls; then the standard curve (the equation and
-#'   the coefficients, the standard wells excluded by the user, the standard
-#'   levels that deviate from the plan of the wells when there are any), the
-#'   quality controls when they did not fit on the first page, the sample
+#' Both reports open with the same first page: the run diagnostics (the
+#' analyte, the status of the run, the background, the calibration, the model,
+#' the units, the quality controls and the samples with a result, see
+#' [report_run_diagnostics()]), the plot with the statistics of the fit and,
+#' when there are a few, the levels of the quality controls. Then:
+#'
+#' * `short`: the standard curve (the equation and the coefficients, the
+#'   standard wells excluded by the user, the standard levels that deviate
+#'   from the plan of the wells when there are any), the quality controls
+#'   when they did not fit on the first page, the sample
 #'   results, and the result summary: the technical replicates and the
 #'   agreement between dilutions;
 #' * `detailed`: the analysis parameters, the background, the standard curve
@@ -39,7 +41,7 @@
 #' calibration refitted without them, as accepted by the user; the detailed
 #' report says so in a line.
 #'
-#' The head of the report has the date, the title and the analyte; the
+#' The head of the report has the date and the title; the
 #' operator and the plate, when given, go to the page header (a `page_header`
 #' block).
 #'
@@ -60,8 +62,8 @@
 #'   `list`, `plot`, `table`, `page_break`) and its content; a `table` has
 #'   an `align` (`"left"`, or `"center"` for the coefficients of the model)
 #'   and may have `merge`, the columns whose equal cells are merged.
-#' @param diagnostics The run diagnostics of the first page of the short report
-#'   (see [report_run_diagnostics()]); required for it.
+#' @param diagnostics The run diagnostics of the first page (see
+#'   [report_run_diagnostics()]); required.
 #' @keywords internal
 report_blocks <- function(type = c('short', 'detailed'), date, title, method, scale = NULL, weights = NULL,
                           background = NULL, at_blank = NULL, equation = NULL,
@@ -119,9 +121,7 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
                      if (given(plate)) list(list(label = t('report.plate_label'), value = trimws(plate))))
     head <- c(if (length(page_header) > 0) list(b('page_header', items = page_header)),
               list(b('date', text = format(as.Date(date), '%d.%m.%Y')),
-                   b('title', text = if (is.null(title)) '' else title)),
-              if (given(analyte)) list(b('line', label = t('report.analyte_label'), value = trimws(analyte),
-                                         space = TRUE)))
+                   b('title', text = if (is.null(title)) '' else title)))
 
     background_part <- if (!is.null(background) || !is.null(at_blank)) {
         c(list(b('heading', text = t('report.section_background'))),
@@ -154,36 +154,43 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
         c(list(b('subheading', text = t('report.section_means'))), pair(means_table, est_means_table, caption))
     }
 
+    # The first page, the same in both reports: the run diagnostics (the analyte first), the plot with the
+    # statistics of the fit and, when there are a few, the levels of the quality controls
+    if (is.null(diagnostics)) stop('The report needs the run diagnostics', call. = FALSE)
+    excluded_keys <- if (has_rows(exclusions)) exclusions[[t('exclusion.key')]]
+    qc_levels <- quality$tables$qc
+    # A few QC levels fit on the first page; more go after the curve
+    qc_on_first <- diagnostics$qc %in% c('passed', 'failed') && has_rows(qc_levels) && nrow(qc_levels) <= 4L
+    plot_on_first <- !identical(calibration_status$status, 'background')
+    analyte_row <- if (given(analyte)) {
+        list(list(label = sub(':[[:space:]]*$', '', t('report.analyte_label')), value = trimws(analyte)))
+    }
+    rows <- c(analyte_row, report_diagnostic_rows(diagnostics, calibration_status, method, weights, units,
+                                                  background, excluded_keys, lang))
+    first_page <- c(
+        list(b('params', items = rows, status = TRUE)),
+        if (plot_on_first) {
+            # Two nearly square panels across the page
+            c(list(b('plot', height = 3.4)),
+              if (length(diagnostics$curve_metrics)) {
+                  metrics <- vapply(diagnostics$curve_metrics, function(x) paste0(x$label, x$value), '')
+                  list(b('metrics', text = paste(metrics, collapse = '   \u00b7   ')))
+              })
+        },
+        if (qc_on_first) {
+            qc_first <- qc_levels
+            bias <- match(t('col.bias'), names(qc_first))
+            if (!is.na(bias)) names(qc_first)[bias] <- t('report.diagnostic_qc_bias')
+            c(list(b('heading', text = t('report.diagnostic_qc_levels'), compact = TRUE)),
+              table(qc_first, width = 1))
+        },
+        list(b('page_break')))
+
     if (type == 'short') {
-        if (is.null(diagnostics)) stop('The short report needs the run diagnostics', call. = FALSE)
-        excluded_keys <- if (has_rows(exclusions)) exclusions[[t('exclusion.key')]]
-        qc_levels <- quality$tables$qc
-        # A few QC levels fit on the first page; more go after the curve
-        qc_on_first <- diagnostics$qc %in% c('passed', 'failed') && has_rows(qc_levels) && nrow(qc_levels) <= 4L
-        plot_on_first <- !identical(calibration_status$status, 'background')
         # The first page has the fitting setup and the statistics of the fit; a lack-of-fit
         # shown there as a dash keeps its reason with the curve
         stat_details <- if (!plot_on_first || !length(diagnostics$curve_metrics)) stats_lines else
             if (isTRUE(diagnostics$lof_unavailable) && length(stats_lines) >= 3L) stats_lines[3L]
-        rows <- report_diagnostic_rows(diagnostics, calibration_status, method, weights, units,
-                                       background, excluded_keys, lang)
-        first_page <- c(
-            list(b('params', items = rows, status = TRUE)),
-            if (plot_on_first) {
-                # Two nearly square panels across the page
-                c(list(b('plot', height = 3.4)),
-                  if (length(diagnostics$curve_metrics)) {
-                      metrics <- vapply(diagnostics$curve_metrics, function(x) paste0(x$label, x$value), '')
-                      list(b('metrics', text = paste(metrics, collapse = '   \u00b7   ')))
-                  })
-            },
-            if (qc_on_first) {
-                bias <- match(t('col.bias'), names(qc_levels))
-                if (!is.na(bias)) names(qc_levels)[bias] <- t('report.diagnostic_qc_bias')
-                c(list(b('heading', text = t('report.diagnostic_qc_levels'), compact = TRUE)),
-                  table(qc_levels, width = 1))
-            },
-            list(b('page_break')))
         return(c(head,
                  first_page,
                  list(b('heading', text = t('report.section_curve'))),
@@ -245,6 +252,7 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
     }
 
     c(head,
+      first_page,
       list(b('heading', text = t('report.section_parameters'))), parameters,
       background_part,
       list(b('heading', text = t('report.section_curve')), b('plot'),

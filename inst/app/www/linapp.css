@@ -41,6 +41,11 @@
     margin-bottom: 0.75rem;
 }
 
+/* Space between the plate map and the table of the imported data */
+.card-body h5.import-table-title {
+    margin-top: 1.75rem;
+}
+
 /* Outputs of a step view are wrapped in a block (not flex) container, so that
    empty outputs do not add gaps and wide content does not shrink */
 .step-view {

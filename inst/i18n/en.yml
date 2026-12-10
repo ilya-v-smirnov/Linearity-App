@@ -5,7 +5,7 @@ language:
   name: "English"
 
 app:
-  title: "Linearity App"
+  title: "Linearity"
 
 export:
   units_title: "Choose the units of the calibrator"
@@ -132,7 +132,7 @@ data:
   no_file: "No file loaded yet. Upload a file on the left; a template to fill in can be made in the Template step."
   no_type: "No type of analysis is chosen. Choose it on the left: it sets the acceptance criteria of the standards and of the results. The file can be loaded once the type is chosen."
   plate_map: "Plate map (code and OD)"
-  table: "Table"
+  table: "Well data"
   n_wells: "wells"
   n_rows: "rows"
   n_standards: "standard levels × series"
@@ -196,6 +196,7 @@ curve:
   xunits: "X units:"
   ytitle: "Y-axis title:"
   xdefault: "Concentration"
+  xdefault_analyte: "{analyte} concentration"
   ydefault: "Optical density"
   unit_none: "None"
   save_plot: "Save plot"
@@ -442,7 +443,6 @@ summary:
   download: "Download summary (xlsx)"
   tab_final: "Samples (C)"
   tab_estimates: "Exploratory values (C.est)"
-  estimates_note: "Every value of the wells (C.est): interpolated and extrapolated values and values of a calibration not accepted; substituted values are only counted in the origin of the values, they do not enter the precision and the dilutions. They are not reported: the limits of the method are shown for reference, and these tables do not enter the verdict, the warnings or the report."
   estimates_none: "No well has a value beyond the sample result: every value is within the accepted range, and the exploratory values coincide with the Samples (C) tab."
   no_samples: "No sample wells with a value."
   no_dilution_values: "No sample measured at two or more dilutions has a value at any of them."
@@ -925,11 +925,6 @@ bg:
   n_wells: "{n} well(s)"
   unused: "Not used: {roles}."
   report: "{roles}, wells used {n}, mean OD {mean}, SD {sd}; subtracted {value}"
-  import_used: "Background by default: {roles}."
-  import_legacy: "The plate has no wash-buffer blank: the negative controls are used, as in earlier versions."
-  import_none: "The plate has no background wells: nothing is subtracted."
-  import_hint: "The background wells can be changed in Standard curve → Background."
-  import_optional: "No background is subtracted by default: the plate has only wells subtracted as background when chosen ({roles})."
   controls_pending: "No-capture controls ({roles}) are recognised but not subtracted as background; their analysis is not done yet."
 
 verdict:

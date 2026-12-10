@@ -114,8 +114,8 @@ result.}
 \code{lin_criteria} object, shown after the legend, see \code{criteria_table()}),
 or \code{NULL} for none.}
 
-\item{diagnostics}{The run diagnostics of the first page of the short report
-(see \code{\link[=report_run_diagnostics]{report_run_diagnostics()}}); required for it.}
+\item{diagnostics}{The run diagnostics of the first page (see
+\code{\link[=report_run_diagnostics]{report_run_diagnostics()}}); required.}
 
 \item{analyte}{Optional analyte, shown under the title.}
 }
@@ -132,15 +132,16 @@ The report is a list of blocks; the same blocks are written to Word
 (\code{\link[=write_report]{write_report()}}) and shown as a preview in the app (\code{\link[=report_preview]{report_preview()}}).
 }
 \details{
+Both reports open with the same first page: the run diagnostics (the
+analyte, the status of the run, the background, the calibration, the model,
+the units, the quality controls and the samples with a result, see
+\code{\link[=report_run_diagnostics]{report_run_diagnostics()}}), the plot with the statistics of the fit and,
+when there are a few, the levels of the quality controls. Then:
 \itemize{
-\item \code{short}: a first page with the run diagnostics (the status of the run,
-the background, the calibration, the model, the units, the quality
-controls and the samples with a result, see \code{\link[=report_run_diagnostics]{report_run_diagnostics()}}),
-the plot with the statistics of the fit and, when there are a few, the
-levels of the quality controls; then the standard curve (the equation and
-the coefficients, the standard wells excluded by the user, the standard
-levels that deviate from the plan of the wells when there are any), the
-quality controls when they did not fit on the first page, the sample
+\item \code{short}: the standard curve (the equation and the coefficients, the
+standard wells excluded by the user, the standard levels that deviate
+from the plan of the wells when there are any), the quality controls
+when they did not fit on the first page, the sample
 results, and the result summary: the technical replicates and the
 agreement between dilutions;
 \item \code{detailed}: the analysis parameters, the background, the standard curve
@@ -166,7 +167,7 @@ With excluded points, the model and its parameters are those of the
 calibration refitted without them, as accepted by the user; the detailed
 report says so in a line.
 
-The head of the report has the date, the title and the analyte; the
+The head of the report has the date and the title; the
 operator and the plate, when given, go to the page header (a \code{page_header}
 block).
 

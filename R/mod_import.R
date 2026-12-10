@@ -160,8 +160,7 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
             d <- data()
             shiny::tagList(
                 shiny::p(class = 'text-muted', shiny::icon('file'), ' ', input$file$name),
-                data_summary_ui(data_counts(d), 'well' %in% names(d), lang),
-                background_import_ui(d, lang)
+                data_summary_ui(data_counts(d), 'well' %in% names(d), lang)
             )
         })
 
@@ -182,7 +181,7 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
 
         output$table_title <- shiny::renderUI({
             shiny::req(valid())
-            shiny::h5(t('data.table'))
+            shiny::h5(class = 'import-table-title', t('data.table'))
         })
 
         shown <- shiny::reactive({
@@ -191,7 +190,17 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
             if ('well' %in% names(out)) out <- out[well_order(out$well, by()), , drop = FALSE]
             out
         })
-        output$table <- shiny::renderTable(shown(), digits = 4, na = '')
+        # The concentrations and the dilutions without trailing zeros (1000, 2, 0.0625), the OD with four
+        # decimals; the numbers stay right-aligned
+        output$table <- shiny::renderTable({
+            out <- shown()
+            for (col in intersect(c('conc', 'dilution'), names(out))) {
+                if (is.numeric(out[[col]])) out[[col]] <- plain_numbers(out[[col]])
+            }
+            out
+        }, digits = 4, na = '', align = function() {
+            paste(ifelse(vapply(shown(), is.numeric, logical(1)), 'r', 'l'), collapse = '')
+        })
 
         sheets <- shiny::reactive({
             safe <- function(x) tryCatch(x, error = function(e) NULL)
@@ -200,6 +209,22 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
 
         list(data = data, file = shiny::reactive(input$file), analyte = analyte, sheets = sheets)
     })
+}
+
+
+#' Numbers Without Trailing Zeros
+#'
+#' For the table of the imported data: `1000`, `2`, `0.0625` in place of
+#' `1000.0000`, `2.0000`, `0.0625`; six significant digits at most.
+#'
+#' @param x Numeric vector.
+#'
+#' @return A character vector, `NA` where `x` is `NA`.
+#' @keywords internal
+plain_numbers <- function(x) {
+    vapply(x, function(v) {
+        if (is.na(v)) NA_character_ else format(v, digits = 6, scientific = FALSE, drop0trailing = TRUE, trim = TRUE)
+    }, '', USE.NAMES = FALSE)
 }
 
 

@@ -12,6 +12,7 @@ make_report <- function(lang, ...) {
                 result_table = localize_result(r$result, lang),
                 means_table = aggregate_result(r$result),
                 notes = message_text(r$notes, lang),
+                diagnostics = LinearityApp:::report_run_diagnostics(r, lang = lang),
                 lang = lang)
     officer::docx_summary(officer::read_docx(path))$text
 }
@@ -437,7 +438,9 @@ test_that('the diagnostic page reports run and QC decisions separately', {
 
 test_that('the Word report numbers its pages with fields of the current and the total page', {
     b <- LinearityApp:::report_blocks('detailed', date = '2026-12-08', title = 'Test', method = '4PL',
-                                      model_table = NULL, result_table = NULL)
+                                      model_table = NULL, result_table = NULL,
+                                      diagnostics = LinearityApp:::report_run_diagnostics(
+                                          calculate(load_sample('bca'), 'QRM')))
     f <- tempfile(fileext = '.docx')
     on.exit(unlink(f))
     LinearityApp:::write_report(b, f, ggplot2::ggplot())
@@ -597,4 +600,24 @@ test_that('the short report keeps coefficients without repeating first-page cali
     # the short report has its first page only
     args$diagnostics <- NULL
     expect_error(do.call(LinearityApp:::report_blocks, c(list(type = 'short'), args)), 'run diagnostics')
+})
+
+test_that('both reports open with the same first page, the analyte first in the diagnostics', {
+    args <- c(report_args(), list(analyte = '  IL-6 '))
+    first <- function(type) {
+        b <- do.call(LinearityApp:::report_blocks, c(list(type), args))
+        types <- vapply(b, `[[`, '', 'type')
+        b[seq_len(which(types == 'page_break')[1])]
+    }
+    short <- first('short')
+    expect_identical(first('detailed'), short)
+    rows <- Filter(function(b) isTRUE(b$status), short)[[1]]$items
+    expect_equal(c(rows[[1]]$label, rows[[1]]$value), c('Analyte', 'IL-6'))
+    expect_equal(rows[[2]]$label, 'Run status')
+    # no separate line of the analyte under the title
+    expect_false(any(vapply(short, function(b) identical(b$type, 'line'), TRUE)))
+    # without an analyte there is no row
+    args$analyte <- ''
+    expect_false('Analyte' %in% vapply(Filter(function(b) isTRUE(b$status), first('detailed'))[[1]]$items,
+                                       `[[`, '', 'label'))
 })

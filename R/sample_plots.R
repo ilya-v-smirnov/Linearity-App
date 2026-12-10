@@ -131,8 +131,8 @@ groups_plot_height <- function(n) max(240, 26 * n + 90)
 sample_theme <- function() {
     lin_theme() +
         ggplot2::theme(plot.title = ggplot2::element_text(size = 12, face = 'bold', hjust = 0),
-                       axis.title = ggplot2::element_text(size = 11),
-                       axis.text = ggplot2::element_text(size = 10, color = 'grey20'),
+                       axis.title = ggplot2::element_text(size = 14),
+                       axis.text = ggplot2::element_text(size = 12, color = 'grey20'),
                        axis.line = ggplot2::element_line(colour = 'grey40', linewidth = 0.4),
                        axis.ticks = ggplot2::element_line(colour = 'grey40', linewidth = 0.4),
                        panel.grid.major.y = ggplot2::element_line(colour = 'grey92', linewidth = 0.4),

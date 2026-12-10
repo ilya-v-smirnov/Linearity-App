@@ -36,14 +36,17 @@ units_chosen <- function(units) length(units) == 1 && !is.na(units) && nzchar(un
 #' @param icon Name of the icon.
 #' @param ready Whether the units are chosen (see [units_chosen()]).
 #'
+#' @param class Bootstrap class of the colour of the button (as `btn-danger`
+#'   for a PDF file, `btn-success` for an Excel workbook).
+#'
 #' @return A download button or an action button.
 #' @keywords internal
-export_button_ui <- function(id, label, icon, ready) {
+export_button_ui <- function(id, label, icon, ready, class = 'btn-primary') {
     if (isTRUE(ready)) {
-        return(shiny::downloadButton(id, label, icon = shiny::icon(icon), class = 'btn-primary w-100'))
+        return(shiny::downloadButton(id, label, icon = shiny::icon(icon), class = paste(class, 'w-100')))
     }
     shiny::actionButton(paste0(id, '_locked'), label, icon = shiny::icon(icon),
-                        class = 'btn-primary w-100 export-locked')
+                        class = paste(class, 'w-100 export-locked'))
 }
 
 

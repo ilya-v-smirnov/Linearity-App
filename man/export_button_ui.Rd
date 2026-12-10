@@ -4,7 +4,7 @@
 \alias{export_button_ui}
 \title{Export Button That Requires the Units of the Calibrator}
 \usage{
-export_button_ui(id, label, icon, ready)
+export_button_ui(id, label, icon, ready, class = "btn-primary")
 }
 \arguments{
 \item{id}{Namespaced id of the download output.}
@@ -14,6 +14,9 @@ export_button_ui(id, label, icon, ready)
 \item{icon}{Name of the icon.}
 
 \item{ready}{Whether the units are chosen (see \code{\link[=units_chosen]{units_chosen()}}).}
+
+\item{class}{Bootstrap class of the colour of the button (as \code{btn-danger}
+for a PDF file, \code{btn-success} for an Excel workbook).}
 }
 \value{
 A download button or an action button.

@@ -211,6 +211,21 @@ mod_curve_ui <- function(id, lang) {
     bslib::layout_sidebar(sidebar = sidebar, main)
 }
 
+#' Default Title of the X Axis
+#'
+#' The concentration of the analyte (`"IL-6 concentration"`,
+#' `"Концентрация IL-6"`); without an analyte the concentration alone.
+#'
+#' @param analyte The analyte (`""` for none).
+#' @param lang Language code.
+#'
+#' @return A string.
+#' @keywords internal
+x_axis_default <- function(analyte, lang = 'en') {
+    if (length(analyte) != 1 || is.na(analyte) || !nzchar(trimws(analyte))) return(tr('curve.xdefault', lang))
+    tr('curve.xdefault_analyte', lang, analyte = trimws(analyte))
+}
+
 #' @rdname mod_curve
 mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactive(qc_criteria()),
                              options = shiny::reactive(list()), analyte = NULL) {
@@ -268,6 +283,15 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
         }, ignoreNULL = FALSE, ignoreInit = TRUE)
         units_ok <- shiny::reactive(units_chosen(input$xunits))
         analyte_text <- shiny::reactive(if (is.null(analyte)) '' else clean_analyte(analyte()))
+        # The default title of the X axis names the analyte; a title edited by the user is kept. All the
+        # defaults given are remembered: the input may not yet show the last one while the analyte is typed
+        x_defaults <- shiny::reactiveVal(t('curve.xdefault'))
+        shiny::observeEvent(analyte_text(), {
+            new <- x_axis_default(analyte_text(), lang)
+            current <- shiny::isolate(input$xtitle)
+            if (is.null(current) || current %in% x_defaults()) shiny::updateTextInput(session, 'xtitle', value = new)
+            x_defaults(unique(c(x_defaults(), new)))
+        })
         # The status of the background does not depend on the fit (see background_info below)
         lock <- shiny::reactive({
             bg <- tryCatch(background_info(), error = function(e) NULL)

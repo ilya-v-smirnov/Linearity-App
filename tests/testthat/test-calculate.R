@@ -121,6 +121,7 @@ test_that('a signal at the background is judged alike for calibrators, QC and sa
     expect_equal(LinearityApp:::blank_rule_text(ex, 'en'), 'Not reportable')
     blocks <- LinearityApp:::report_blocks('detailed', date = '2026-11-21', title = 't', method = 'm',
                                            at_blank = LinearityApp:::blank_rule_text(ex, 'ru'),
+                                           diagnostics = LinearityApp:::report_run_diagnostics(ex),
                                            model_table = get_coef_ci(ex$fit), result_table = ex$result)
     expect_equal(report_values(blocks)[[tr('report.at_blank', 'en')]], 'Не пригоден')
 
@@ -346,9 +347,6 @@ test_that('files of earlier versions with NC wells are analysed visibly', {
     expect_equal(r$background$roles, 'NC')
     expect_match(message_text(r$notes), 'its 2 negative control well(s) (NC) are subtracted as background', fixed = TRUE,
                  all = FALSE)
-    html <- as.character(LinearityApp:::background_import_ui(data, 'en'))
-    expect_match(html, 'Background by default: Negative control (2 well(s)).', fixed = TRUE)
-    expect_match(html, 'as in earlier versions', fixed = TRUE)
 
     # the background is the arithmetic mean of its wells, without a comparison with another mean
     odd <- data
@@ -563,6 +561,7 @@ test_that('the background correction is shown and reported', {
     # the detailed report: its own section, before the standard curve
     blocks <- LinearityApp:::report_blocks('detailed', date = '2026-11-20', title = 't', method = 'm',
                                            background = r$background,
+                                           diagnostics = LinearityApp:::report_run_diagnostics(r),
                                            model_table = get_coef_ci(r$fit), result_table = r$result)
     texts <- vapply(blocks, function(b) if (is.null(b$text)) '' else b$text, '')
     expect_lt(which(texts == 'Background'), which(texts == 'Standard curve'))

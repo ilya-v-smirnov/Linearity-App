@@ -116,7 +116,7 @@ mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reacti
                           exploration = exploration_lines(r, lang, units),
                           units = units,
                           calibration_status = verdict_text(r, lang, units),
-                          diagnostics = if (type() == 'short') report_run_diagnostics(r, criteria_type(), assessment, lang),
+                          diagnostics = report_run_diagnostics(r, criteria_type(), assessment, lang),
                           equation = model_equation_text(r$fit),
                           curve_stats = curve_stat_lines(r, lang),
                           criteria = if (identical(criteria_type(), 'custom')) r$quality$criteria,
@@ -151,9 +151,9 @@ mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reacti
             shiny::div(class = 'd-grid gap-2',
                        export_button_ui(session$ns('download'), tr('report.download', lang), 'file-word', ready),
                        export_button_ui(session$ns('download_pdf'), tr('report.download_pdf', lang), 'file-pdf',
-                                        ready),
+                                        ready, class = 'btn-danger'),
                        export_button_ui(session$ns('download_tables'), tr('report.download_tables', lang),
-                                        'file-excel', ready),
+                                        'file-excel', ready, class = 'btn-success'),
                        shiny::helpText(tr('report.tables_help', lang)))
         })
         report_file <- function(ext) export_filename(date(), analyte_of(curve), paste0('report_', type()), ext)

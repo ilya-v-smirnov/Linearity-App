@@ -102,9 +102,7 @@ mod_summary_ui <- function(id, lang) {
         ),
         bslib::nav_panel(
             t('summary.tab_estimates'), value = 'estimates',
-            shiny::div(class = 'step-view',
-                       shiny::p(class = 'text-muted small', t('summary.estimates_note')),
-                       shiny::uiOutput(ns('estimates')))
+            shiny::div(class = 'step-view', shiny::uiOutput(ns('estimates')))
         ),
         bslib::nav_panel(
             t('quality.section_qc'), value = 'qc',

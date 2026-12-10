@@ -116,8 +116,8 @@ result.}
 \code{lin_criteria} object, shown after the legend, see \code{criteria_table()}),
 or \code{NULL} for none.}
 
-\item{diagnostics}{The run diagnostics of the short report (see
-\code{report_run_diagnostics()}); required for it.}
+\item{diagnostics}{The run diagnostics of the first page (see
+\code{report_run_diagnostics()}); required.}
 
 \item{analyte}{Optional analyte, shown under the title.}
 }

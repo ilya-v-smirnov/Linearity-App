@@ -768,6 +768,7 @@ test_that('a planned singlet is told apart from a replicate left alone', {
     expect_equal(nrow(wells_table(blocks('detailed'))), nrow(tab))
     none <- LinearityApp:::report_blocks('detailed', date = '2026-11-21', title = 't', method = 'm',
                                          model_table = get_coef_ci(r$fit), result_table = r$result,
+                                         diagnostics = LinearityApp:::report_run_diagnostics(r),
                                          quality = list(summary = LinearityApp:::quality_summary(r, 'en'),
                                                         tables = plain))
     expect_null(wells_table(none))
@@ -980,6 +981,7 @@ test_that('the report contains the quality section', {
     path <- tempfile(fileext = '.docx')
     save_report(path, date = '2026-11-14', title = 'Q', plot = get_plots(r), method = 'QRM',
                 model_table = get_coef_ci(r$fit), result_table = r$result,
+                diagnostics = LinearityApp:::report_run_diagnostics(r),
                 quality = list(summary = LinearityApp:::quality_summary(r, 'en'),
                                tables = quality_tables(r$quality, 'en')))
     text <- officer::docx_summary(officer::read_docx(path))$text

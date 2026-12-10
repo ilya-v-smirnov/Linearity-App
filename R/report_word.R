@@ -8,7 +8,7 @@
 #' without lines, so that the values are aligned under each other and a
 #' long value wraps within its column.
 #'
-#' With `status` (the run diagnostics of the short report) the labels are in
+#' With `status` (the run diagnostics of the first page) the labels are in
 #' bold and the values plain, with the status word that begins a value
 #' coloured (see [report_status_parts()]).
 #'
@@ -272,8 +272,8 @@ report_preview <- function(blocks, plot_output, lang = 'en', max_rows = 8) {
 #'   or `NULL` for none.
 #' @param calibration_status The status of the calibration on the first page
 #'   of the short report (see `verdict_text()`), or `NULL`.
-#' @param diagnostics The run diagnostics of the short report (see
-#'   `report_run_diagnostics()`); required for it.
+#' @param diagnostics The run diagnostics of the first page (see
+#'   `report_run_diagnostics()`); required.
 #' @param exclusions Optional table of standard points excluded by the user.
 #' @param exclusion_effect Optional tables comparing the calibration on all
 #'   standards with the refitted one (see [exclusion_effect_tables()]).

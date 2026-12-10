@@ -218,12 +218,9 @@ test_that('the blank sample and the chromogen blank are subtracted only when cho
     expect_equal(r$background$status, 'none')
     expect_match(message_text(r$notes), 'only when chosen', fixed = TRUE, all = FALSE)
     expect_equal(calculate(data, 'LIN', background = 'chromogen_blank')$nc_value, 0.05)
-    ui <- as.character(LinearityApp:::background_import_ui(data, 'en'))
-    expect_match(ui, 'No background is subtracted by default', fixed = TRUE)
-    expect_match(ui, '(Chromogen blank (1 well(s)), Blank sample (1 well(s)))', fixed = TRUE)
 
     data$type[nrow(data) - 1] <- 'ncc_wash'
     data <- rbind(data, transform(data[nrow(data), ], type = 'blank'))
-    expect_match(as.character(LinearityApp:::background_import_ui(data, 'en')),
+    expect_match(LinearityApp:::control_wells_text(data$type, 'en'),
                  'No-capture controls (No capture + buffer (1 well(s))) are recognised', fixed = TRUE)
 })

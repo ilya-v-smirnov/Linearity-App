@@ -23,7 +23,7 @@ without lines, so that the values are aligned under each other and a
 long value wraps within its column.
 }
 \details{
-With \code{status} (the run diagnostics of the short report) the labels are in
+With \code{status} (the run diagnostics of the first page) the labels are in
 bold and the values plain, with the status word that begins a value
 coloured (see \code{\link[=report_status_parts]{report_status_parts()}}).
 }
