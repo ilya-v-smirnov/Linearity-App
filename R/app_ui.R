@@ -27,12 +27,13 @@ app_ui <- function(request, default_lang = 'en') {
     plain <- function(...) shiny::div(class = 'step-plain', ...)
 
     bslib::page_navbar(
-        title = app_brand(t('app.title')),
+        title = app_brand(t('app.title'), asset('logo.svg')),
         window_title = t('app.title'),
         id = 'tabs',
         theme = app_theme(),
         fillable = c('template', 'data', 'curve', 'results', 'summary', 'report'),
         header = shiny::tags$head(shiny::tags$link(rel = 'stylesheet', href = asset('linapp.css')),
+                                  shiny::tags$link(rel = 'icon', type = 'image/svg+xml', href = asset('logo.svg')),
                                   shiny::tags$script(src = asset('plate-editor.js')),
                                   shiny::tags$script(src = asset('plate-highlight.js')),
                                   shiny::tags$script(src = asset('table-actions.js')),
@@ -98,22 +99,16 @@ step_nav_ui <- function(lang) {
 
 #' Name of the Application in the Navbar
 #'
-#' A small mark (a calibration curve on a green square) and the name.
+#' The logo (a well of a plate divided by a calibration curve, also the icon
+#' of the browser tab) and the name.
 #'
 #' @param name Name of the application.
+#' @param logo URL of the logo.
 #'
 #' @return A shiny tag.
 #' @keywords internal
-app_brand <- function(name) {
-    shiny::span(
-        class = 'app-brand',
-        shiny::HTML(paste0('<svg class="app-mark" viewBox="0 0 24 24" aria-hidden="true">',
-                           '<rect width="24" height="24" rx="6"/>',
-                           '<path d="M5 18.5C11 18.5 11.5 6 19 5.5"/>',
-                           '<circle cx="7.2" cy="17.9" r="1.5"/><circle cx="12" cy="12" r="1.5"/>',
-                           '<circle cx="16.8" cy="6.1" r="1.5"/></svg>')),
-        name
-    )
+app_brand <- function(name, logo) {
+    shiny::span(class = 'app-brand', shiny::tags$img(class = 'app-mark', src = logo, alt = ''), name)
 }
 
 

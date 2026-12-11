@@ -38,9 +38,6 @@ body {
 }
 
 .app-mark { width: 1.75rem; height: 1.75rem; }
-.app-mark rect { fill: var(--bs-primary); }
-.app-mark path { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; }
-.app-mark circle { fill: #fff; }
 
 /* The steps are numbered; the number is not a part of the name of the step (see step-nav.js) */
 .navbar .navbar-nav { counter-reset: step; }

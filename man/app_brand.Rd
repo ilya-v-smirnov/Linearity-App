@@ -4,15 +4,18 @@
 \alias{app_brand}
 \title{Name of the Application in the Navbar}
 \usage{
-app_brand(name)
+app_brand(name, logo)
 }
 \arguments{
 \item{name}{Name of the application.}
+
+\item{logo}{URL of the logo.}
 }
 \value{
 A shiny tag.
 }
 \description{
-A small mark (a calibration curve on a green square) and the name.
+The logo (a well of a plate divided by a calibration curve, also the icon
+of the browser tab) and the name.
 }
 \keyword{internal}
