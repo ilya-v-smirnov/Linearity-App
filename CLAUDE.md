@@ -18,7 +18,7 @@ Every file in `R/` starts with a 2–4 line header (purpose, key functions, call
 |---|---|---|
 | 1 Template | `mod_template.R` | `by`; plate layout via `plate.R`, `plate_map.R`, `plate_maps.R`, `template.R` |
 | criteria | `mod_quality.R` (`mod_criteria_server`) | `criteria` (see `qc_criteria()`, `criteria.R`), analysis `type` |
-| 2 Data import | `mod_import.R` | `data`, `analyte`, `sheets`; reads with `io.R`, `plate.R`, validates with `validate.R` |
+| 2 Data import | `mod_import.R` | `data`, `analyte`, `sheets`; reads with `io.R`, `plate.R`, validates with `validate.R`; plate map fill modes in `plate_fill.R` |
 | 3 Standard curve | `mod_curve.R` | runs `calculate()`; returns `result`, settings, exclusions, `export_lock`, `sheets` |
 | 4 Results | `mod_results.R` | result table (DT), handling outside the range (`mod_quant_options_*`) |
 | 5 Summary | `mod_summary.R` | sample assessment tables, dilution linearity, QC |

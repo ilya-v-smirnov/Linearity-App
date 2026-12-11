@@ -4,13 +4,23 @@
 \alias{plate_map}
 \title{Plate Map}
 \usage{
-plate_map(codes, values = NULL, types = NULL, lang = "en", editable = FALSE)
+plate_map(
+  codes,
+  values = NULL,
+  types = NULL,
+  lang = "en",
+  editable = FALSE,
+  colours = NULL,
+  keys = NULL,
+  legend = NULL
+)
 }
 \arguments{
 \item{codes}{Character matrix of well codes with row and column names
 (see \code{\link[=plate_layout_codes]{plate_layout_codes()}}).}
 
-\item{values}{Optional numeric matrix of the same shape shown under the codes.}
+\item{values}{Optional numeric (or character) matrix of the same shape
+shown under the codes.}
 
 \item{types}{Optional character matrix of well types; by default derived
 from the codes (see \code{\link[=classify_codes]{classify_codes()}}).}
@@ -18,6 +28,17 @@ from the codes (see \code{\link[=classify_codes]{classify_codes()}}).}
 \item{lang}{Language code.}
 
 \item{editable}{Whether wells can be selected.}
+
+\item{colours}{Optional character matrix of fill colours (see
+\code{\link[=plate_fill]{plate_fill()}}): the wells are coloured by it instead of by type, white
+where it is \code{NA}.}
+
+\item{keys}{Optional character matrix of keys: hovering or clicking a well
+or a legend item with a key highlights all wells with that key (see
+\code{inst/app/www/plate-highlight.js}).}
+
+\item{legend}{Optional list of legend items replacing the legend of the
+types.}
 }
 \value{
 A shiny tag.

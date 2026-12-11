@@ -525,6 +525,12 @@ test_that('import module reads plate workbooks and shows problems', {
         expect_match(output$table, 'A1 .*B1 .*A2 ')
         expect_match(output$plate$html, 'well-standard', fixed = TRUE)
         expect_match(output$summary$html, 'stat-tile', fixed = TRUE)
+        # the fill of the plate map: the modes the data allow, sample.date is not one
+        expect_match(output$plate_fill_ui$html, 'value="sample_dilution"', fixed = TRUE)
+        expect_false(grepl('sample.date', output$plate_fill_ui$html, fixed = TRUE))
+        session$setInputs(plate_fill = 'dilution')
+        expect_match(output$plate$html, 'well-none', fixed = TRUE)
+        expect_false(grepl('well-standard', output$plate$html, fixed = TRUE))
 
         session$setInputs(file = list(datapath = sample_path('invalid', '05_dilution_missing.xlsx')))
         expect_match(output$problems$html, 'Problems found in the file', fixed = TRUE)
@@ -730,6 +736,62 @@ test_that('plate grids and counts describe imported data', {
                         group = c('x', 'x', 'y', 'x', NA), dilution = c(1, 2, 1, 1, NA),
                         conc = c(NA, NA, NA, NA, 1), OD = 1)
     expect_equal(LinearityApp:::data_counts(extra)[['samples']], 3)
+})
+
+test_that('the plate map is filled by dilution, sample, OD, concentration and user columns', {
+    d <- data.frame(well = paste0('A', 1:6), type = c('standard', 'standard', 'blank', 'sample', 'sample', 'sample'),
+                    id = c('S1', 'S2', 'B', 'X1', 'X2', 'X3'), sample.name = c(NA, NA, NA, 'a', 'a', 'b'),
+                    sample.date = NA, group = c(NA, NA, NA, 'x', 'x', 'y'), dilution = c(NA, NA, NA, 1, 10, 1),
+                    conc = c(100, 10, NA, NA, NA, NA), OD = c(2, 1, 0.05, 1.5, 0.4, 1))
+    modes <- LinearityApp:::plate_fill_modes(d, 'en')
+    expect_equal(unname(modes), c('type', 'dilution', 'sample_dilution', 'OD', 'conc', 'column:group'))
+    expect_equal(names(modes)[c(3, 6)], c('Sample + dilution', 'group'))
+    expect_equal(unname(LinearityApp:::plate_fill_modes(d[, c('well', 'type', 'OD')])), c('type', 'OD'))
+    fill <- function(mode) LinearityApp:::plate_fill(d, mode, 'en')
+    lightness <- function(colour) colSums(grDevices::col2rgb(colour))
+
+    # type: the wells keep the colours of their types, highlighted by type
+    expect_null(fill('type')$colour)
+    expect_equal(fill('type')$key, d$type)
+    expect_null(fill('no such mode')$colour)
+    # dilution: the less diluted, the darker; without a dilution, no colour
+    x <- fill('dilution')
+    expect_equal(is.na(x$colour), is.na(d$dilution))
+    expect_lt(lightness(x$colour[4]), lightness(x$colour[5]))
+    expect_equal(x$colour[4], x$colour[6])
+    expect_match(as.character(shiny::tagList(x$legend)), 'No value (3)', fixed = TRUE)
+    # sample + dilution: the hue is the sample, the lightness the dilution
+    x <- fill('sample_dilution')
+    expect_false(x$colour[4] == x$colour[6])
+    expect_lt(lightness(x$colour[4]), lightness(x$colour[5]))
+    expect_equal(x$key[4:6], c('a', 'a', 'b'))
+    # OD: linear from 0, the blank almost white, the highest OD the darkest
+    x <- fill('OD')
+    expect_gt(lightness(x$colour[3]), 720)
+    expect_equal(which.min(lightness(x$colour)), 1)
+    expect_equal(x$text[c(1, 3)], c('2', '0.05'))
+    # nominal concentration: the higher, the darker
+    x <- fill('conc')
+    expect_lt(lightness(x$colour[1]), lightness(x$colour[2]))
+    expect_true(all(is.na(x$colour[3:6])))
+    # user columns: categories
+    x <- fill('column:group')
+    expect_equal(x$colour[4], x$colour[5])
+    expect_false(x$colour[4] == x$colour[6])
+    expect_match(as.character(shiny::tagList(x$legend)), 'x (2)', fixed = TRUE)
+
+    grids <- LinearityApp:::data_plate_grids(d, fill('sample_dilution'))
+    expect_equal(grids$values['A', '5'], '10')
+    expect_true(is.na(grids$colours['A', '1']))
+    map <- as.character(LinearityApp:::plate_map(grids$codes, grids$values, grids$types, 'en',
+                                                 colours = grids$colours, keys = grids$keys, legend = grids$legend))
+    expect_match(map, 'data-key="a"', fixed = TRUE)
+    expect_match(map, 'class="well-none"', fixed = TRUE)
+    expect_match(map, 'Dilution:', fixed = TRUE)
+    expect_false(grepl('well-standard', map, fixed = TRUE))
+})
+
+test_that('wells are ordered by column or by row', {
     expect_equal(LinearityApp:::well_order(c('B1', 'A2', 'A1', 'A10', 'A9')), c(3, 1, 2, 5, 4))
     expect_equal(LinearityApp:::well_order(c('B1', 'A2', 'A1', 'A10', 'A9'), 'row'), c(3, 2, 5, 4, 1))
 })

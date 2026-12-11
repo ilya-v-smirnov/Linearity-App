@@ -82,6 +82,7 @@ mod_import_table_ui <- function(id, lang = 'en') {
         shiny::uiOutput(ns('empty')),
         shiny::uiOutput(ns('summary')),
         shiny::uiOutput(ns('problems')),
+        shiny::uiOutput(ns('plate_fill_ui')),
         shiny::uiOutput(ns('plate')),
         shiny::uiOutput(ns('table_title')),
         shiny::tableOutput(ns('table'))
@@ -172,11 +173,30 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
         })
         output$problems_table <- shiny::renderTable(problems())
 
+        # The title of the plate map and the choice of its fill: rebuilt with the data only, keeping the
+        # fill chosen while the new data allow it
+        output$plate_fill_ui <- shiny::renderUI({
+            d <- valid()
+            if (!'well' %in% names(d) || all(is.na(d$well))) return(NULL)
+            modes <- plate_fill_modes(d, lang)
+            chosen <- shiny::isolate(input$plate_fill)
+            shiny::tagList(
+                shiny::h5(t('data.plate_map')),
+                shiny::div(class = 'fill-toggles',
+                           shiny::radioButtons(ns('plate_fill'), with_tooltip(t('data.fill'), t('data.fill_help')),
+                                               choices = modes, inline = TRUE,
+                                               selected = if (!is.null(chosen) && chosen %in% modes) chosen))
+            )
+        })
+
         output$plate <- shiny::renderUI({
-            grids <- data_plate_grids(valid())
+            d <- valid()
+            mode <- input$plate_fill
+            if (is.null(mode) || !mode %in% plate_fill_modes(d, lang)) mode <- 'type'
+            grids <- data_plate_grids(d, plate_fill(d, mode, lang))
             if (is.null(grids)) return(NULL)
-            shiny::tagList(shiny::h5(t('data.plate_map')),
-                           plate_map(grids$codes, grids$values, grids$types, lang))
+            plate_map(grids$codes, grids$values, grids$types, lang,
+                      colours = grids$colours, keys = grids$keys, legend = grids$legend)
         })
 
         output$table_title <- shiny::renderUI({

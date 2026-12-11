@@ -4,14 +4,18 @@
 \alias{data_plate_grids}
 \title{Plate Grids of Imported Data}
 \usage{
-data_plate_grids(data)
+data_plate_grids(data, fill = NULL)
 }
 \arguments{
 \item{data}{Validated data with a \code{well} column.}
+
+\item{fill}{Optional fill of the wells, \code{\link[=plate_fill]{plate_fill()}} of \code{data}.}
 }
 \value{
 A list of matrices \code{codes}, \code{values} and \code{types}, or \code{NULL} when the
-data has no wells.
+data has no wells. With \code{fill}, \code{values} holds its texts and the list has
+the matrices \code{colours} (\code{NULL} when the fill keeps the colours of the
+types) and \code{keys}, and its \code{legend}.
 }
 \description{
 Plate Grids of Imported Data

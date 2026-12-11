@@ -1,6 +1,6 @@
 # Plate map (HTML grid coloured by well type, editable in the template step) and summary of imported data.
-# Key: plate_map(), well_types_ui(), data_plate_grids(), data_counts(), data_summary_ui().
-# JS: inst/app/www/plate-editor.js.
+# Key: plate_map(), plate_types_legend(), well_types_ui(), data_plate_grids(), data_counts(), data_summary_ui().
+# Fill by other variables: plate_fill.R. JS: inst/app/www/plate-editor.js, plate-highlight.js.
 
 #' Plate Map
 #'
@@ -9,15 +9,25 @@
 #'
 #' @param codes Character matrix of well codes with row and column names
 #'   (see [plate_layout_codes()]).
-#' @param values Optional numeric matrix of the same shape shown under the codes.
+#' @param values Optional numeric (or character) matrix of the same shape
+#'   shown under the codes.
 #' @param types Optional character matrix of well types; by default derived
 #'   from the codes (see [classify_codes()]).
 #' @param lang Language code.
 #' @param editable Whether wells can be selected.
+#' @param colours Optional character matrix of fill colours (see
+#'   [plate_fill()]): the wells are coloured by it instead of by type, white
+#'   where it is `NA`.
+#' @param keys Optional character matrix of keys: hovering or clicking a well
+#'   or a legend item with a key highlights all wells with that key (see
+#'   `inst/app/www/plate-highlight.js`).
+#' @param legend Optional list of legend items replacing the legend of the
+#'   types.
 #'
 #' @return A shiny tag.
 #' @keywords internal
-plate_map <- function(codes, values = NULL, types = NULL, lang = 'en', editable = FALSE) {
+plate_map <- function(codes, values = NULL, types = NULL, lang = 'en', editable = FALSE,
+                      colours = NULL, keys = NULL, legend = NULL) {
     if (is.null(types)) {
         types <- matrix(classify_codes(codes), nrow = nrow(codes), dimnames = dimnames(codes))
     }
@@ -35,21 +45,24 @@ plate_map <- function(codes, values = NULL, types = NULL, lang = 'en', editable 
                 return(shiny::tags$td(class = 'well-empty', title = well, `data-well` = well))
             }
             value <- if (!is.null(values) && !is.na(values[i, j])) {
-                shiny::div(class = 'well-value', format(signif(values[i, j], 3)))
+                v <- values[i, j]
+                shiny::div(class = 'well-value', if (is.numeric(v)) format(signif(v, 3)) else v)
             }
-            shiny::tags$td(class = paste0('well-', if (is.na(type)) 'unknown' else tolower(type)),
-                           title = well, `data-well` = well,
+            key <- if (!is.null(keys) && !is.na(keys[i, j])) keys[i, j]
+            if (is.null(colours)) {
+                class <- paste0('well-', if (is.na(type)) 'unknown' else tolower(type))
+                style <- NULL
+            } else {
+                class <- if (is.na(colours[i, j])) 'well-none' else 'well-filled'
+                style <- if (!is.na(colours[i, j])) paste0('background:', colours[i, j])
+            }
+            shiny::tags$td(class = class, style = style, title = well, `data-well` = well, `data-key` = key,
                            shiny::div(class = 'well-code', code), value)
         })
         shiny::tags$tr(shiny::tags$th(class = 'plate-row', `data-row` = row, row), cells)
     })
 
-    legend_types <- well_types()
-    counts <- vapply(legend_types, function(x) sum(types == x, na.rm = TRUE), 0)
-    legend <- lapply(legend_types[counts > 0], function(type) {
-        shiny::span(class = paste0('legend-item well-', tolower(type)),
-                    paste0(tr(paste0('data.type_', tolower(type)), lang), ' (', counts[[type]], ')'))
-    })
+    if (is.null(legend)) legend <- plate_types_legend(types, lang, keyed = !is.null(keys))
     n_empty <- sum(is.na(codes))
     if (n_empty > 0) {
         legend <- c(legend, list(shiny::span(class = 'legend-item well-empty',
@@ -63,6 +76,24 @@ plate_map <- function(codes, values = NULL, types = NULL, lang = 'en', editable 
                           shiny::tags$thead(header), shiny::tags$tbody(rows)),
         shiny::div(class = 'plate-legend', legend)
     )
+}
+
+
+#' Legend of the Well Types
+#'
+#' @param types Character matrix of well types.
+#' @param lang Language code.
+#' @param keyed Whether the items highlight the wells of their type.
+#'
+#' @return A list of tags, one per type on the plate, with the number of wells.
+#' @keywords internal
+plate_types_legend <- function(types, lang = 'en', keyed = FALSE) {
+    legend_types <- well_types()
+    counts <- vapply(legend_types, function(x) sum(types == x, na.rm = TRUE), 0)
+    lapply(legend_types[counts > 0], function(type) {
+        shiny::span(class = paste0('legend-item well-', tolower(type)), `data-key` = if (keyed) type,
+                    paste0(tr(paste0('data.type_', tolower(type)), lang), ' (', counts[[type]], ')'))
+    })
 }
 
 
@@ -109,11 +140,14 @@ well_types_ui <- function(lang = 'en') {
 #' Plate Grids of Imported Data
 #'
 #' @param data Validated data with a `well` column.
+#' @param fill Optional fill of the wells, [plate_fill()] of `data`.
 #'
 #' @return A list of matrices `codes`, `values` and `types`, or `NULL` when the
-#'   data has no wells.
+#'   data has no wells. With `fill`, `values` holds its texts and the list has
+#'   the matrices `colours` (`NULL` when the fill keeps the colours of the
+#'   types) and `keys`, and its `legend`.
 #' @keywords internal
-data_plate_grids <- function(data) {
+data_plate_grids <- function(data, fill = NULL) {
     if (!'well' %in% names(data) || all(is.na(data$well))) return(NULL)
     row <- toupper(sub('^([A-Za-z]+).*$', '\\1', data$well))
     col <- suppressWarnings(as.integer(sub('^[A-Za-z]+', '', data$well)))
@@ -130,7 +164,18 @@ data_plate_grids <- function(data) {
     codes[idx[ok, , drop = FALSE]] <- code[ok]
     types[idx[ok, , drop = FALSE]] <- data$type[ok]
     values[idx[ok, , drop = FALSE]] <- data$OD[ok]
-    list(codes = codes, values = values, types = types)
+    out <- list(codes = codes, values = values, types = types)
+    if (is.null(fill)) return(out)
+    grid <- function(x) {
+        m <- empty
+        m[idx[ok, , drop = FALSE]] <- as.character(x)[ok]
+        m
+    }
+    out$values <- grid(fill$text)
+    out$colours <- if (!is.null(fill$colour)) grid(fill$colour)
+    out$keys <- grid(fill$key)
+    out$legend <- fill$legend
+    out
 }
 
 

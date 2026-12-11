@@ -34,6 +34,7 @@ app_ui <- function(request, default_lang = 'en') {
         fillable = c('template', 'data', 'curve', 'results', 'summary', 'report'),
         header = shiny::tags$head(shiny::tags$link(rel = 'stylesheet', href = asset('linapp.css')),
                                   shiny::tags$script(src = asset('plate-editor.js')),
+                                  shiny::tags$script(src = asset('plate-highlight.js')),
                                   shiny::tags$script(src = asset('table-actions.js')),
                                   shiny::tags$script(src = asset('step-nav.js'))),
         footer = step_nav_ui(lang),
