@@ -104,6 +104,11 @@ rounding:
   round: "decimal places"
   help: "How concentrations are rounded in the results, the summary, the report and the model parameters. Rounding is applied once, to the final dilution-corrected values. Significant figures keep the same relative precision for any value: 3 gives 0.0123, 1.23, 123 and 12300. Decimal places fix the number of digits after the decimal point: 2 gives 0.01, 1.23 and 123.46; a negative number rounds to tens, hundreds, ... (-1: 123 becomes 120). OD is shown with 4 significant figures. In the Results tables and in their Excel export rounding only changes what is shown: the values, and the cells of the workbook, keep full precision (the cell shows the rounded number, the formula bar the exact one). Excel cannot show fewer digits than the integer part has: there 12345 with 3 significant figures and 123 rounded to tens are shown as integers."
 
+sidebar:
+  label: "Parameters"
+  hide: "Hide the parameters"
+  show: "Show the parameters"
+
 stepnav:
   label: "Steps of the analysis"
   back: "Back"

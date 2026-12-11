@@ -1026,6 +1026,7 @@ test_that('the excluded wells are placed on the residuals and the bias of the ba
         c(shape = last$aes_params$shape, colour = last$aes_params$colour, n = nrow(last$data))
     }
     expect_equal(crosses(LinearityApp:::plot_fitted_resid(r)), c(shape = '4', colour = 'red', n = '2'))
+    expect_equal(crosses(LinearityApp:::plot_standard_curve(r)), c(shape = '4', colour = 'red', n = '2'))
     p <- LinearityApp:::plot_bias(r)
     expect_equal(crosses(p), c(shape = '4', colour = 'red', n = '2'))
     expect_equal(nrow(p$data), sum(!bias$excluded))

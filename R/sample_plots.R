@@ -9,13 +9,13 @@
 #' the lowest calibrator, green quantified, blue above the highest
 #' calibrator, grey other. The precision of the replicates and the accuracy
 #' of the QC use a neutral blue-grey for "within limits" and red for
-#' "outside".
+#' "outside". The same colours are set in `inst/app/www/linapp.css`.
 #'
 #' @return A named character vector.
 #' @keywords internal
 sample_colours <- function() {
-    c(od_le_nc = '#c62828', below = '#ef8f00', ok = '#1b5e20', above = '#1976d2', other = '#9e9e9e',
-      pass = '#78909c', fail = '#c62828')
+    c(od_le_nc = '#c4473f', below = '#e09a2d', ok = '#2f7d44', above = '#3f7cbb', other = '#93a099',
+      pass = '#78909c', fail = '#c4473f')
 }
 
 
@@ -132,10 +132,7 @@ sample_theme <- function() {
     lin_theme() +
         ggplot2::theme(plot.title = ggplot2::element_text(size = 12, face = 'bold', hjust = 0),
                        axis.title = ggplot2::element_text(size = 14),
-                       axis.text = ggplot2::element_text(size = 12, color = 'grey20'),
-                       axis.line = ggplot2::element_line(colour = 'grey40', linewidth = 0.4),
-                       axis.ticks = ggplot2::element_line(colour = 'grey40', linewidth = 0.4),
-                       panel.grid.major.y = ggplot2::element_line(colour = 'grey92', linewidth = 0.4),
+                       axis.text = ggplot2::element_text(size = 12),
                        plot.margin = ggplot2::margin(6, 10, 6, 10),
                        legend.position = 'none')
 }

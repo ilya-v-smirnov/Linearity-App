@@ -27,7 +27,7 @@ app_ui <- function(request, default_lang = 'en') {
     plain <- function(...) shiny::div(class = 'step-plain', ...)
 
     bslib::page_navbar(
-        title = t('app.title'),
+        title = app_brand(t('app.title')),
         window_title = t('app.title'),
         id = 'tabs',
         theme = app_theme(),
@@ -36,19 +36,23 @@ app_ui <- function(request, default_lang = 'en') {
                                   shiny::tags$script(src = asset('plate-editor.js')),
                                   shiny::tags$script(src = asset('plate-highlight.js')),
                                   shiny::tags$script(src = asset('table-actions.js')),
-                                  shiny::tags$script(src = asset('step-nav.js'))),
+                                  shiny::tags$script(src = asset('step-nav.js')),
+                                  shiny::tags$script(src = asset('sidebar-toggle.js'),
+                                                     `data-label` = t('sidebar.label'),
+                                                     `data-hide` = t('sidebar.hide'),
+                                                     `data-show` = t('sidebar.show'))),
         footer = step_nav_ui(lang),
-        bslib::nav_panel(t('tab.template'), value = 'template', icon = shiny::icon('table-cells'),
+        bslib::nav_panel(t('tab.template'), value = 'template',
                          mod_template_ui('template', lang)),
-        bslib::nav_panel(t('tab.data'), value = 'data', icon = shiny::icon('upload'),
+        bslib::nav_panel(t('tab.data'), value = 'data',
                          mod_import_ui('import', lang)),
-        bslib::nav_panel(t('tab.curve'), value = 'curve', icon = shiny::icon('chart-line'),
+        bslib::nav_panel(t('tab.curve'), value = 'curve',
                          mod_curve_ui('curve', lang)),
-        bslib::nav_panel(t('tab.results'), value = 'results', icon = shiny::icon('list-ol'),
+        bslib::nav_panel(t('tab.results'), value = 'results',
                          mod_results_ui('results', lang)),
-        bslib::nav_panel(t('tab.summary'), value = 'summary', icon = shiny::icon('layer-group'),
+        bslib::nav_panel(t('tab.summary'), value = 'summary',
                          mod_summary_ui('summary', lang)),
-        bslib::nav_panel(t('tab.report'), value = 'report', icon = shiny::icon('file-word'),
+        bslib::nav_panel(t('tab.report'), value = 'report',
                          mod_report_ui('report', lang)),
         bslib::nav_spacer(),
         bslib::nav_menu(
@@ -92,10 +96,37 @@ step_nav_ui <- function(lang) {
 }
 
 
+#' Name of the Application in the Navbar
+#'
+#' A small mark (a calibration curve on a green square) and the name.
+#'
+#' @param name Name of the application.
+#'
+#' @return A shiny tag.
+#' @keywords internal
+app_brand <- function(name) {
+    shiny::span(
+        class = 'app-brand',
+        shiny::HTML(paste0('<svg class="app-mark" viewBox="0 0 24 24" aria-hidden="true">',
+                           '<rect width="24" height="24" rx="6"/>',
+                           '<path d="M5 18.5C11 18.5 11.5 6 19 5.5"/>',
+                           '<circle cx="7.2" cy="17.9" r="1.5"/><circle cx="12" cy="12" r="1.5"/>',
+                           '<circle cx="16.8" cy="6.1" r="1.5"/></svg>')),
+        name
+    )
+}
+
+
 #' Application Theme
+#'
+#' A calm green theme; the green is that of the curves of the plots (see
+#' [brand_green()]). The details are in `inst/app/www/linapp.css`.
+#'
+#' @return A [bslib::bs_theme()].
 #' @keywords internal
 app_theme <- function() {
-    bslib::bs_theme(version = 5, preset = 'shiny', primary = '#2c6e9b')
+    bslib::bs_theme(version = 5, preset = 'shiny', primary = brand_green(), fg = '#1c2b21', bg = '#ffffff',
+                    `border-color` = '#d6e2d9', `link-color` = '#126b23')
 }
 
 

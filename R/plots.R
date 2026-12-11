@@ -1,7 +1,19 @@
 # Plots of the standard curve (ggplot2): themes, concentration axis, curve, residuals and bias of standards.
 # Key: lin_theme(), report_theme(), plot_standard_curve(), plot_fitted_resid(), plot_bias(), get_plots().
 
+#' Green of the Application
+#'
+#' The colour of the theme of the app (see [app_theme()]) and of the curves
+#' of the plots, also in the report.
+#'
+#' @return A hexadecimal colour.
+#' @keywords internal
+brand_green <- function() '#188B2D'
+
+
 #' Plot Theme of the Application
+#'
+#' A light grid, thin grey axes.
 #'
 #' @return A ggplot2 theme.
 #' @keywords internal
@@ -9,11 +21,13 @@ lin_theme <- function() {
     ggplot2::theme_bw() +
         ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, size = 11, face = 'plain'),
                        axis.title = ggplot2::element_text(size = 14),
-                       axis.text = ggplot2::element_text(size = 12, color = 'black'),
-                       panel.grid = ggplot2::element_blank(),
+                       axis.text = ggplot2::element_text(size = 12, color = 'grey20'),
+                       axis.ticks = ggplot2::element_line(colour = 'grey40', linewidth = 0.4),
+                       panel.grid.major = ggplot2::element_line(colour = '#e4ece6', linewidth = 0.4),
+                       panel.grid.minor = ggplot2::element_blank(),
                        strip.background = ggplot2::element_blank(),
                        panel.border = ggplot2::element_blank(),
-                       axis.line = ggplot2::element_line(colour = 'black'))
+                       axis.line = ggplot2::element_line(colour = 'grey40', linewidth = 0.4))
 }
 
 
@@ -108,19 +122,18 @@ plot_standard_curve <- function(result, xtitle = '', ytitle = '', show_original 
 
     plot <-
         ggplot2::ggplot(std, ggplot2::aes(.data$conc, .data$OD)) +
-        ggplot2::geom_point(size = 1.5, alpha = 0.6) +
         ggplot2::labs(x = xtitle, y = ytitle) +
         lin_theme()
 
     if (is.null(original)) {
-        plot <- plot + ggplot2::geom_line(data = curve, color = 'blue', linewidth = 0.75)
+        plot <- plot + ggplot2::geom_line(data = curve, colour = brand_green(), linewidth = 0.9)
     } else {
         # The original curve stays as a dashed line; the legend tells the curves apart
         labels <- c(original = tr('plot.curve_original', lang), refitted = tr('plot.curve_refitted', lang))
         plot <- plot +
             ggplot2::geom_line(data = curve, ggplot2::aes(colour = .data$line, linetype = .data$line),
                                linewidth = 0.75) +
-            ggplot2::scale_colour_manual(values = c(original = 'grey45', refitted = 'blue'), labels = labels,
+            ggplot2::scale_colour_manual(values = c(original = 'grey45', refitted = brand_green()), labels = labels,
                                          name = NULL) +
             ggplot2::scale_linetype_manual(values = c(original = 'dashed', refitted = 'solid'), labels = labels,
                                            name = NULL) +
@@ -130,6 +143,8 @@ plot_standard_curve <- function(result, xtitle = '', ytitle = '', show_original 
                            legend.text = ggplot2::element_text(size = 10))
     }
 
+    # The wells over the curve: a white outline sets replicates apart
+    plot <- plot + ggplot2::geom_point(shape = 21, size = 2.4, stroke = 0.6, fill = brand_green(), colour = 'white')
     if (nrow(excl) > 0) {
         plot <- plot + ggplot2::geom_point(data = excl, shape = 4, size = 3, stroke = 1.2,
                                            color = 'red')
@@ -231,16 +246,16 @@ plot_fitted_resid <- function(result, xtitle = '', lang = 'en') {
 
     plot <-
         ggplot2::ggplot(data, ggplot2::aes(.data$conc, .data$y)) +
-        ggplot2::geom_point(size = 1.5, alpha = 0.5) +
-        ggplot2::geom_hline(yintercept = 0) +
+        ggplot2::geom_hline(yintercept = 0, linetype = 'dashed', colour = 'grey40', linewidth = 0.5) +
         ggplot2::labs(x = xtitle,
                       y = tr(if (weighted) 'plot.weighted_residuals' else 'plot.residuals', lang)) +
         lin_theme()
 
     if (length(unique(data$conc)) > 3) {
-        plot <- plot + ggplot2::geom_smooth(method = 'loess', formula = y ~ x, color = 'blue',
+        plot <- plot + ggplot2::geom_smooth(method = 'loess', formula = y ~ x, colour = brand_green(),
                                             se = FALSE, span = 2, linewidth = 0.75)
     }
+    plot <- plot + ggplot2::geom_point(shape = 21, size = 2.4, stroke = 0.6, fill = brand_green(), colour = 'white')
     # The wells excluded by the user, as on the standard curve; they take no part in the smooth line
     if (nrow(excluded) > 0) {
         plot <- plot + ggplot2::geom_point(data = excluded, shape = 4, size = 3, stroke = 1.2, colour = 'red')

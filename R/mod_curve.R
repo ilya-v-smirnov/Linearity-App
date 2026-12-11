@@ -397,7 +397,9 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
         plot_height <- function(name) {
             function() {
                 width <- session$clientData[[paste0('output_', ns(name), '_width')]]
-                if (is.null(width) || width <= 0) 290 else min(370, max(200, round(0.83 * width)))
+                if (is.null(width) || width <= 0) return(290)
+                # Wide panels (the sidebar folded) are lower than square, so that the statistics stay on the screen
+                max(200, round(min(0.83 * width, 370 + 0.35 * max(0, width - 446))))
             }
         }
         output$curve <- shiny::renderPlot({
@@ -531,7 +533,7 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
             shiny::req(!isTRUE(background_info()$empty))
             row <- match(settings()$model, comparison()$model)
             if (is.na(row)) return(NULL)
-            shiny::tags$style(sprintf('#%s tbody tr:nth-child(%d) td { background-color: #e9ecef; }',
+            shiny::tags$style(sprintf('#%s tbody tr:nth-child(%d) td { background-color: var(--lin-tint); }',
                                       ns('compare'), row))
         })
 

@@ -471,6 +471,10 @@ test_that('UI is built in every language and the language comes from the URL', {
         html <- as.character(ui)
         expect_match(html, tr('tab.results', lang), fixed = TRUE)
         expect_match(html, 'language_selector', fixed = TRUE)
+        # The button that folds the parameters has its texts in the language of the page
+        head <- paste(htmltools::renderTags(ui)$head, collapse = '\n')
+        expect_match(head, 'sidebar-toggle.js', fixed = TRUE)
+        expect_match(head, paste0('data-show="', tr('sidebar.show', lang), '"'), fixed = TRUE)
     }
     expect_equal(LinearityApp:::request_lang(list(QUERY_STRING = '?lang=ru')), 'ru')
     expect_equal(LinearityApp:::request_lang(list(QUERY_STRING = '?lang=xx')), 'en')

@@ -6,7 +6,11 @@
 \usage{
 app_theme()
 }
+\value{
+A \code{\link[bslib:bs_theme]{bslib::bs_theme()}}.
+}
 \description{
-Application Theme
+A calm green theme; the green is that of the curves of the plots (see
+\code{\link[=brand_green]{brand_green()}}). The details are in \code{inst/app/www/linapp.css}.
 }
 \keyword{internal}

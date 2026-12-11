@@ -247,10 +247,10 @@ plot_background <- function(bg, standards = NULL, lang = 'en', shown = NULL) {
         ggplot2::scale_shape_manual(values = c(used = 21, unused = 21, excluded = 4, standard = 21),
                                     labels = kinds[shown], breaks = shown, name = NULL) +
         ggplot2::scale_fill_manual(values = c(used = 'grey20', unused = 'white', excluded = 'red',
-                                              standard = '#9fc5e8'),
+                                              standard = '#b4dcbb'),
                                    labels = kinds[shown], breaks = shown, name = NULL) +
         ggplot2::scale_colour_manual(values = c(used = 'grey20', unused = 'grey20', excluded = 'red',
-                                                standard = '#3d85c6'),
+                                                standard = brand_green()),
                                      labels = kinds[shown], breaks = shown, name = NULL) +
         ggplot2::scale_x_continuous(breaks = seq_along(labels), labels = labels,
                                     limits = c(0.5, length(labels) + 0.5), expand = c(0, 0)) +
@@ -263,7 +263,7 @@ plot_background <- function(bg, standards = NULL, lang = 'en', shown = NULL) {
         plot <- plot + ggplot2::geom_vline(xintercept = n_roles + 0.5, colour = 'grey60')
     }
     if (identical(bg$status, 'ok')) {
-        plot <- plot + ggplot2::geom_hline(yintercept = bg$value, linetype = 'dashed', colour = 'blue')
+        plot <- plot + ggplot2::geom_hline(yintercept = bg$value, linetype = 'dashed', colour = brand_green())
     }
     plot
 }
@@ -424,13 +424,13 @@ plot_background_comparison <- function(cmp, lang = 'en') {
         # The mean as a bar, the SD as whiskers
         plot <- plot +
             ggplot2::geom_errorbar(data = sm, ggplot2::aes(x = .data$x, ymin = .data$mean, ymax = .data$mean),
-                                   width = 0.4, linewidth = 0.8, colour = '#3d85c6', inherit.aes = FALSE)
+                                   width = 0.4, linewidth = 0.8, colour = brand_green(), inherit.aes = FALSE)
         sd <- sm[!is.na(sm$sd), , drop = FALSE]
         if (nrow(sd) > 0) {
             plot <- plot +
                 ggplot2::geom_errorbar(data = sd, ggplot2::aes(x = .data$x, ymin = .data$mean - .data$sd,
                                                                ymax = .data$mean + .data$sd),
-                                       width = 0.15, colour = '#3d85c6', inherit.aes = FALSE)
+                                       width = 0.15, colour = brand_green(), inherit.aes = FALSE)
         }
     }
     sig <- cmp$pairs[!is.na(cmp$pairs$p) & cmp$pairs$p < 0.05, , drop = FALSE]

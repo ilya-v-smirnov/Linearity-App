@@ -15,6 +15,6 @@ Results step (see \code{\link[=flags_ui]{flags_ui()}}): red at or below the blan
 the lowest calibrator, green quantified, blue above the highest
 calibrator, grey other. The precision of the replicates and the accuracy
 of the QC use a neutral blue-grey for "within limits" and red for
-"outside".
+"outside". The same colours are set in \code{inst/app/www/linapp.css}.
 }
 \keyword{internal}

@@ -1,4 +1,186 @@
-/* Linearity App: layout of the steps ------------------------------------- */
+/* Linearity App: colours ------------------------------------------------- */
+
+/* The green of the theme is set in app_theme() (R/app_ui.R). The colours of the status of the wells are those
+   of sample_colours() (R/sample_plots.R); those of the types of wells are also used in the Excel template
+   (R/plate_maps.R) and stay as they are */
+:root {
+    --lin-page: #f5f8f6;
+    --lin-tint: #e6f3e8;
+    --lin-tint-strong: #cfe8d3;
+    --lin-hover: #f0f7f1;
+    --lin-muted: #56685c;
+    --lin-ink: #126b23;
+    --lin-line: #e4ece6;
+    --lin-bad: #c4473f;
+    --lin-low: #e09a2d;
+    --lin-ok: #2f7d44;
+    --lin-high: #3f7cbb;
+    --lin-other: #93a099;
+}
+
+/* Frame of the application ----------------------------------------------- */
+
+body {
+    background: var(--lin-page);
+}
+
+.navbar {
+    background: #fff !important;
+    border-bottom: 1px solid var(--bs-border-color);
+    box-shadow: none;
+}
+
+.app-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-weight: 700;
+}
+
+.app-mark { width: 1.75rem; height: 1.75rem; }
+.app-mark rect { fill: var(--bs-primary); }
+.app-mark path { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; }
+.app-mark circle { fill: #fff; }
+
+/* The steps are numbered; the number is not a part of the name of the step (see step-nav.js) */
+.navbar .navbar-nav { counter-reset: step; }
+.navbar .navbar-nav > .nav-item > .nav-link { font-weight: 600; color: var(--lin-muted); }
+.navbar .navbar-nav > .nav-item > .nav-link:hover { color: var(--lin-ink); }
+.navbar .navbar-nav > .nav-item > .nav-link[data-bs-toggle="tab"]::before {
+    counter-increment: step;
+    content: counter(step, decimal-leading-zero);
+    display: inline-block;
+    margin-right: 0.45rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: 0.35rem;
+    background: #edf2ee;
+    font-size: 0.72rem;
+    line-height: 1.3;
+}
+.navbar .navbar-nav > .nav-item > .nav-link.active { color: var(--lin-ink); }
+.navbar .navbar-nav > .nav-item > .nav-link.active::before { background: var(--lin-tint-strong) !important; }
+
+/* Narrower windows: the steps stay on one line, also in Russian */
+@media (min-width: 992px) and (max-width: 1400px) {
+    .navbar > .container-fluid { padding-left: 1rem; padding-right: 1rem; }
+    .navbar .navbar-brand { margin-right: 0.75rem; }
+    .navbar .navbar-nav { gap: 0.75rem; }
+    .navbar .navbar-nav > .nav-item > .nav-link { font-size: 0.82rem; }
+    .navbar .navbar-nav > .nav-item > .nav-link::before { margin-right: 0.3rem; padding: 0.1rem 0.3rem; }
+}
+@media (min-width: 992px) and (max-width: 1240px) {
+    .navbar .navbar-nav { gap: 0.45rem; }
+    .navbar .navbar-nav > .nav-item > .nav-link[data-bs-toggle="tab"]::before { content: none; }
+}
+
+/* Line under the active tab, in the navbar and in the cards */
+.nav-underline, .navbar { --bs-nav-underline-link-active-color: var(--lin-ink); }
+.nav-underline .nav-link.active,
+.nav-underline .nav-link.active:hover { color: var(--lin-ink); border-bottom-color: var(--bs-primary); }
+
+/* The green is just light enough for Bootstrap to prefer black text on it */
+.btn-primary, .btn-outline-primary:hover, .btn-outline-primary:active {
+    --bs-btn-color: #fff;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-active-color: #fff;
+    --bs-btn-disabled-color: #fff;
+}
+.btn-primary {
+    --bs-btn-hover-bg: #14772a;
+    --bs-btn-hover-border-color: #14772a;
+    --bs-btn-active-bg: #126b23;
+    --bs-btn-active-border-color: #126b23;
+}
+.btn { border-radius: 0.5rem; }
+.btn-primary, .btn-danger, .btn-success, .btn-word { font-weight: 600; }
+.btn-outline-primary { --bs-btn-color: var(--lin-ink); --bs-btn-border-color: #b5cfba; }
+/* Files of the report: the Word report blue, the PDF red, the Excel workbook green */
+.btn.btn-danger { --bs-btn-bg: #b8403a; --bs-btn-border-color: #b8403a; --bs-btn-hover-bg: #9d342f; }
+.btn.btn-success { --bs-btn-bg: #217346; --bs-btn-border-color: #217346; --bs-btn-hover-bg: #1a5c38; }
+.btn.btn-default.btn-word, .btn.btn-word {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: #2b5797;
+    --bs-btn-border-color: #2b5797;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #234a82;
+    --bs-btn-hover-border-color: #234a82;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #1e3f6f;
+    --bs-btn-active-border-color: #1e3f6f;
+}
+
+/* Cards: a thin border without a shadow */
+.bslib-card {
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.75rem;
+    box-shadow: none;
+}
+.bslib-card > .card-header { font-weight: 600; background: transparent; }
+
+/* Tables: quiet headers, thin lines, digits of the same width */
+.card table:not(.plate-map):not(.report-table) { font-variant-numeric: tabular-nums; }
+.card .table > thead > tr > th,
+.card table.dataTable > thead > tr > th { color: var(--lin-muted); font-size: 0.875rem; font-weight: 600; }
+.card .table > :not(caption) > * > * { border-bottom-color: var(--lin-line); }
+.card .table > thead > tr > * { border-bottom-color: #b9cbbe; }
+table.dataTable { --dt-row-stripe: 24, 139, 45; --dt-row-hover: 24, 139, 45; }
+
+/* Inputs: quiet borders */
+.form-control, .form-select, .selectize-input, .input-group .btn-file { border-color: #bccdc1 !important; }
+.form-control:focus, .form-select:focus, .selectize-input.focus { border-color: var(--bs-primary) !important; }
+
+/* Info icons of the tooltips */
+.fa-circle-info.text-muted { opacity: 0.65; }
+
+/* Panel of the parameters ------------------------------------------------ */
+
+.bslib-sidebar-layout:has(> .step-sidebar) {
+    --bslib-sidebar-bg: #fff;
+    --bslib-sidebar-main-bg: var(--lin-page);
+}
+
+/* The button that folds the panel (on all steps at once, see sidebar-toggle.js) */
+.bslib-sidebar-layout:has(> .step-sidebar) > .collapse-toggle {
+    border: 1px solid #b5cfba;
+    background: #fff;
+    color: var(--lin-ink);
+}
+.bslib-sidebar-layout:has(> .step-sidebar) > .collapse-toggle:hover { background: var(--lin-tint); }
+.bslib-sidebar-layout:has(> .step-sidebar) > .collapse-toggle > .collapse-icon { opacity: 1; }
+
+@media (min-width: 576px) {
+    /* A little larger than the default, clear of the scroll bar of the panel */
+    .bslib-sidebar-layout:has(> .step-sidebar) > .collapse-toggle {
+        width: 2.4rem;
+        height: 2.4rem;
+    }
+    .bslib-sidebar-layout:not(.sidebar-collapsed):has(> .step-sidebar) > .collapse-toggle { right: 1.75rem; }
+    .bslib-sidebar-layout:has(> .step-sidebar) > .collapse-toggle > .collapse-icon { width: 1.2rem; height: 1.2rem; }
+
+    /* The title of the first group ends before the button, also its chevron (Results) */
+    .step-sidebar .sidebar-group:first-child > .sidebar-group-title { padding-right: 3.75rem; }
+
+    /* Folded: a tab with the name of the panel at the left edge */
+    .bslib-sidebar-layout.sidebar-collapsed:not(.transitioning):has(> .step-sidebar) > .collapse-toggle {
+        flex-direction: column;
+        gap: 0.5rem;
+        width: 2.2rem;
+        height: auto;
+        padding: 0.6rem 0;
+        top: 1.5rem;
+    }
+    .bslib-sidebar-layout.sidebar-collapsed:not(.transitioning):has(> .step-sidebar) > .collapse-toggle::after {
+        content: attr(data-label);
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+        font-size: 0.8rem;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+    }
+    .bslib-sidebar-layout.sidebar-collapsed:has(> .step-sidebar) > .main { padding-right: 1.5rem; }
+}
+
+/* Layout of the steps ---------------------------------------------------- */
 
 .step-plain {
     padding: 1rem 1.5rem;
@@ -9,12 +191,14 @@
     margin-left: 0.5rem;
 }
 
-/* Groups of inputs in a sidebar */
+/* Groups of inputs in a sidebar, set apart by a line */
 .sidebar-group {
-    border: 1px solid var(--bs-border-color);
-    border-radius: var(--bs-border-radius-lg);
-    padding: 0.75rem 0.8rem 0.1rem;
-    background: var(--bs-body-bg);
+    border-bottom: 1px solid var(--bs-border-color);
+    padding: 0 0.25rem 0.35rem;
+}
+
+.step-sidebar .sidebar-group:last-child {
+    border-bottom: 0;
 }
 
 /* Inputs set in two columns keep their labels on one line */
@@ -26,8 +210,8 @@
     font-weight: 600;
     font-size: 0.8rem;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--bs-primary);
+    letter-spacing: 0.06em;
+    color: var(--lin-ink);
     margin-bottom: 0.6rem;
 }
 
@@ -85,7 +269,7 @@
     border: 1px solid var(--bs-border-color);
     border-radius: var(--bs-border-radius);
     padding: 0.5rem 0.75rem;
-    background: var(--bs-tertiary-bg);
+    background: #fff;
 }
 
 .stat-value {
@@ -166,10 +350,10 @@
 
 /* Tables of wells: a double click on a row excludes or restores the well */
 .dblclick-table tbody tr { cursor: pointer; user-select: none; }
-.dblclick-table tbody tr:hover td { background-color: #eef4fb; }
+.dblclick-table tbody tr:hover td { background-color: var(--lin-hover); }
 /* Tables of choices: a click on a row chooses it */
 .click-table tbody tr { cursor: pointer; }
-.click-table tbody tr:hover td { background-color: #eef4fb; }
+.click-table tbody tr:hover td { background-color: var(--lin-hover); }
 /* Standard points excluded by the user */
 .pt-excluded { color: #9e9e9e; }
 
@@ -182,16 +366,16 @@
     display: inline-block;
     min-width: 2.6rem;
     padding: 0.1rem 0.55rem;
-    border: 1px solid #3d85c6;
+    border: 1px solid #9cc7a4;
     border-radius: 1rem;
-    color: #3d85c6;
+    color: var(--lin-ink);
     background: #fff;
     text-align: center;
     cursor: pointer;
     user-select: none;
 }
-.level-toggles input[type="checkbox"]:checked + span { background: #9fc5e8; color: #000; }
-.level-toggles input[type="checkbox"]:focus-visible + span { outline: 2px solid #3d85c6; outline-offset: 1px; }
+.level-toggles input[type="checkbox"]:checked + span { background: var(--bs-primary); border-color: var(--bs-primary); color: #fff; }
+.level-toggles input[type="checkbox"]:focus-visible + span { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
 .well-zero     { background: #d0e0e3; }
 .well-nc       { background: #ead1dc; }
 .well-qc       { background: #fce5cd; }
@@ -233,15 +417,15 @@
 .fill-toggles input[type="radio"] + span {
     display: inline-block;
     padding: 0.1rem 0.65rem;
-    border: 1px solid #3d85c6;
+    border: 1px solid #9cc7a4;
     border-radius: 1rem;
-    color: #3d85c6;
+    color: var(--lin-ink);
     background: #fff;
     cursor: pointer;
     user-select: none;
 }
-.fill-toggles input[type="radio"]:checked + span { background: #9fc5e8; color: #000; }
-.fill-toggles input[type="radio"]:focus-visible + span { outline: 2px solid #3d85c6; outline-offset: 1px; }
+.fill-toggles input[type="radio"]:checked + span { background: var(--bs-primary); border-color: var(--bs-primary); color: #fff; }
+.fill-toggles input[type="radio"]:focus-visible + span { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
 
 /* Plate editor (template step) ------------------------------------------- */
 
@@ -392,6 +576,14 @@
     min-width: 280px;
 }
 
+/* With the panel of the parameters folded, or the card on the full screen, the plots share the whole width */
+@media (min-width: 900px) {
+    .sidebar-collapsed > .main .curve-panel,
+    .card[data-full-screen="true"] .curve-panel { flex: 0 1 min(calc(50% - 1rem), 680px); }
+    .sidebar-collapsed > .main .background-panel,
+    .card[data-full-screen="true"] .background-panel { max-width: 1000px; }
+}
+
 /* Model parameters: the table of the standard levels sets the width, the plot of
    the bias below it takes the same width (its own width does not count) */
 .std-block {
@@ -421,9 +613,9 @@
     white-space: nowrap;
 }
 
-.curve-stat strong.zone-good { color: #1b5e20; }
-.curve-stat strong.zone-fair { color: #ef8f00; }
-.curve-stat strong.zone-poor { color: #c62828; }
+.curve-stat strong.zone-good { color: var(--lin-ok); }
+.curve-stat strong.zone-fair { color: #b26a00; }
+.curve-stat strong.zone-poor { color: var(--lin-bad); }
 
 /* Model parameters: equation of the model */
 .model-equation {
@@ -465,7 +657,7 @@
 
 .std-points summary {
     font-weight: 600;
-    color: var(--bs-primary);
+    color: var(--lin-ink);
     cursor: pointer;
     margin-bottom: 0.5rem;
 }
@@ -502,11 +694,11 @@
     font-size: 0.85rem;
 }
 
-.quant-od_le_nc { background: #c62828; }
-.quant-below    { background: #ef8f00; }
-.quant-above    { background: #1976d2; }
-.quant-ok       { background: #1b5e20; }
-.quant-other    { background: #9e9e9e; }
+.quant-od_le_nc { background: var(--lin-bad); }
+.quant-below    { background: var(--lin-low); }
+.quant-above    { background: var(--lin-high); }
+.quant-ok       { background: var(--lin-ok); }
+.quant-other    { background: var(--lin-other); }
 
 /* Results step: counts of the flags above the table, coloured like the bar */
 .flag-tiles {
@@ -516,22 +708,22 @@
 .flag-tile {
     flex: 1 1 9rem;
     max-width: 14rem;
-    border-left: 4px solid #9e9e9e;
+    border-left: 4px solid var(--lin-other);
 }
 
-.flag-tile.flag-od_le_nc { border-left-color: #c62828; }
-.flag-tile.flag-below    { border-left-color: #ef8f00; }
-.flag-tile.flag-ok       { border-left-color: #1b5e20; }
-.flag-tile.flag-above    { border-left-color: #1976d2; }
+.flag-tile.flag-od_le_nc { border-left-color: var(--lin-bad); }
+.flag-tile.flag-below    { border-left-color: var(--lin-low); }
+.flag-tile.flag-ok       { border-left-color: var(--lin-ok); }
+.flag-tile.flag-above    { border-left-color: var(--lin-high); }
 
 /* Segments of the bar: above the highest calibrator blue, apart from the green */
-.flag-bar .flag-od_le_nc { background: #c62828; }
-.flag-bar .flag-below    { background: #ef8f00; }
-.flag-bar .flag-ok       { background: #1b5e20; }
-.flag-bar .flag-above    { background: #1976d2; }
+.flag-bar .flag-od_le_nc { background: var(--lin-bad); }
+.flag-bar .flag-below    { background: var(--lin-low); }
+.flag-bar .flag-ok       { background: var(--lin-ok); }
+.flag-bar .flag-above    { background: var(--lin-high); }
 .flag-bar .flag-no_solution,
 .flag-bar .flag-missing,
-.flag-bar .flag-other    { background: #9e9e9e; }
+.flag-bar .flag-other    { background: var(--lin-other); }
 
 .stat-share {
     font-size: 0.85rem;
@@ -817,11 +1009,11 @@
 
 /* Summary step: infographics of the samples ------------------------------ */
 
-.stat-tile.stat-good { border-left: 4px solid #1b5e20; }
-.stat-tile.stat-bad  { border-left: 4px solid #c62828; }
+.stat-tile.stat-good { border-left: 4px solid var(--lin-ok); }
+.stat-tile.stat-bad  { border-left: 4px solid var(--lin-bad); }
 
 .quant-swatch.cv-pass { background: #78909c; }
-.quant-swatch.cv-fail { background: #c62828; }
+.quant-swatch.cv-fail { background: var(--lin-bad); }
 
 .legend-mean {
     font-weight: 700;

@@ -142,8 +142,8 @@ results_datatable <- function(table, lang, page_length = 25, formats = NULL) {
     )
     flags <- c(FLAGS$ok, FLAGS$below, FLAGS$above, FLAGS$od_le_nc, FLAGS$no_solution, FLAGS$missing,
                FLAGS$high_cv, FLAGS$nonlinear, FLAGS$no_background, FLAGS$no_range)
-    colours <- c('#1b5e20', '#ef8f00', '#1976d2', '#c62828', '#757575', '#757575', '#c62828', '#c62828', '#c62828',
-                 '#c62828')
+    colours <- c('#2f7d44', '#b26a00', '#3f7cbb', '#c4473f', '#757575', '#757575', '#c4473f', '#c4473f', '#c4473f',
+                 '#c4473f')
     style <- function(widget, column, values, colours) {
         if (!column %in% names(table)) return(widget)
         DT::formatStyle(widget, column, fontWeight = 'bold', whiteSpace = 'nowrap',

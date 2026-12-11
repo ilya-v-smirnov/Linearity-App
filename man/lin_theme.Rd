@@ -10,6 +10,6 @@ lin_theme()
 A ggplot2 theme.
 }
 \description{
-Plot Theme of the Application
+A light grid, thin grey axes.
 }
 \keyword{internal}

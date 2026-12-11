@@ -149,6 +149,8 @@ The run is rejected if the calibration or the QC rule fails; replicate CV, dilut
 - Navigate to the **Report** tab, enter an **experiment title** and download the report as **Word** or **PDF** (the same content; the PDF is drawn with the fonts installed on the computer).
 - **Download all tables (Excel)** saves every table of the app in one workbook: each on a sheet named as the table in the app, with all its columns (also those hidden on the Results and Result Summary steps). The sheets of the results, the quality controls and the result summary have filters and a frozen header; a table the design plans but without a result says why on its sheet.
 
+The panel of the parameters on the left folds with the button in its corner, so that the tables, plate maps and plots take the whole width; the choice applies to all the steps and is kept in the browser.
+
 See the [User Manual](inst/app/www/user-manual.pdf) for detailed instructions.
 
 ## Sample Data Sets

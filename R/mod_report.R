@@ -149,7 +149,8 @@ mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reacti
         output$download_ui <- shiny::renderUI({
             ready <- is.null(curve$export_lock())
             shiny::div(class = 'd-grid gap-2',
-                       export_button_ui(session$ns('download'), tr('report.download', lang), 'file-word', ready),
+                       export_button_ui(session$ns('download'), tr('report.download', lang), 'file-word', ready,
+                                        class = 'btn-word'),
                        export_button_ui(session$ns('download_pdf'), tr('report.download_pdf', lang), 'file-pdf',
                                         ready, class = 'btn-danger'),
                        export_button_ui(session$ns('download_tables'), tr('report.download_tables', lang),
