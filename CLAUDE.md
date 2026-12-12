@@ -7,7 +7,7 @@ Every file in `R/` starts with a 2–4 line header (purpose, key functions, call
 
 ## Do not read (large or generated)
 
-- `renv.lock` (315 KB), `man/*.Rd` (generated from roxygen — edit the `#'` comments in `R/` instead),
+- `man/*.Rd` (generated from roxygen — edit the `#'` comments in `R/` instead),
   `inst/app/www/user-manual.pdf`, `doc/`, `.Rhistory`, `tests/testthat/_snaps/`, `data-raw/real examples/`.
 - `README.md` only when the task is about it (README holds the user guide).
 - `inst/i18n/*.yml` (990 lines each): grep for the key, do not read whole.

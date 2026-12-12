@@ -1,0 +1,14 @@
+.claude
+.github
+.gitattributes
+.lintr
+.Rbuildignore
+AGENTS.md
+CLAUDE.md
+LICENSE.md
+README.md
+data-raw
+doc
+man
+renv.lock
+tests

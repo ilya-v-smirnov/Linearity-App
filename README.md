@@ -225,7 +225,7 @@ Run the app from the source tree without installing: `shiny::runApp()` (uses `ap
 
 Continuous integration (GitHub Actions) runs `R CMD check` on Windows, macOS and Linux, measures test coverage (minimum 80 %) and runs `lintr` on every pull request, with fixed versions of R and the packages. The current versions are checked weekly (`latest-packages`).
 
-`renv.lock` records package versions for reproducible deployment: `renv::restore()`.
+Deployment to shinyapps.io: `rsconnect::deployApp()` from the project folder. The package versions are taken from the local library, so update it and check the app before publishing. `.rscignore` lists the files that are not uploaded (tests, documentation, `data-raw/`): add new files that the app does not need.
 
 ### Project structure
 
