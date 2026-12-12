@@ -8,7 +8,12 @@
 \usage{
 mod_template_ui(id, lang)
 
-mod_template_server(id, lang, analysis = shiny::reactive(NULL))
+mod_template_server(
+  id,
+  lang,
+  analysis = shiny::reactive(NULL),
+  show_import = function() NULL
+)
 }
 \arguments{
 \item{id}{Module id.}
@@ -17,12 +22,17 @@ mod_template_server(id, lang, analysis = shiny::reactive(NULL))
 
 \item{analysis}{Reactive with the imported analysis (see \link{analysis_file}),
 \code{NULL} for none: its filling direction is restored.}
+
+\item{show_import}{Function that opens the Data import step, called when the
+filled plate is passed to it.}
 }
 \value{
 \code{mod_template_server()} returns a list of reactives: \code{layout} (the
 plate layout, a character matrix), \code{conc} (concentrations of the standard
 levels), \code{qc_conc} (nominal concentrations of the quality controls),
-\code{params} (all template parameters) and \code{by} (filling direction).
+\code{params} (all template parameters), \code{by} (filling direction), \code{layers}
+(named list of the values of the layers) and \code{filled} (the plate passed to
+the Data import step: a list of \code{id}, \code{data} and \code{time}, \code{NULL} before).
 }
 \description{
 Step 1 of the analysis. The sidebar holds the parameters of the plate
@@ -32,5 +42,14 @@ concentrations of the standard and the plate layout, which can be edited by
 selecting wells and choosing their type (buttons grouped by kind: samples
 and QC, blanks, no-capture controls), and under it what every type of well
 is (see \code{\link[=well_types_ui]{well_types_ui()}}).
+}
+\details{
+The other sub-tabs fill in the template in the app: the names, the dates and
+the dilutions of the samples, columns added by the user and the optical
+densities (see \link{mod_layers}). The values stay in their wells while the
+layout is edited and move with it when it is shifted; when it is built again
+from the parameters, they follow the codes of the wells (see
+\code{\link[=carry_values]{carry_values()}}). The optical densities belong to the plate, not to the
+layout, and never move.
 }
 \keyword{internal}

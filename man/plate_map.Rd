@@ -12,7 +12,8 @@ plate_map(
   editable = FALSE,
   colours = NULL,
   keys = NULL,
-  legend = NULL
+  legend = NULL,
+  locked = NULL
 )
 }
 \arguments{
@@ -39,6 +40,10 @@ or a legend item with a key highlights all wells with that key (see
 
 \item{legend}{Optional list of legend items replacing the legend of the
 types.}
+
+\item{locked}{Optional logical matrix: wells that cannot be selected on an
+editable map, drawn in grey. The titles of the other wells then repeat
+their values, which may not fit in the well.}
 }
 \value{
 A shiny tag.

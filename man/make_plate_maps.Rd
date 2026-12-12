@@ -4,7 +4,7 @@
 \alias{make_plate_maps}
 \title{Write a Plate Maps Template}
 \usage{
-make_plate_maps(file, layout, conc, qc_conc = numeric(0))
+make_plate_maps(file, layout, conc, qc_conc = numeric(0), layers = list())
 }
 \arguments{
 \item{file}{Output \code{.xlsx} path.}
@@ -15,6 +15,11 @@ make_plate_maps(file, layout, conc, qc_conc = numeric(0))
 
 \item{qc_conc}{Nominal concentrations of the quality controls (\code{QC1},
 \code{QC2}, ...).}
+
+\item{layers}{Named list of the values given in the app, character matrices
+of the shape of the layout: \code{sample.name}, \code{sample.date}, \code{dilution}, \code{OD}
+and any other name, which becomes an additional column (see
+\link{plate_layers}).}
 }
 \value{
 The path, invisibly.
@@ -23,7 +28,9 @@ The path, invisibly.
 Writes a workbook in the \link{plate_maps_format}: the \code{type} and \code{conc} sheets
 are filled from the layout, the cells to fill in on the \code{sample.name},
 \code{sample.date}, \code{dilution} and \code{OD} sheets (and on the \code{conc} sheet for
-quality controls without a nominal concentration) are marked with \code{X}.
+quality controls without a nominal concentration) are marked with \code{X}. The
+values given in the app replace the marks; every other layer is a sheet of
+its own, whose empty cells stay empty.
 }
 \examples{
 layout <- LinearityApp:::plate_layout_codes(96, n.levels = 7, n.standard = 2, n.sample = 10)

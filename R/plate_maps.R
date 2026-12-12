@@ -59,28 +59,37 @@ link_formula <- function(col, row) {
 #' Long Table Template from a Plate Layout
 #'
 #' @inheritParams layout_wells
+#' @param layers Named list of the values given in the app, character matrices
+#'   of the shape of the layout: `sample.name`, `sample.date`, `dilution`, `OD`
+#'   and any other name, which becomes an additional column (see
+#'   [plate_layers]).
 #'
 #' @return A data.frame with one row per used well: `well`, `sample.name`,
 #'   `sample.date`, `type` (see [type_names()]), `dilution` (1 for samples,
-#'   quality controls and no-capture controls with a sample), `conc`
-#'   (standards, quality controls and no-capture controls with a calibrator)
-#'   and `OD` (empty). The attribute `links` gives, for each row, the row of
-#'   the sample of a no-capture control with a sample (see
-#'   [write_long_table()]).
+#'   quality controls and no-capture controls with a sample, unless given),
+#'   `conc` (standards, quality controls and no-capture controls with a
+#'   calibrator), the additional columns and `OD` (empty unless given). The
+#'   attribute `links` gives, for each row, the row of the sample of a
+#'   no-capture control with a sample (see [write_long_table()]).
 #' @export
 #' @examples
 #' layout <- LinearityApp:::plate_layout_codes(96, n.levels = 7, n.standard = 2, n.sample = 10)
 #' head(make_long_table(layout, conc = 100 / 2^(0:6)))
-make_long_table <- function(layout, conc, by = 'column', qc_conc = numeric(0)) {
+make_long_table <- function(layout, conc, by = 'column', qc_conc = numeric(0), layers = list()) {
     w <- layout_wells(layout, conc, by, qc_conc)
+    index <- match(w$well, well_grid(layout))
+    given <- function(name) layer_grid(layers[[name]], layout, name)[index]
+    dilution <- as.numeric(given('dilution'))
     out <- data.frame(well = w$well,
-                      sample.name = NA_character_,
-                      sample.date = NA_character_,
+                      sample.name = given('sample.name'),
+                      sample.date = given('sample.date'),
                       type = type_names(w$type),
-                      dilution = ifelse(w$type %in% c('sample', 'QC', 'ncc_sample'), 1, NA_real_),
-                      conc = w$conc,
-                      OD = NA_real_)
+                      dilution = ifelse(is.na(dilution) & w$type %in% c('sample', 'QC', 'ncc_sample'), 1, dilution),
+                      conc = w$conc)
+    for (name in setdiff(names(layers), c(sample_layers(), 'OD'))) out[[name]] <- convert_text(given(name))
+    out$OD <- as.numeric(given('OD'))
     attr(out, 'links') <- w$target
+    attr(out, 'diluted') <- !is.na(dilution)
     out
 }
 
@@ -89,7 +98,8 @@ make_long_table <- function(layout, conc, by = 'column', qc_conc = numeric(0)) {
 #'
 #' Writes [make_long_table()] to an Excel workbook; the name, date and
 #' dilution of a no-capture control with a sample are formulas repeating
-#' those of its sample, so they are filled in once.
+#' those of its sample, so they are filled in once. A name or a date already
+#' given, or a dilution, is written as a value in both.
 #'
 #' @param table Output of [make_long_table()].
 #' @param file Output `.xlsx` path.
@@ -98,10 +108,14 @@ make_long_table <- function(layout, conc, by = 'column', qc_conc = numeric(0)) {
 #' @keywords internal
 write_long_table <- function(table, file) {
     links <- attr(table, 'links')
+    # The dilution is 1 where none was given: it is still to be filled in
+    diluted <- attr(table, 'diluted')
     wb <- openxlsx::buildWorkbook(table)
     sheet <- 1
     for (i in which(!is.na(links))) {
         for (column in c('sample.name', 'sample.date', 'dilution')) {
+            done <- if (column == 'dilution') isTRUE(diluted[links[i]]) else !is.na(table[[column]][links[i]])
+            if (done) next
             col <- match(column, names(table))
             openxlsx::writeFormula(wb, sheet, link_formula(col, links[i] + 1), startCol = col, startRow = i + 1)
         }
@@ -116,13 +130,16 @@ write_long_table <- function(table, file) {
 #' Writes a workbook in the [plate_maps_format]: the `type` and `conc` sheets
 #' are filled from the layout, the cells to fill in on the `sample.name`,
 #' `sample.date`, `dilution` and `OD` sheets (and on the `conc` sheet for
-#' quality controls without a nominal concentration) are marked with `X`.
+#' quality controls without a nominal concentration) are marked with `X`. The
+#' values given in the app replace the marks; every other layer is a sheet of
+#' its own, whose empty cells stay empty.
 #'
 #' @param file Output `.xlsx` path.
 #' @param layout Character matrix of well codes (see [plate_layout_codes()]).
 #' @param conc Concentrations of the standard levels (`S1`, `S2`, ...).
 #' @param qc_conc Nominal concentrations of the quality controls (`QC1`,
 #'   `QC2`, ...).
+#' @inheritParams make_long_table
 #'
 #' @return The path, invisibly.
 #' @export
@@ -130,15 +147,12 @@ write_long_table <- function(table, file) {
 #' layout <- LinearityApp:::plate_layout_codes(96, n.levels = 7, n.standard = 2, n.sample = 10)
 #' path <- tempfile(fileext = '.xlsx')
 #' make_plate_maps(path, layout, conc = 100 / 2^(0:6))
-make_plate_maps <- function(file, layout, conc, qc_conc = numeric(0)) {
-    used <- !is.na(layout)
+make_plate_maps <- function(file, layout, conc, qc_conc = numeric(0), layers = list()) {
     type <- matrix(classify_codes(layout), nrow = nrow(layout))
     level <- suppressWarnings(as.integer(sub('^S', '', sub('^NCC-', '', layout))))
     conc_grid <- matrix(ifelse(type %in% c('standard', 'ncc_standard'), conc[level], qc_nominal(layout, qc_conc)),
                         nrow = nrow(layout))
     qc_todo <- !is.na(type) & type == 'QC' & is.na(conc_grid)
-    mark <- function(where) matrix(ifelse(where, 'X', NA_character_), nrow = nrow(layout))
-    is_sample <- !is.na(type) & type == 'sample'
     # A no-capture control with a sample repeats the cell of its sample
     is_link <- which(!is.na(type) & type == 'ncc_sample')
     link_to <- match(sub('^NCC-', '', layout[is_link]), layout)
@@ -155,7 +169,10 @@ make_plate_maps <- function(file, layout, conc, qc_conc = numeric(0)) {
         openxlsx::addWorksheet(wb, sheet)
         openxlsx::writeData(wb, sheet, t(colnames(layout)), startCol = 2, startRow = 1, colNames = FALSE)
         openxlsx::writeData(wb, sheet, rownames(layout), startCol = 1, startRow = 2, colNames = FALSE)
-        openxlsx::writeData(wb, sheet, as.data.frame(values), startCol = 2, startRow = 2, colNames = FALSE)
+        # A column of the sheet with numbers only is written as numbers
+        cells <- as.data.frame(values)
+        cells[] <- lapply(cells, function(x) if (is.character(x)) convert_text(x) else x)
+        openxlsx::writeData(wb, sheet, cells, startCol = 2, startRow = 2, colNames = FALSE)
         openxlsx::addStyle(wb, sheet, header, rows = 1, cols = seq_len(ncol(layout) + 1))
         openxlsx::addStyle(wb, sheet, header, rows = seq_len(nrow(layout)) + 1, cols = 1)
         openxlsx::addStyle(wb, sheet, cell, rows = seq_len(nrow(layout)) + 1,
@@ -168,32 +185,37 @@ make_plate_maps <- function(file, layout, conc, qc_conc = numeric(0)) {
         }
         openxlsx::setColWidths(wb, sheet, cols = seq_len(ncol(layout) + 1), widths = 10)
     }
-    todo <- function(where) matrix(ifelse(where, 'todo', NA_character_), nrow = nrow(layout))
-    linked <- function(sheet) {
-        for (j in seq_along(is_link)) {
-            k <- is_link[j]
-            target <- link_to[j]
-            if (is.na(target)) next
+    # The values of a layer: those given, X where a value is to be filled in, and the links of the controls
+    add_layer <- function(sheet, mark = TRUE) {
+        values <- layer_grid(layers[[sheet]], layout, sheet)
+        linked <- layer_linked(layout, sheet)
+        todo <- if (mark) layer_required(layout, sheet) & is.na(values) else is.na(values) & FALSE
+        colour <- type
+        colour[is.na(values) & !linked] <- NA
+        colour[todo] <- 'todo'
+        values[todo] <- 'X'
+        add_grid(sheet, values, colour)
+        for (k in seq_along(is_link)) {
+            target <- link_to[k]
+            if (!linked[is_link[k]] || is.na(target) || !todo[target]) next
             openxlsx::writeFormula(wb, sheet, link_formula((target - 1) %/% nrow(layout) + 2,
                                                            (target - 1) %% nrow(layout) + 2),
-                                   startCol = (k - 1) %/% nrow(layout) + 2, startRow = (k - 1) %% nrow(layout) + 2)
+                                   startCol = (is_link[k] - 1) %/% nrow(layout) + 2,
+                                   startRow = (is_link[k] - 1) %% nrow(layout) + 2)
         }
     }
-    sample_colour <- ifelse(is_sample, 'todo', ifelse(!is.na(type) & type == 'ncc_sample', 'ncc_sample', NA))
 
-    add_grid('sample.name', mark(is_sample), sample_colour)
-    linked('sample.name')
-    add_grid('sample.date', mark(is_sample), sample_colour)
-    linked('sample.date')
+    add_layer('sample.name')
+    add_layer('sample.date')
     add_grid('type', matrix(ifelse(is.na(type), NA_character_, type_names(type)), nrow = nrow(layout)), type)
-    add_grid('dilution', mark(is_sample), sample_colour)
-    linked('dilution')
+    add_layer('dilution')
     add_grid('conc', conc_grid, ifelse(qc_todo, 'todo', type))
     for (k in which(qc_todo)) {
         openxlsx::writeData(wb, 'conc', 'X', startRow = (k - 1) %% nrow(layout) + 2,
                             startCol = (k - 1) %/% nrow(layout) + 2, colNames = FALSE)
     }
-    add_grid('OD', mark(used), todo(used))
+    for (name in setdiff(names(layers), c(sample_layers(), 'OD'))) add_layer(name, mark = FALSE)
+    add_layer('OD')
     openxlsx::activeSheet(wb) <- 1
 
     openxlsx::saveWorkbook(wb, file, overwrite = TRUE)
@@ -258,32 +280,5 @@ read_plate_maps <- function(path) {
         grids[[columns[i]]] <- grid
     }
 
-    used <- which(!is.na(type))
-    rows <- (used - 1) %% nrow(type) + 1
-    cols <- (used - 1) %/% nrow(type) + 1
-    used <- used[order(rows, cols)]
-    out <- data.frame(well = well_names[used], type = type[used])
-
-    for (col in names(grids)) {
-        values <- grids[[col]][used]
-        if (col %in% c('OD', 'conc', 'dilution')) {
-            number <- suppressWarnings(as.numeric(sub(',', '.', values, fixed = TRUE)))
-            for (j in which(!is.na(values) & is.na(number))) {
-                problems <- add_problem(problems, 'warning', loc_well(out$well[j]),
-                                        'warning.value_not_numeric', sheet = col, value = values[j])
-            }
-            values <- number
-        } else if (col == 'sample.date') {
-            serial <- suppressWarnings(as.numeric(values))
-            is_serial <- !is.na(serial)
-            values[is_serial] <- format(as.Date(serial[is_serial], origin = '1899-12-30'), '%d.%m.%Y')
-        } else {
-            values <- utils::type.convert(values, as.is = TRUE)
-        }
-        out[[col]] <- values
-    }
-
-    out <- normalize_table(out)
-    attr(out, 'problems') <- problems
-    out
+    grids_table(type, grids, problems)
 }

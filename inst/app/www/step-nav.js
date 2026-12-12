@@ -28,10 +28,10 @@
         return target && target.charAt(0) === '#' ? document.getElementById(target.slice(1)) : null;
     }
 
-    // The title of a tab, without the text of its tooltip
+    // The title of a tab, without the text of its tooltip and the number of filled wells of a layer
     function label(link) {
         var copy = link.cloneNode(true);
-        copy.querySelectorAll('bslib-tooltip > :not([data-bs-toggle])').forEach(function (e) { e.remove(); });
+        copy.querySelectorAll('bslib-tooltip > :not([data-bs-toggle]), .layer-count').forEach(function (e) { e.remove(); });
         return copy.textContent.replace(/\s+/g, ' ').trim();
     }
 

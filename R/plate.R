@@ -86,7 +86,19 @@ read_grid <- function(path, sheet) {
     if (length(m) == 0) lin_abort('error.plate_no_grid', sheet = sheet)
     m <- trimws(m)
     m[!is.na(m) & m == ''] <- NA
+    grid <- labelled_grid(m)
+    if (is.null(grid)) lin_abort('error.plate_no_grid', sheet = sheet)
+    grid
+}
 
+
+#' Find a Grid with Row Letters and Column Numbers
+#'
+#' @param m Character matrix of cells, `NA` for an empty one.
+#'
+#' @return The grid (see [read_grid()]), or `NULL` when there is none.
+#' @keywords internal
+labelled_grid <- function(m) {
     starts <- which(!is.na(m) & toupper(m) == 'A', arr.ind = TRUE)
     for (k in seq_len(nrow(starts))) {
         r <- starts[k, 1]
@@ -106,7 +118,7 @@ read_grid <- function(path, sheet) {
         dimnames(grid) <- list(LETTERS[seq_len(n_rows)], seq_len(n_cols))
         return(grid)
     }
-    lin_abort('error.plate_no_grid', sheet = sheet)
+    NULL
 }
 
 
@@ -739,10 +751,21 @@ resize_samples <- function(grid, n, by = 'column', sample_reps = 1, sample_dir =
 #' @keywords internal
 shift_layout <- function(grid, direction = c('left', 'right', 'up', 'down')) {
     direction <- match.arg(direction)
+    edge <- switch(direction, left = grid[, 1], right = grid[, ncol(grid)], up = grid[1, ], down = grid[nrow(grid), ])
+    if (any(!is.na(edge))) NULL else shift_grid(grid, direction)
+}
+
+
+#' Shift the Cells of a Grid by One Column or Row
+#'
+#' @param grid Character matrix.
+#' @param direction `"left"`, `"right"`, `"up"` or `"down"`.
+#'
+#' @return The shifted matrix; what leaves the plate is dropped.
+#' @keywords internal
+shift_grid <- function(grid, direction) {
     n_row <- nrow(grid)
     n_col <- ncol(grid)
-    edge <- switch(direction, left = grid[, 1], right = grid[, n_col], up = grid[1, ], down = grid[n_row, ])
-    if (any(!is.na(edge))) return(NULL)
     out <- grid
     out[] <- NA_character_
     switch(direction,

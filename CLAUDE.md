@@ -16,7 +16,7 @@ Every file in `R/` starts with a 2–4 line header (purpose, key functions, call
 
 | Step (tab) | Module file | Returns / calls |
 |---|---|---|
-| 1 Template | `mod_template.R` | `by`; plate layout via `plate.R`, `plate_map.R`, `plate_maps.R`, `template.R` |
+| 1 Template | `mod_template.R` | `by`, `filled` (plate passed to step 2); plate layout via `plate.R`, `plate_map.R`, `plate_maps.R`, `template.R`; sub-tabs with the values of the wells (names, dates, dilutions, user columns, OD): `mod_layers.R` (browser side: `plate-editor.js`, `layer-list.js`), logic in `plate_layers.R` |
 | criteria | `mod_quality.R` (`mod_criteria_server`) | `criteria` (see `qc_criteria()`, `criteria.R`), analysis `type` |
 | 2 Data import | `mod_import.R` | `data`, `analyte`, `sheets`; reads with `io.R`, `plate.R`, validates with `validate.R`; plate map fill modes in `plate_fill.R` |
 | 3 Standard curve | `mod_curve.R` | runs `calculate()`; returns `result`, settings, exclusions, `export_lock`, `sheets` |
@@ -82,6 +82,7 @@ shiny::runApp('.', port = 4321)             # preview config: .claude/launch.jso
 | `test-report.R` | `report.R`, `report_diagnostics.R`, `report_tables.R`, `report_word.R` |
 | `test-export.R` | `report_pdf.R`, `export_tables.R` |
 | `test-plate.R`, `test-plate-maps.R`, `test-template.R` | `plate.R`, `plate_maps.R`, `template.R` |
+| `test-plate-layers.R` | `plate_layers.R`, `mod_layers.R`, the plate passed from step 1 to step 2 |
 | `test-io.R`, `test-validation.R`, `test-i18n.R`, `test-aggregate.R` | `io.R`, `validate.R`, `i18n.R`, `aggregate.R` |
 | `test-analysis-file.R` | `analysis_file.R`, restoring of a run by the modules, the demonstration |
 | `test-app.R` | Shiny modules via `shiny::testServer()` |

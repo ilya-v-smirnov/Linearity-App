@@ -9,6 +9,9 @@
 // {action, wells, level, nonce} to the shiny input named in data-input; the
 // level (of a quality control, the sample or the calibrator level of a
 // no-capture control) comes from the select[data-level-for] of that action.
+// A button with data-any works without a selection; data-value of a button is
+// sent as value (the value of a layer). Wells with the class locked cannot be
+// selected.
 (function () {
     'use strict';
 
@@ -19,7 +22,7 @@
     }
 
     function cells(table) {
-        return Array.prototype.slice.call(table.querySelectorAll('td[data-well]'));
+        return Array.prototype.slice.call(table.querySelectorAll('td[data-well]:not(.locked)'));
     }
 
     function position(td) {
@@ -33,9 +36,16 @@
 
     function update(editor) {
         var n = selected(editor).length;
-        editor.querySelectorAll('[data-action]').forEach(function (b) { b.disabled = n === 0; });
+        editor.querySelectorAll('[data-action]').forEach(function (b) {
+            b.disabled = n === 0 && !('any' in b.dataset);
+        });
         var counter = editor.querySelector('.plate-selection-count');
         if (counter) counter.textContent = (counter.dataset.template || '{n}').replace('{n}', n);
+        // The list of a layer follows the selection (layer-list.js)
+        var wells = selected(editor);
+        if (wells.join(' ') === (editor.dataset.selection || '')) return;
+        editor.dataset.selection = wells.join(' ');
+        editor.dispatchEvent(new CustomEvent('plate:selection', { bubbles: true, detail: wells }));
     }
 
     function selectRect(table, a, b, base) {
@@ -101,10 +111,11 @@
         if (button && window.Shiny) {
             var editor = editorOf(button);
             var wells = selected(editor);
-            if (wells.length === 0) return;
+            if (wells.length === 0 && !('any' in button.dataset)) return;
             var level = editor.querySelector('select[data-level-for="' + button.dataset.action + '"]');
             Shiny.setInputValue(editor.dataset.input,
                 { action: button.dataset.action, wells: wells, level: level ? level.value : null,
+                  value: 'value' in button.dataset ? button.dataset.value : null,
                   nonce: Date.now() },
                 { priority: 'event' });
         }

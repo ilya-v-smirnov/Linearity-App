@@ -61,6 +61,12 @@ message_text(res$notes, "en")   # warnings
 - Choose the **template format**: *Plate (Excel)* (recommended) or *Table*.
 - Set the parameters: start concentration, dilution step, number of standard levels and series, number of samples (and, for plates, sample replicates and plate size 96/384).
 - Click **"Download Template"**.
+- **Fill in the template in the app** on the other sub-tabs; what is given there is written to the file, and the rest stays marked `X`:
+  - **Sample names**, **Dates**, **Dilutions**: type the values (a column copied from Excel can be pasted), select wells and click a value; or place the whole list on the samples in the order of filling, **In order** or **In a cycle** (e.g. the dilutions 1, 2, 4, 8 for each sample), each value for a number of samples in a row. A value reaches all the replicates of the sample unless this is unticked. A dilution is a factor: `10`, or `1:10`.
+  - The same values can be typed **row by row** in the table under the plate map (all sub-tabs but OD): one row per sample (per well when the replicates are unticked or differ), next to what the other sub-tabs already say of it. `Enter` and the arrows move between the fields, the wells of the row are outlined on the map, and a column copied from Excel fills this field and those after it; its empty cells clear their fields, and a value that cannot be used stays marked in its field and is not put on the plate.
+  - **+ Layer** adds a column of your own (e.g. a lot or a preparation), open to all used wells; it becomes a sheet or a column of the file. Additional columns are part of the identity of a sample: wells of one sample with different values are not replicates, and the tab says so.
+  - **OD**: paste the grid of the plate reader (with or without the row letters and column numbers) and click **Pass to Data import**: the plate is analysed without a file. Samples without a name are then named by their codes (`X1`, `X2`, ...).
+- The values stay in their wells while the layout is edited, move with it when it is shifted, and follow the sample numbers when it is built again from the parameters. The OD belong to the wells of the plate and never move. The template is kept only while the page is open: reloading it or changing the language starts a new one.
 
 ### 2. Fill In the Template
 

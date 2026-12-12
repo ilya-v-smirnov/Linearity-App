@@ -17,6 +17,7 @@ The path, invisibly.
 \description{
 Writes \code{\link[=make_long_table]{make_long_table()}} to an Excel workbook; the name, date and
 dilution of a no-capture control with a sample are formulas repeating
-those of its sample, so they are filled in once.
+those of its sample, so they are filled in once. A name or a date already
+given, or a dilution, is written as a value in both.
 }
 \keyword{internal}

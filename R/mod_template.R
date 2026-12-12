@@ -1,4 +1,5 @@
-# Template step (Shiny module): plate layout parameters, editable plate map, template download.
+# Template step (Shiny module): plate layout parameters, editable plate map, layers of values (mod_layers.R),
+# template download.
 # Also shared sidebar helpers: step_sidebar(), sidebar_group(), with_tooltip().
 
 #' Template Step Module
@@ -11,15 +12,27 @@
 #' and QC, blanks, no-capture controls), and under it what every type of well
 #' is (see [well_types_ui()]).
 #'
+#' The other sub-tabs fill in the template in the app: the names, the dates and
+#' the dilutions of the samples, columns added by the user and the optical
+#' densities (see [mod_layers]). The values stay in their wells while the
+#' layout is edited and move with it when it is shifted; when it is built again
+#' from the parameters, they follow the codes of the wells (see
+#' [carry_values()]). The optical densities belong to the plate, not to the
+#' layout, and never move.
+#'
 #' @param id Module id.
 #' @param lang Language code.
 #' @param analysis Reactive with the imported analysis (see [analysis_file]),
 #'   `NULL` for none: its filling direction is restored.
+#' @param show_import Function that opens the Data import step, called when the
+#'   filled plate is passed to it.
 #'
 #' @return `mod_template_server()` returns a list of reactives: `layout` (the
 #'   plate layout, a character matrix), `conc` (concentrations of the standard
 #'   levels), `qc_conc` (nominal concentrations of the quality controls),
-#'   `params` (all template parameters) and `by` (filling direction).
+#'   `params` (all template parameters), `by` (filling direction), `layers`
+#'   (named list of the values of the layers) and `filled` (the plate passed to
+#'   the Data import step: a list of `id`, `data` and `time`, `NULL` before).
 #' @name mod_template
 #' @keywords internal
 NULL
@@ -139,16 +152,13 @@ mod_template_ui <- function(id, lang) {
                            `data-action` = action, disabled = NA, shiny::icon(icon), ' ', t(key))
     }
     # The buttons of the well types in rows, one row per group, its title on the left
-    group <- function(key, ...) {
-        shiny::div(class = 'plate-tool-group',
-                   shiny::div(class = 'plate-tool-title', if (!is.null(key)) t(key)),
-                   shiny::div(class = 'plate-tool-buttons', ...))
-    }
+    group <- function(key, ...) plate_tool_group(if (!is.null(key)) t(key), ...)
 
-    main <- bslib::card(
+    main <- bslib::navset_card_underline(
+        id = ns('tabs'),
         full_screen = TRUE,
-        bslib::card_header(t('template.preview')),
-        bslib::card_body(
+        bslib::nav_panel(
+            t('template.layout'), value = 'layout',
             shiny::div(
                 class = 'step-view',
                 shiny::h5(t('template.standards')),
@@ -173,9 +183,7 @@ mod_template_ui <- function(id, lang) {
                               shiny::uiOutput(ns('ncc_standard_tool'), inline = TRUE)),
                         group(NULL,
                               button('empty', 'template.edit_empty', 'eraser'),
-                              shiny::span(class = 'plate-selection-count text-muted',
-                                          `data-template` = t('template.selected'),
-                                          tr('template.selected', lang, n = 0)),
+                              plate_selection_count(lang),
                               shiny::actionButton(ns('reset'), t('template.edit_reset'),
                                                   icon = shiny::icon('rotate-left'),
                                                   class = 'btn-sm btn-outline-secondary ms-auto'))
@@ -187,14 +195,43 @@ mod_template_ui <- function(id, lang) {
                 # What every type of well is, always shown
                 well_types_ui(lang)
             )
-        )
+        ),
+        layer_panel(ns('layer_name'), lang, 'sample.name'),
+        layer_panel(ns('layer_date'), lang, 'sample.date'),
+        layer_panel(ns('layer_dilution'), lang, 'dilution'),
+        bslib::nav_panel(layer_title(t('layers.tab_od'), ns('od')), value = 'OD', mod_od_ui(ns('od'), lang)),
+        bslib::nav_item(shiny::actionLink(ns('add_layer'), t('layers.new'), icon = shiny::icon('plus'),
+                                          class = 'nav-link layer-new'))
     )
 
     bslib::layout_sidebar(sidebar = sidebar, main)
 }
 
+#' Sub-Tab of a Layer
+#'
+#' `layer_panel()`: the tab of a layer; `layer_title()`: its title with the
+#' number of filled wells, an output of the module of the layer.
+#'
+#' @param id Namespaced id of the module of the layer.
+#' @param lang Language code.
+#' @param name Name of the layer.
+#' @param custom Whether the layer was added by the user: its title is its name.
+#' @param title Title of the tab.
+#' @keywords internal
+layer_panel <- function(id, lang, name, custom = FALSE) {
+    title <- if (custom) name else tr(paste0('layers.tab_', sub('^sample[.]', '', name)), lang)
+    # A panel inserted later gets no card body from the tab set
+    bslib::nav_panel(layer_title(title, id), value = if (custom) id else name,
+                     bslib::card_body(mod_layer_ui(id, lang, name, custom)))
+}
+
+#' @rdname layer_panel
+layer_title <- function(title, id) {
+    shiny::tagList(title, shiny::uiOutput(shiny::NS(id, 'count'), inline = TRUE))
+}
+
 #' @rdname mod_template
-mod_template_server <- function(id, lang, analysis = shiny::reactive(NULL)) {
+mod_template_server <- function(id, lang, analysis = shiny::reactive(NULL), show_import = function() NULL) {
     shiny::moduleServer(id, function(input, output, session) {
         # An imported analysis sets the filling direction (the order of the rows of its tables) only
         shiny::observeEvent(analysis(), {
@@ -239,8 +276,18 @@ mod_template_server <- function(id, lang, analysis = shiny::reactive(NULL)) {
         # New structure of the layout discards the edits; the number of samples does not
         shiny::observeEvent(list(input$size, input$by, input$position, input$series_blank, input$levels,
                                  input$replicates, input$sample_reps, input$sample_dir),
-                            edited(NULL), ignoreInit = TRUE)
-        shiny::observeEvent(input$reset, edited(NULL))
+                            {
+            edited(NULL)
+            shifts <<- character(0)
+            rebuilt <<- TRUE
+        }, ignoreInit = TRUE, priority = 10)
+        # The shifts made since the layout was built are taken back with the other edits
+        shiny::observeEvent(input$reset, {
+            back <- c(left = 'right', right = 'left', up = 'down', down = 'up')
+            for (d in rev(shifts)) move_layers(back[[d]])
+            shifts <<- character(0)
+            edited(NULL)
+        })
 
         layout <- shiny::reactive({
             if (!is.null(edited())) return(edited())
@@ -250,6 +297,115 @@ mod_template_server <- function(id, lang, analysis = shiny::reactive(NULL)) {
                                                       message = condition_text(g$error, lang))))
             }
             g$grid
+        })
+
+        # Layers: the values given to the wells ---------------------------------
+        fixed <- list(new_layer('sample.name'), new_layer('sample.date'), new_layer('dilution'))
+        od <- new_layer('OD')
+        custom <- shiny::reactiveVal(list())
+        moving <- function() c(fixed, custom())   # all but the OD
+
+        shifts <- character(0)    # of the layout since it was built
+        rebuilt <- FALSE          # the layout is built again from the parameters
+        last <- NULL              # the layout before the change
+        memory <- list()          # values of the layers whose code is not on the layout
+        move_layers <- function(direction) {
+            for (l in shiny::isolate(moving())) {
+                values <- shiny::isolate(l$values())
+                if (!is.null(values)) l$values(shift_grid(values, direction))
+            }
+        }
+        # A layout that was not edited is built again for another number of samples
+        shiny::observeEvent(input$samples, if (is.null(edited())) rebuilt <<- TRUE, ignoreInit = TRUE, priority = 10)
+        shiny::observe({
+            now <- tryCatch(layout(), error = function(e) NULL)
+            if (is.null(now)) return()   # being typed: the values wait for a layout that can be built
+            if (rebuilt && !is.null(last)) {
+                for (l in shiny::isolate(moving())) {
+                    values <- shiny::isolate(l$values())
+                    if (is.null(values)) next
+                    carried <- carry_values(values, last, now, or(memory[[l$name]], character(0)))
+                    memory[[l$name]] <<- carried$memory
+                    l$values(carried$values)
+                }
+            }
+            rebuilt <<- FALSE
+            last <<- now
+        })
+
+        # What the other sub-tabs say of the samples, shown next to the fields of a layer
+        others <- function(name) {
+            shiny::reactive({
+                all <- Filter(function(l) l$name != name, moving())
+                grids <- lapply(all, function(l) layer_grid(l$values(), layout(), l$name))
+                names(grids) <- vapply(all, `[[`, '', 'name')
+                Filter(function(g) !all(is.na(g)), grids)
+            })
+        }
+        direction <- shiny::reactive(params()$by)
+        mod_layer_server('layer_name', lang, fixed[[1]], layout, direction)
+        mod_layer_server('layer_date', lang, fixed[[2]], layout, direction, others('sample.date'))
+        mod_layer_server('layer_dilution', lang, fixed[[3]], layout, direction, others('dilution'))
+
+        layers <- shiny::reactive({
+            all <- c(fixed, custom(), list(od))
+            stats::setNames(lapply(all, function(l) fit_grid(l$values(), layout())),
+                            vapply(all, `[[`, '', 'name'))
+        })
+
+        # A new layer: its name becomes a column of the data
+        shiny::observeEvent(input$add_layer, {
+            shiny::showModal(shiny::modalDialog(
+                title = tr('layers.new_title', lang),
+                shiny::textInput(session$ns('layer_title'), tr('layers.new_name', lang), width = '100%',
+                                 placeholder = tr('layers.new_placeholder', lang)),
+                shiny::uiOutput(session$ns('layer_error')),
+                shiny::p(class = 'text-muted', tr('layers.new_help', lang)),
+                footer = shiny::tagList(shiny::modalButton(tr('curve.cancel', lang)),
+                                        shiny::actionButton(session$ns('layer_ok'), tr('layers.new_ok', lang),
+                                                            class = 'btn-primary'))
+            ))
+            layer_error(NULL)
+        })
+        layer_error <- shiny::reactiveVal(NULL)
+        output$layer_error <- shiny::renderUI({
+            if (!is.null(layer_error())) shiny::div(class = 'text-danger mb-2', layer_error())
+        })
+        n_custom <- 0
+        shiny::observeEvent(input$layer_ok, {
+            name <- tryCatch(check_layer_name(input$layer_title, vapply(custom(), `[[`, '', 'name')),
+                             error = function(e) {
+                layer_error(condition_text(e, lang))
+                NULL
+            })
+            if (is.null(name)) return()
+            shiny::removeModal()
+            # An id of its own for each layer, also after one is deleted
+            n_custom <<- n_custom + 1
+            id <- paste0('custom_', n_custom)
+            layer <- new_layer(name, custom = TRUE)
+            memory[[name]] <<- NULL
+            custom(c(custom(), list(layer)))
+            bslib::nav_insert('tabs', layer_panel(session$ns(id), lang, name, custom = TRUE),
+                              target = 'OD', position = 'before', select = TRUE, session = session)
+            mod_layer_server(id, lang, layer, layout, direction, others(name), on_delete = function() {
+                custom(Filter(function(l) !identical(l$name, name), custom()))
+                bslib::nav_select('tabs', 'layout', session = session)
+                bslib::nav_remove('tabs', session$ns(id), session = session)
+            })
+        })
+
+        # The filled plate as data, and passed to the Data import step
+        table <- shiny::reactive({
+            tryCatch({
+                data <- check_assay(layers_table(layout(), conc(), qc_conc(), layers()))
+                list(data = data, problems = attr(data, 'problems'), error = NULL)
+            }, error = function(e) list(data = NULL, problems = e$problems, error = e))
+        })
+        filled <- shiny::reactiveVal(NULL)
+        mod_od_server('od', lang, od, layout, table, on_transfer = function(data) {
+            filled(list(id = or(shiny::isolate(filled())$id, 0) + 1, data = data, time = format(Sys.time(), '%H:%M')))
+            show_import()
         })
 
         # The number of samples follows the edits ...
@@ -438,7 +594,10 @@ mod_template_server <- function(id, lang, analysis = shiny::reactive(NULL)) {
                 direction <- d
                 shiny::observeEvent(input[[paste0('shift_', direction)]], {
                     shifted <- shift_layout(layout(), direction)
-                    if (!is.null(shifted)) edited(shifted)
+                    if (is.null(shifted)) return()
+                    move_layers(direction)
+                    shifts <<- c(shifts, direction)
+                    edited(shifted)
                 })
             })
         }
@@ -453,10 +612,10 @@ mod_template_server <- function(id, lang, analysis = shiny::reactive(NULL)) {
             content = function(file) {
                 tryCatch({
                     if (export() == 'maps') {
-                        make_plate_maps(file, layout(), conc(), qc_conc = qc_conc())
+                        make_plate_maps(file, layout(), conc(), qc_conc = qc_conc(), layers = layers())
                     } else {
-                        write_long_table(make_long_table(layout(), conc(), by = params()$by, qc_conc = qc_conc()),
-                                         file)
+                        write_long_table(make_long_table(layout(), conc(), by = params()$by, qc_conc = qc_conc(),
+                                                         layers = layers()), file)
                     }
                 }, error = notify_error)
             }
@@ -471,6 +630,6 @@ mod_template_server <- function(id, lang, analysis = shiny::reactive(NULL)) {
         output$plate <- shiny::renderUI(plate_map(layout(), lang = lang, editable = TRUE))
 
         list(layout = layout, conc = conc, qc_conc = qc_conc, params = params,
-             by = shiny::reactive(or(input$by, 'column')))
+             by = shiny::reactive(or(input$by, 'column')), layers = layers, filled = filled)
     })
 }

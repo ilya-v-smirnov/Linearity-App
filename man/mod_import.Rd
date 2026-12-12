@@ -19,7 +19,8 @@ mod_import_server(
   lang,
   by = shiny::reactive("column"),
   type = NULL,
-  analysis = shiny::reactiveVal(NULL)
+  analysis = shiny::reactiveVal(NULL),
+  filled = NULL
 )
 }
 \arguments{
@@ -47,10 +48,17 @@ type and no analyte. Set in \code{analysis}, it is restored by every module, eac
 settings; a run already loaded is replaced after a confirmation. The sub-tab
 of the comments is shown while an imported analysis is loaded and holds the
 same text as that of the Report step (see \code{\link[=comments_ui]{comments_ui()}}). A new data file
-ends the imported analysis (\code{analysis} becomes \code{NULL}).}
+ends the imported analysis (\code{analysis} becomes \code{NULL}).
+
+The plate filled in on the Template step is data like those of a file: it
+replaces a run already loaded after a confirmation and ends the imported
+analysis; a data file loaded afterwards takes its place.}
 
 \item{analysis}{\code{\link[shiny:reactiveVal]{shiny::reactiveVal()}} with the imported analysis, shared
 by the modules; \code{NULL} for none.}
+
+\item{filled}{Reactive with the plate passed from the Template step, a list
+of \code{id}, \code{data} and \code{time} (see \link{mod_template}); \code{NULL} for none.}
 }
 \value{
 \code{mod_import_server()} returns a list of reactives: \code{data} (the

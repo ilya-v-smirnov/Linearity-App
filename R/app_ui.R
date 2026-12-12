@@ -35,6 +35,7 @@ app_ui <- function(request, default_lang = 'en') {
         header = shiny::tags$head(shiny::tags$link(rel = 'stylesheet', href = asset('linapp.css')),
                                   shiny::tags$link(rel = 'icon', type = 'image/svg+xml', href = asset('logo.svg')),
                                   shiny::tags$script(src = asset('plate-editor.js')),
+                                  shiny::tags$script(src = asset('layer-list.js')),
                                   shiny::tags$script(src = asset('plate-highlight.js')),
                                   shiny::tags$script(src = asset('table-actions.js')),
                                   shiny::tags$script(src = asset('step-nav.js')),

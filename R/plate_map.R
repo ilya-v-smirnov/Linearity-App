@@ -23,11 +23,14 @@
 #'   `inst/app/www/plate-highlight.js`).
 #' @param legend Optional list of legend items replacing the legend of the
 #'   types.
+#' @param locked Optional logical matrix: wells that cannot be selected on an
+#'   editable map, drawn in grey. The titles of the other wells then repeat
+#'   their values, which may not fit in the well.
 #'
 #' @return A shiny tag.
 #' @keywords internal
 plate_map <- function(codes, values = NULL, types = NULL, lang = 'en', editable = FALSE,
-                      colours = NULL, keys = NULL, legend = NULL) {
+                      colours = NULL, keys = NULL, legend = NULL, locked = NULL) {
     if (is.null(types)) {
         types <- matrix(classify_codes(codes), nrow = nrow(codes), dimnames = dimnames(codes))
     }
@@ -41,8 +44,10 @@ plate_map <- function(codes, values = NULL, types = NULL, lang = 'en', editable 
             well <- paste0(row, colnames(codes)[j])
             code <- codes[i, j]
             type <- types[i, j]
+            lock <- if (!is.null(locked) && locked[i, j]) 'locked'
             if (is.na(code)) {
-                return(shiny::tags$td(class = 'well-empty', title = well, `data-well` = well))
+                return(shiny::tags$td(class = paste(c('well-empty', lock), collapse = ' '), title = well,
+                                      `data-well` = well))
             }
             value <- if (!is.null(values) && !is.na(values[i, j])) {
                 v <- values[i, j]
@@ -56,7 +61,9 @@ plate_map <- function(codes, values = NULL, types = NULL, lang = 'en', editable 
                 class <- if (is.na(colours[i, j])) 'well-none' else 'well-filled'
                 style <- if (!is.na(colours[i, j])) paste0('background:', colours[i, j])
             }
-            shiny::tags$td(class = class, style = style, title = well, `data-well` = well, `data-key` = key,
+            title <- if (!is.null(locked) && !is.na(values[i, j])) paste0(well, ': ', values[i, j]) else well
+            shiny::tags$td(class = paste(c(class, lock), collapse = ' '), style = style, title = title,
+                           `data-well` = well, `data-key` = key,
                            shiny::div(class = 'well-code', code), value)
         })
         shiny::tags$tr(shiny::tags$th(class = 'plate-row', `data-row` = row, row), cells)

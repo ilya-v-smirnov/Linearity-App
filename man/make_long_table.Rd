@@ -4,7 +4,13 @@
 \alias{make_long_table}
 \title{Long Table Template from a Plate Layout}
 \usage{
-make_long_table(layout, conc, by = "column", qc_conc = numeric(0))
+make_long_table(
+  layout,
+  conc,
+  by = "column",
+  qc_conc = numeric(0),
+  layers = list()
+)
 }
 \arguments{
 \item{layout}{Character matrix of well codes (see \code{\link[=plate_layout_codes]{plate_layout_codes()}}).}
@@ -15,15 +21,20 @@ make_long_table(layout, conc, by = "column", qc_conc = numeric(0))
 
 \item{qc_conc}{Nominal concentrations of the quality controls (\code{QC1},
 \code{QC2}, ...); missing values stay empty.}
+
+\item{layers}{Named list of the values given in the app, character matrices
+of the shape of the layout: \code{sample.name}, \code{sample.date}, \code{dilution}, \code{OD}
+and any other name, which becomes an additional column (see
+\link{plate_layers}).}
 }
 \value{
 A data.frame with one row per used well: \code{well}, \code{sample.name},
 \code{sample.date}, \code{type} (see \code{\link[=type_names]{type_names()}}), \code{dilution} (1 for samples,
-quality controls and no-capture controls with a sample), \code{conc}
-(standards, quality controls and no-capture controls with a calibrator)
-and \code{OD} (empty). The attribute \code{links} gives, for each row, the row of
-the sample of a no-capture control with a sample (see
-\code{\link[=write_long_table]{write_long_table()}}).
+quality controls and no-capture controls with a sample, unless given),
+\code{conc} (standards, quality controls and no-capture controls with a
+calibrator), the additional columns and \code{OD} (empty unless given). The
+attribute \code{links} gives, for each row, the row of the sample of a
+no-capture control with a sample (see \code{\link[=write_long_table]{write_long_table()}}).
 }
 \description{
 Long Table Template from a Plate Layout

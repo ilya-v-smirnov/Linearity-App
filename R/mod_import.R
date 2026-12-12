@@ -33,8 +33,14 @@
 #' same text as that of the Report step (see [comments_ui()]). A new data file
 #' ends the imported analysis (`analysis` becomes `NULL`).
 #'
+#' The plate filled in on the Template step is data like those of a file: it
+#' replaces a run already loaded after a confirmation and ends the imported
+#' analysis; a data file loaded afterwards takes its place.
+#'
 #' @param analysis [shiny::reactiveVal()] with the imported analysis, shared
 #'   by the modules; `NULL` for none.
+#' @param filled Reactive with the plate passed from the Template step, a list
+#'   of `id`, `data` and `time` (see [mod_template]); `NULL` for none.
 #'
 #' @return `mod_import_server()` returns a list of reactives: `data` (the
 #'   validated data), `file` (the uploaded file), `analyte` (the analyte,
@@ -117,7 +123,7 @@ mod_import_table_ui <- function(id, lang = 'en') {
 
 #' @rdname mod_import
 mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = NULL,
-                              analysis = shiny::reactiveVal(NULL)) {
+                              analysis = shiny::reactiveVal(NULL), filled = NULL) {
     shiny::moduleServer(id, function(input, output, session) {
         ns <- session$ns
         t <- function(key) tr(key, lang)
@@ -161,8 +167,11 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
                 )))
             }
             saved$file <- name
-            if (is.null(analysis()) && is.null(input$file)) return(restore(saved))
-            waiting <<- saved
+            replace_run(function() restore(saved))
+        }
+        replace_run <- function(load) {
+            if (!loaded()) return(load())
+            waiting <<- load
             shiny::showModal(shiny::modalDialog(
                 title = t('analysis.replace_title'),
                 t('analysis.replace'),
@@ -172,6 +181,7 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
             ))
         }
         restore <- function(saved) {
+            plate(NULL)
             # The same file loaded again is restored again
             imports <<- imports + 1
             saved$id <- imports
@@ -183,16 +193,30 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
         shiny::observeEvent(input$replace, {
             shiny::removeModal()
             shiny::req(waiting)
-            saved <- waiting
+            load <- waiting
             waiting <<- NULL
-            restore(saved)
+            load()
         })
         shiny::observeEvent(input$analysis_file, open_analysis(input$analysis_file$datapath, input$analysis_file$name))
         lapply(demo_analyses(lang), function(demo) {
             shiny::observeEvent(input[[paste0('demo_', demo$id)]], open_analysis(demo$path, demo$title))
         })
-        # A new data file is a new analysis
-        shiny::observeEvent(input$file, analysis(NULL))
+        # A new data file is a new analysis, and so is the plate filled in on the Template step
+        plate <- shiny::reactiveVal(NULL)
+        shiny::observeEvent(input$file, {
+            plate(NULL)
+            analysis(NULL)
+        })
+        if (!is.null(filled)) {
+            shiny::observeEvent(filled(), {
+                new <- filled()
+                replace_run(function() {
+                    analysis(NULL)
+                    plate(new)
+                    session$sendCustomMessage('linapp-clear-file', ns('file'))
+                })
+            })
+        }
         shiny::observeEvent(analysis(), {
             saved <- analysis()
             if (is.null(saved)) {
@@ -205,12 +229,16 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
             bslib::nav_select('tabs', 'data')
         }, ignoreNULL = FALSE)
 
-        loaded <- shiny::reactive(!is.null(analysis()) || !is.null(input$file))
+        loaded <- shiny::reactive(!is.null(analysis()) || !is.null(plate()) || !is.null(input$file))
         imported <- shiny::reactive({
             saved <- analysis()
             if (!is.null(saved)) {
                 shiny::req(chosen())
                 return(list(data = saved$data, problems = attr(saved$data, 'problems'), error = NULL))
+            }
+            if (!is.null(plate())) {
+                shiny::req(chosen())
+                return(list(data = plate()$data, problems = attr(plate()$data, 'problems'), error = NULL))
             }
             file <- input$file
             shiny::req(file, chosen())
@@ -243,7 +271,7 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
             if (!chosen()) {
                 return(shiny::div(class = 'empty-state',
                                   shiny::icon('flask', class = 'fa-2x'),
-                                  shiny::p(t('data.no_type'))))
+                                  shiny::p(t(if (is.null(plate())) 'data.no_type' else 'data.no_type_filled'))))
             }
             if (loaded()) return(NULL)
             if (!nzchar(analyte())) {
@@ -266,6 +294,7 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
         # Of an imported analysis: its file and the data file it was made from
         source_name <- function() {
             saved <- analysis()
+            if (is.null(saved) && !is.null(plate())) return(tr('import.filled', lang, time = plate()$time))
             if (is.null(saved)) return(input$file$name)
             text <- tr('analysis.from_file', lang, file = saved$file)
             if (nzchar(saved$source$name)) paste0(text, ' · ', t('analysis.source'), saved$source$name) else text
@@ -348,6 +377,8 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
             saved <- analysis()
             source <- if (!is.null(saved)) {
                 saved$source
+            } else if (!is.null(plate())) {
+                list(name = t('import.filled_source'), md5 = '')
             } else {
                 list(name = or(input$file$name, ''), md5 = unname(tools::md5sum(input$file$datapath)))
             }

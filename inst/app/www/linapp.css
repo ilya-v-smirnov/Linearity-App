@@ -1141,3 +1141,81 @@ table.dataTable { --dt-row-stripe: 24, 139, 45; --dt-row-hover: 24, 139, 45; }
 .analysis-upload .btn-file .fa, .analysis-upload .btn-file .fas { margin-right: 0.35rem; }
 
 .demo-menu .dropdown-item { white-space: normal; }
+
+/* Layers of the template: sub-tabs with the values of the wells (mod_layers.R) ------- */
+
+.layer-hint { max-width: 60rem; }
+.layer-count {
+    margin-left: 0.4rem;
+    padding: 0 0.4rem;
+    border-radius: 1rem;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--lin-muted);
+    background: var(--lin-line);
+}
+.layer-count-done { color: var(--lin-ink); background: var(--lin-tint-strong); }
+.layer-new { white-space: nowrap; }
+
+.layer-editor .form-group, .layer-editor .shiny-input-container { margin-bottom: 0; }
+.layer-editor .checkbox { margin: 0; }
+.layer-editor .plate-tool-buttons textarea { max-width: 100%; }
+.layer-per { width: 4.5rem; }
+
+/* A value of the list: its button and the cross that removes it */
+.layer-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; max-height: 9rem; overflow-y: auto; }
+.layer-chip {
+    display: inline-flex;
+    max-width: 18rem;
+    border: 1px solid rgba(0, 0, 0, 0.2);
+    border-radius: var(--bs-border-radius-sm);
+    background: #fff;
+}
+.plate-toolbar .layer-chip [data-action] { border: 0; background: transparent; }
+.layer-chip-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layer-chip-value:disabled { opacity: 0.75; }
+.layer-chip-drop { padding-left: 0.1rem; padding-right: 0.45rem; opacity: 0.6; }
+.layer-chip-drop:hover { opacity: 1; }
+.layer-chip-n { margin-left: 0.35rem; font-size: 0.75rem; opacity: 0.7; }
+
+/* Wells that the layer does not take; long values are cut, the title of the well has them in full */
+.plate-map.editable td.locked { cursor: default; }
+.plate-map td.locked:not(.well-filled):not(.well-empty) { background: #f1f3f2; color: #9aa39d; }
+.layer-editor .plate-map td { max-width: 4.8rem; }
+.layer-editor .plate-map.plate-384 td { max-width: 3.4rem; }
+.layer-editor .well-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 0.2rem; }
+
+/* The list of a layer under the map: a row per sample or well. While it is being filled in, it stays in view */
+.layer-list-title { margin: 0.75rem 0 0.35rem; }
+.layer-editor .layer-list.shiny-html-output {
+    display: block;
+    max-height: 30vh;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid var(--lin-line);
+    border-radius: var(--bs-border-radius-sm);
+}
+.layer-editor .layer-list.shiny-html-output:empty { border: 0; }   /* not hidden: Shiny does not draw a hidden output */
+.layer-list:focus-within { position: sticky; bottom: 0; z-index: 3; }
+.layer-list table { width: 100%; font-size: 0.875rem; }
+.layer-list thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0.3rem 0.6rem;
+    font-weight: 600;
+    background: #fff;
+    box-shadow: 0 1px 0 var(--lin-line);
+}
+.layer-list tbody th, .layer-list td { padding: 0.15rem 0.6rem; overflow-wrap: anywhere; }
+.layer-list tbody tr + tr > * { border-top: 1px solid var(--lin-line); }
+.layer-list tbody th { font-weight: 600; white-space: nowrap; }
+.layer-list-wells { color: var(--lin-muted); }
+.layer-list-own { width: 40%; }
+.layer-list input { scroll-margin: 2.5rem 0 0.5rem; }
+.layer-list tr.row-selected > *, .layer-list tbody tr:focus-within > * { background: var(--lin-tint); }
+.plate-map.editable td.row-focus {
+    outline: 3px solid var(--bs-primary);
+    outline-offset: -1px;
+    box-shadow: 0 0 0 1px #fff inset;
+}
