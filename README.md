@@ -13,7 +13,9 @@
 
 Export results to Excel, generate Word or PDF reports, or save the data, settings and exclusions as a JSON file to reopen or share the analysis. The interface and reports are available in English and Russian.
 
-After [launching the app](#installation), open **Data import → Load an example** and select **IL-6 ELISA, 96-well plate (synthetic)** to explore a complete analysis.
+[Open the online app](https://isapps.shinyapps.io/Linearity-App/) · [Install and run locally](#installation)
+
+In the app, open **Data import → Load an example** and select **IL-6 ELISA, 96-well plate (synthetic)** to explore a complete analysis.
 
 ## Screenshots
 
