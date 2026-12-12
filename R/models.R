@@ -99,11 +99,18 @@ n_params <- function(model) c(LIN = 2, QUAD = 3, LRM = 2, QRM = 3, '4PL' = 4, '5
 
 #' Weight Function for a Calibration
 #'
+#' The weights are inverse to the variance of the OD that a scheme assumes:
+#' `1/y2` is a constant CV. A fit on log10(OD) needs the variance of the
+#' logarithm, var(log10 OD) ~ var(OD) / OD^2, so there the fixed schemes are
+#' multiplied by OD^2: `1/y2` gives equal weights, as the logarithm already
+#' makes a constant CV a constant scatter. `none` is equal weights on the
+#' scale of the model.
+#'
 #' @param weights Weighting code (see [weighting_schemes()]).
 #' @param x,y Concentrations and ODs of the standards used in the fit.
 #' @param log_scale Whether the model is fitted on log10(OD) (see
-#'   [model_log_scale()]): the scale on which the variances of the replicates
-#'   are estimated for `power`.
+#'   [model_log_scale()]): the scale of the weights, on which the variances of
+#'   the replicates are estimated for `power`.
 #'
 #' @return A list with `fun(x, y)` returning unnormalised weights, `theta`
 #'   (for `power`; within 0-4 on the OD scale and the equivalent -2-2 on log
@@ -147,12 +154,14 @@ weight_function <- function(weights, x, y, log_scale = FALSE) {
         }
     }
 
+    # The fixed schemes on the scale of the residuals (`power` is estimated on it)
+    to_scale <- if (log_scale) function(y) pos(y)^2 else function(y) 1
     fun <- switch(weights,
                   'none' = function(x, y) rep(1, length(x)),
-                  '1/y' = function(x, y) 1 / pos(y),
-                  '1/y2' = function(x, y) 1 / pos(y)^2,
-                  '1/x' = function(x, y) 1 / x,
-                  '1/x2' = function(x, y) 1 / x^2,
+                  '1/y' = function(x, y) to_scale(y) / pos(y),
+                  '1/y2' = function(x, y) to_scale(y) / pos(y)^2,
+                  '1/x' = function(x, y) to_scale(y) / x,
+                  '1/x2' = function(x, y) to_scale(y) / x^2,
                   'power' = function(x, y) 1 / pos(y)^theta)
     list(fun = fun, theta = theta, notes = notes, level_mean = level_mean)
 }

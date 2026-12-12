@@ -27,7 +27,9 @@ The range status (\code{RS}), the value source (\code{VS}) and the inclusion
 (\code{Inc}) of the tables of results, shortened for the width of a page; in
 the precision of the replicates and the verdict on the dilutions, "No
 result" becomes a dash with the range status of the wells in RS codes
-(\code{"\\u2013 (NS; A)"}) and "Not assessable" \code{"n/a"}. The codes are the same
-in every language; the legend explains them.
+(\code{"\\u2013 (NS; A)"}) and "Not assessable" \code{"n/a"}. The confidence limits
+of a value from the curve left without an interval (see \code{\link[=wide_interval]{wide_interval()}})
+are a dash as well. The codes are the same in every language; the legend
+explains them.
 }
 \keyword{internal}

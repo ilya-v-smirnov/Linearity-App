@@ -438,7 +438,7 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
         # Warnings shown by the statistics below the plots are left out of the warnings box
         output$notes <- shiny::renderUI({
             # The unavailable background has its own box above the plots
-            hidden <- c('note.not_quantified', 'note.lack_of_fit', 'quality.reason_background',
+            hidden <- c('note.not_quantified', 'note.wide_interval', 'note.lack_of_fit', 'quality.reason_background',
                         sample_warning_keys())
             shown <- Filter(function(m) !m$key %in% hidden, result()$notes)
             notes_ui(message_text(shown, lang), lang)

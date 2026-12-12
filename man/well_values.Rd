@@ -60,6 +60,7 @@ it the substitution applies to the wells whose signal is at or below the
 background.
 
 The interval belongs to the value of the well; a substituted value is not
-estimated from the curve and has none.
+estimated from the curve and has none, nor does a value whose interval is
+too wide to inform (see \code{\link[=wide_interval]{wide_interval()}}).
 }
 \keyword{internal}

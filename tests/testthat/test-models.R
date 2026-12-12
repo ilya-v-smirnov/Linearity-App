@@ -232,6 +232,30 @@ test_that('weights follow the chosen scheme', {
     expect_match(message_text(fit$notes), 'Too few replicates')
 })
 
+test_that('the fixed weights are converted to the scale of log10(OD)', {
+    # var(log10 OD) ~ var(OD) / OD^2: the weights of the OD scale are multiplied by OD^2
+    std <- make_standards(function(x) 0.1 * x, conc = c(1, 2, 4, 8, 16))
+    y <- 0.1 * std$conc
+    ratio <- function(scheme, model) {
+        w <- fit_curve(std, model, weights = scheme)$w
+        w / w[1]
+    }
+    for (model in c('LRM', 'QRM')) {
+        expect_equal(ratio('1/y', model), y / y[1], info = model)
+        expect_equal(ratio('1/x', model), (y^2 / std$conc) / (y[1]^2 / std$conc[1]), info = model)
+        expect_equal(ratio('1/x2', model), rep(1, nrow(std)), info = model)
+        # a constant CV is a constant scatter of the logarithm
+        expect_equal(fit_curve(std, model, weights = '1/y2')$par, fit_curve(std, model)$par, info = model)
+    }
+
+    # the same CV at every level: the interval does not grow with the OD
+    set.seed(7)
+    x <- rep(c(1, 2, 4, 8, 16, 32, 64), each = 3)
+    cv <- data.frame(conc = x, OD = 0.05 * x * exp(stats::rnorm(length(x), 0, 0.05)))
+    ci <- inverse_predict_ci(fit_curve(cv, 'LRM', weights = '1/y2'), 0.05 * c(2, 8, 32))
+    expect_true(all(ci$upper / ci$lower < 1.5))
+})
+
 test_that('power weights fall back to equal weights when the replicated levels share their mean', {
     # three replicated levels, each with mean OD 0.25; three singlets
     d <- data.frame(conc = c(1, 1, 2, 2, 4, 4, 8, 16, 32),

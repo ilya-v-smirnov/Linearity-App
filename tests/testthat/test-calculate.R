@@ -841,3 +841,36 @@ test_that('axis breaks of replicated standards are not repeated', {
     axis <- LinearityApp:::conc_axis(r)
     expect_false(anyDuplicated(axis$breaks) > 0)
 })
+
+test_that('an interval wider than the range of the standards is not shown', {
+    wide <- LinearityApp:::wide_interval
+    expect_equal(wide(c(1, 1, NA, 0), c(99, 101, NA, Inf), c(0, 1, 10, 100)), c(FALSE, TRUE, FALSE, TRUE))
+
+    # near the plateau of the curve the OD hardly depends on the concentration
+    f <- function(x) 0.05 + 2 / (1 + (8 / x)^1.5)
+    set.seed(3)
+    data <- synthetic_data(f, conc = c(1, 2, 4, 8, 16, 32, 64), sample_od = c(f(8), 2.03))
+    std <- data$type == 'standard'
+    data$OD[std] <- data$OD[std] * exp(stats::rnorm(sum(std), 0, 0.03))
+    r <- calculate(data, '4PL', weights = '1/y2', criteria = accept_any(), extrapolate = 'above')
+    expect_false(anyNA(r$result$conc.est))
+    expect_equal(is.na(r$result$conc.lower), c(FALSE, TRUE))
+    expect_equal(is.na(r$result$conc.upper), c(FALSE, TRUE))
+    expect_false('.wide' %in% names(r$result))
+    expect_match(message_text(r$notes), 'not shown for 1 sample well\\(s\\).*64-fold', all = FALSE)
+    # without a value (no extrapolation) there is nothing to report
+    r <- calculate(data, '4PL', weights = '1/y2', criteria = accept_any(), explore = FALSE)
+    expect_false(any(vapply(r$notes, function(m) m$key == 'note.wide_interval', TRUE)))
+})
+
+test_that('the log-log quadratic of the demonstration has usable intervals with 1/y2', {
+    demo <- read_analysis(system.file('examples', 'demo_elisa.json', package = 'LinearityApp', mustWork = TRUE))
+    demo$curve$model <- 'QRM'
+    demo$options[c('explore', 'above', 'below')] <- TRUE
+    r <- LinearityApp:::analysis_result(demo)$result
+    shown <- !is.na(r$conc.lower)
+    expect_gt(sum(shown), 35)
+    expect_true(all(r$conc.lower[shown] > 1))
+    a4 <- r[r$well == 'A4', ]
+    expect_true(a4$conc.lower > 200 && a4$conc.upper < 2000)
+})

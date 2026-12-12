@@ -12,8 +12,8 @@ weight_function(weights, x, y, log_scale = FALSE)
 \item{x, y}{Concentrations and ODs of the standards used in the fit.}
 
 \item{log_scale}{Whether the model is fitted on log10(OD) (see
-\code{\link[=model_log_scale]{model_log_scale()}}): the scale on which the variances of the replicates
-are estimated for \code{power}.}
+\code{\link[=model_log_scale]{model_log_scale()}}): the scale of the weights, on which the variances of
+the replicates are estimated for \code{power}.}
 }
 \value{
 A list with \code{fun(x, y)} returning unnormalised weights, \code{theta}
@@ -21,6 +21,11 @@ A list with \code{fun(x, y)} returning unnormalised weights, \code{theta}
 scales) and \code{notes}.
 }
 \description{
-Weight Function for a Calibration
+The weights are inverse to the variance of the OD that a scheme assumes:
+\code{1/y2} is a constant CV. A fit on log10(OD) needs the variance of the
+logarithm, var(log10 OD) ~ var(OD) / OD^2, so there the fixed schemes are
+multiplied by OD^2: \code{1/y2} gives equal weights, as the logarithm already
+makes a constant CV a constant scatter. \code{none} is equal weights on the
+scale of the model.
 }
 \keyword{internal}

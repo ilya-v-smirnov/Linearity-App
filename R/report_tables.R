@@ -64,8 +64,10 @@ background_lines <- function(bg, lang = 'en', reasons = FALSE) {
 #' (`Inc`) of the tables of results, shortened for the width of a page; in
 #' the precision of the replicates and the verdict on the dilutions, "No
 #' result" becomes a dash with the range status of the wells in RS codes
-#' (`"\u2013 (NS; A)"`) and "Not assessable" `"n/a"`. The codes are the same
-#' in every language; the legend explains them.
+#' (`"\u2013 (NS; A)"`) and "Not assessable" `"n/a"`. The confidence limits
+#' of a value from the curve left without an interval (see [wide_interval()])
+#' are a dash as well. The codes are the same in every language; the legend
+#' explains them.
 #'
 #' @param table A table of results with the short column names (see
 #'   [abbreviate_columns()]) and the translated values (see
@@ -82,7 +84,7 @@ report_code_map <- function() {
                 excluded = 'X', no_background = 'NB', no_range = 'NR', high_cv = 'HCV', nonlinear = 'DNL'),
          VS = c(Interp = 'I', Extrap = 'E', Subst = 'S', None = '\u2013'),
          Inc = c(inc_yes = 'Y', inc_no = 'N'),
-         status = c(no_result = '\u2013', not_assessable = 'n/a'))
+         status = c(no_result = '\u2013', not_assessable = 'n/a', no_interval = '\u2013'))
 }
 
 #' @rdname report_code_map
@@ -93,6 +95,18 @@ report_codes <- function(table, lang = 'en') {
                    VS = stats::setNames(names(map$VS), names(map$VS)),
                    Inc = vapply(names(map$Inc), function(k) tr(paste0('value.', k), lang), ''))
     used <- list()
+    # A value from the curve without an interval; a substituted value has none by definition
+    value <- intersect(c('C.est', 'C'), names(table))
+    limits <- intersect(c('C.low', 'C.up'), names(table))
+    if (length(value) > 0 && length(limits) > 0) {
+        none <- !is.na(table[[value[1]]]) & is.na(table[[limits[1]]])
+        if ('VS' %in% names(table)) none <- none & !table$VS %in% labels$VS[['Subst']]
+        if (any(none)) {
+            table[limits] <- report_table_text(table[limits])
+            table[none, limits] <- map$status[['no_interval']]
+            used$status <- 'no_interval'
+        }
+    }
     # The precision of the replicates and the verdict on the dilutions
     no_result <- tr('summary.no_result', lang)
     not_assessable <- tr('value.not_assessable', lang)
@@ -213,11 +227,12 @@ report_table_text <- function(data) {
 #' @return A flextable.
 #' @keywords internal
 report_flextable <- function(data, merge = NULL, width = 0, font = 'Aptos Narrow') {
-    # Numbers, also those given as text (the tables of the samples are formatted before), to the right
+    # Numbers, also those given as text (the tables of the samples are formatted before), to the right; a dash
+    # among them stands for a missing number
     numbers <- which(vapply(data, function(x) {
         if (is.numeric(x)) return(TRUE)
         x <- trimws(as.character(x))
-        x <- x[!is.na(x) & nzchar(x)]
+        x <- x[!is.na(x) & nzchar(x) & x != '\u2013']
         length(x) > 0 && !anyNA(suppressWarnings(as.numeric(x)))
     }, TRUE))
     data <- report_table_text(data)

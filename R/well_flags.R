@@ -204,6 +204,34 @@ classify_wells <- function(fit, od, conc, conc_range, at_blank = 'range') {
 }
 
 
+#' Intervals Too Wide to Inform
+#'
+#' A confidence interval whose limits differ (as a ratio) by more than the
+#' lowest and the highest standards do does not place the concentration even
+#' within the calibration: it occurs near the plateau or the turning point of
+#' a curve, or with an OD of very low weight. Its limits, which may reach many
+#' orders of magnitude, are not shown.
+#'
+#' @param lower,upper Limits of the intervals (see [inverse_predict_ci()]).
+#' @param standards Concentrations of the standards of the fit.
+#'
+#' @return `wide_interval()`: a logical vector, `FALSE` without an interval.
+#'   `standards_fold()`: the ratio of the highest to the lowest standard above
+#'   zero.
+#' @keywords internal
+wide_interval <- function(lower, upper, standards) {
+    # As logarithms: a lower limit may be zero and an upper one infinite in double precision
+    width <- log(upper) - log(lower)
+    (width > log(standards_fold(standards))) %in% TRUE
+}
+
+#' @rdname wide_interval
+standards_fold <- function(standards) {
+    positive <- standards[!is.na(standards) & standards > 0]
+    if (length(positive) == 0) NA_real_ else max(positive) / min(positive)
+}
+
+
 #' Values of Sample Wells
 #'
 #' Keeps the value for the sample result apart from the full exploratory set:
@@ -220,7 +248,8 @@ classify_wells <- function(fit, od, conc, conc_range, at_blank = 'range') {
 #' background.
 #'
 #' The interval belongs to the value of the well; a substituted value is not
-#' estimated from the curve and has none.
+#' estimated from the curve and has none, nor does a value whose interval is
+#' too wide to inform (see [wide_interval()]).
 #'
 #' @param conc,lower,upper Dilution-corrected concentrations and intervals
 #'   from the inverse of the curve.

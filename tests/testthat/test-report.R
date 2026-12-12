@@ -621,3 +621,18 @@ test_that('both reports open with the same first page, the analyte first in the 
     expect_false('Analyte' %in% vapply(Filter(function(b) isTRUE(b$status), first('detailed'))[[1]]$items,
                                        `[[`, '', 'label'))
 })
+
+test_that('a value without an interval has dashes for its limits, explained in the legend', {
+    table <- data.frame(well = c('A1', 'A2', 'A3', 'A4'), C.est = c(10, 600, 0, NA), C.low = c(8.5, NA, NA, NA),
+                        C.up = c(12, NA, NA, NA), RS = c('OK', 'Above', 'OD <= blank', 'Missing OD'),
+                        VS = c('Interp', 'Extrap', 'Subst', 'None'))
+    coded <- LinearityApp:::report_codes(table, 'en')
+    expect_equal(coded$data$C.low, c('8.5', '\u2013', '', ''))
+    expect_equal(coded$data$C.up, c('12', '\u2013', '', ''))
+    expect_match(LinearityApp:::report_legend(list(coded), 'en'), 'in C.low and C.up \u2013 no interval', fixed = TRUE)
+    # the column stays aligned as numbers
+    ft <- LinearityApp:::report_flextable(coded$data)
+    expect_equal(unname(ft$body$styles$pars$text.align$data[1, 'C.low']), 'right')
+    # every value with its interval: the numbers are left as they are
+    expect_equal(LinearityApp:::report_codes(table[1, ], 'en')$data$C.low, 8.5)
+})

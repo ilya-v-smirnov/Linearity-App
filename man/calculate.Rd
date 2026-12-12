@@ -134,7 +134,8 @@ calibration (see \code{\link[=exclusion_effect]{exclusion_effect()}}; \code{NULL
 subtracted), \code{OD.corrected} (after it), \code{conc} (dilution-corrected,
 within the accepted range), \code{conc.est} (every value of the well, for
 exploration, see \code{\link[=well_values]{well_values()}}; only with \code{explore}), its confidence
-interval \code{conc.lower}, \code{conc.upper},
+interval \code{conc.lower}, \code{conc.upper} (\code{NA} when too wide to inform, see
+\code{\link[=wide_interval]{wide_interval()}}),
 \code{flag} (the Range status, see \link{FLAGS}), \code{value.source} (see
 \code{\link[=value_sources]{value_sources()}}), \code{included} (used in the sample result under the
 default replicate groups, see \code{\link[=included_wells]{included_wells()}}) and, when some wells

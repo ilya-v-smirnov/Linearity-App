@@ -145,7 +145,8 @@ get_coef_ci <- function(fit, round_fun = NULL, round_par = NULL) {
 #'     subtracted), `OD.corrected` (after it), `conc` (dilution-corrected,
 #'     within the accepted range), `conc.est` (every value of the well, for
 #'     exploration, see [well_values()]; only with `explore`), its confidence
-#'     interval `conc.lower`, `conc.upper`,
+#'     interval `conc.lower`, `conc.upper` (`NA` when too wide to inform, see
+#'     [wide_interval()]),
 #'     `flag` (the Range status, see [FLAGS]), `value.source` (see
 #'     [value_sources()]), `included` (used in the sample result under the
 #'     default replicate groups, see [included_wells()]) and, when some wells
@@ -359,6 +360,8 @@ calculate <- function(data, model = 'LRM', linear = FALSE, weights = 'none', exc
     quantify <- function(rows, extrapolate = character(0), substitute = NULL, accepted = TRUE, lod_od = NULL) {
         rows$dilution[is.na(rows$dilution)] <- 1
         pred <- inverse_predict_ci(fit, rows$OD, level)
+        wide <- wide_interval(pred$lower, pred$upper, fit$x)
+        pred$lower[wide] <- pred$upper[wide] <- NA_real_
         cls <- classify_wells(fit, rows$OD, pred$conc, conc_range, at_blank)
         below_lod <- if (!is.null(lod_od)) !is.na(rows$OD) & rows$OD < lod_od
         # Full precision: the statuses of the QC and the samples are assessed on it, the tables
@@ -387,6 +390,7 @@ calculate <- function(data, model = 'LRM', linear = FALSE, weights = 'none', exc
         rows$conc.lower <- values$conc.lower
         rows$conc.upper <- values$conc.upper
         rows$value.source <- values$value.source
+        rows$.wide <- wide & values$value.source != value_sources()$substituted
         flag <- values$flag
         at_blank_well <- cls$at.blank
         # The background chosen is unavailable: no concentration from the OD as measured
@@ -437,6 +441,14 @@ calculate <- function(data, model = 'LRM', linear = FALSE, weights = 'none', exc
                                            n = sum(missing), total = nrow(sample_data),
                                            details = flag_counts(sample_data$flag[missing]),
                                            estimates = estimates)))
+    }
+    # The values left without an interval because it would be too wide to inform
+    shown <- if ('conc.est' %in% names(sample_data)) sample_data$conc.est else sample_data$conc
+    n_wide <- sum(sample_data$.wide & !is.na(shown))
+    sample_data$.wide <- NULL
+    if (n_wide > 0) {
+        notes <- c(notes, list(lin_message('note.wide_interval', n = n_wide,
+                                           fold = signif(standards_fold(fit$x), 3))))
     }
 
     qc <- NULL
