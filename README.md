@@ -9,9 +9,9 @@
 
 ## Overview
 
-**Linearity App** is an open-source R package and Shiny app for quantifying analytes from microplate absorbance measurements in assays such as **sandwich ELISA, BCA and Griess**. Edit a 96- or 384-well plate layout and paste readings directly from a plate reader, or import an Excel workbook or CSV file. The app fits and compares six calibration models, including 4PL and 5PL, and calculates dilution-adjusted concentrations with 95% confidence intervals. It flags wells outside the quantification range and checks calibration acceptance, replicate precision, quality controls and dilution linearity against configurable criteria.
+**Linearity App** is an open-source R package and Shiny app for quantifying analytes from microplate absorbance measurements in assays such as **sandwich ELISA, BCA and Griess**. Edit a 96- or 384-well plate layout and paste readings directly from a plate reader, or import an Excel workbook. The app fits and compares six calibration models, including 4PL and 5PL, and calculates dilution-adjusted concentrations with 95% confidence intervals. It flags wells outside the quantification range and checks calibration acceptance, replicate precision, quality controls and dilution linearity against configurable criteria.
 
-Export results to Excel or CSV, generate Word or PDF reports, or save the data, settings and exclusions as a JSON file to reopen or share the analysis. The interface and reports are available in English and Russian.
+Export results to Excel, generate Word or PDF reports, or save the data, settings and exclusions as a JSON file to reopen or share the analysis. The interface and reports are available in English and Russian.
 
 After [launching the app](#installation), open **Data import → Load an example** and select **IL-6 ELISA, 96-well plate (synthetic)** to explore a complete analysis.
 
@@ -47,7 +47,7 @@ After [launching the app](#installation), open **Data import → Load an example
 - Quality assessment of each run (ICH M10 defaults, editable): back-calculated standards, LLOQ/ULOQ from accepted standard levels, replicate CV, QC bias with the 4-6-X rule, dilution linearity, run verdict
 - Provides standard curve and residual plots
 - Flags samples outside the calibration range instead of extrapolating
-- Exports results in Excel or CSV format, and all the tables of the app in one workbook (a sheet per table, filters on the result sheets)
+- Exports results to Excel and can bundle all analysis tables in one workbook, with a sheet per table and filters on the result sheets
 - Generates reports in Word (.docx) and PDF format
 - Saves and reopens complete analyses as JSON, including settings, exclusions and comments
 - English and Russian interface (`?lang=ru` in the URL or the language selector)
