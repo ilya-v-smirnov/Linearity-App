@@ -11,7 +11,8 @@
 #' analyte, the status of the run, the background, the calibration, the model,
 #' the units, the quality controls and the samples with a result, see
 #' [report_run_diagnostics()]), the plot with the statistics of the fit and,
-#' when there are a few, the levels of the quality controls. Then:
+#' when there are a few, the levels of the quality controls; the technical
+#' comments, when given, end this page, a `text` block per line. Then:
 #'
 #' * `short`: the standard curve (the equation and the coefficients, the
 #'   standard wells excluded by the user, the standard levels that deviate
@@ -73,7 +74,7 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
                           operator = NULL, plate = NULL, exploration = NULL, units = NULL,
                           calibration_status = NULL, est_table = NULL, est_means_table = NULL,
                           est_dilution_table = NULL, curve_stats = NULL, criteria = NULL, diagnostics = NULL,
-                          analyte = NULL) {
+                          analyte = NULL, comments = NULL) {
     type <- match.arg(type)
     t <- function(key) tr(key, lang)
     b <- function(type, ...) list(type = type, ...)
@@ -183,6 +184,11 @@ report_blocks <- function(type = c('short', 'detailed'), date, title, method, sc
             if (!is.na(bias)) names(qc_first)[bias] <- t('report.diagnostic_qc_bias')
             c(list(b('heading', text = t('report.diagnostic_qc_levels'), compact = TRUE)),
               table(qc_first, width = 1))
+        },
+        if (given(comments)) {
+            lines <- trimws(strsplit(comments, '\r?\n')[[1]], which = 'right')
+            c(list(b('heading', text = t('analysis.comments'), compact = TRUE)),
+              lapply(lines[nzchar(lines)], function(x) b('text', text = x)))
         },
         list(b('page_break')))
 

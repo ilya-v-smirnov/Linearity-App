@@ -26,6 +26,8 @@
 #' @param lang Language code.
 #' @param curve List of reactives returned by [mod_curve_server()].
 #' @param rounding Reactive from [mod_rounding_server()].
+#' @param analysis Reactive with the imported analysis (see [analysis_file]),
+#'   `NULL` for none: its hidden columns are restored.
 #'
 #' @return `mod_summary_server()` returns a list of reactives: `table` (the
 #'   table of the technical replicates of the sample result, see
@@ -33,9 +35,10 @@
 #'   exported, see [sample_tables()]), `estimates` (the same tables of the
 #'   exploratory values, `NULL` without values beyond the sample result, see
 #'   [assess_estimates()]), `assessment` (see [assess_samples()]),
-#'   `warnings` (translated warnings of the samples) and `sheets` (the tables
+#'   `warnings` (translated warnings of the samples), `sheets` (the tables
 #'   the design allows, with all their columns, for the workbook of all
-#'   tables, see [table_sheet()]).
+#'   tables, see [table_sheet()]) and `state` (the hidden columns, for the
+#'   analysis file, see [collect_analysis()]).
 #' @name mod_summary
 #' @keywords internal
 NULL
@@ -118,7 +121,7 @@ mod_summary_ui <- function(id, lang) {
 }
 
 #' @rdname mod_summary
-mod_summary_server <- function(id, lang, curve, rounding) {
+mod_summary_server <- function(id, lang, curve, rounding, analysis = shiny::reactive(NULL)) {
     shiny::moduleServer(id, function(input, output, session) {
         ns <- session$ns
         t <- function(key, ...) tr(key, lang, ...)
@@ -161,12 +164,19 @@ mod_summary_server <- function(id, lang, curve, rounding) {
         extra <- shiny::reactive(hideable_columns(tryCatch(assessment()$samples, error = function(e) NULL)))
         offered <- shiny::reactiveVal(character(0))
         unticked <- shiny::reactiveVal(character(0))
-        shiny::observeEvent(extra(), {
-            columns <- extra()$hideable
+        offer <- function(columns) {
             offered(columns)
             shiny::updateCheckboxGroupInput(session, 'columns', choices = columns,
                                             selected = setdiff(columns, unticked()))
+        }
+        shiny::observeEvent(extra(), {
+            columns <- or(extra()$hideable, character(0))
+            if (!identical(columns, offered())) offer(columns)
         }, ignoreNULL = FALSE)
+        shiny::observeEvent(analysis(), {
+            unticked(analysis()$view$summary_hidden)
+            if (length(offered()) > 0) offer(offered())
+        })
         # Read from the browser only: nothing ticked hides every column offered
         shiny::observeEvent(input$columns, {
             unticked(union(setdiff(unticked(), offered()), setdiff(offered(), input$columns)))
@@ -379,6 +389,7 @@ mod_summary_server <- function(id, lang, curve, rounding) {
 
         list(table = shiny::reactive(final_plain()$replicates), tables = final_plain,
              estimates = shiny::reactive(tables(estimates(), FALSE)), assessment = assessment, warnings = warnings,
-             sheets = sheets)
+             sheets = sheets,
+             state = shiny::reactive(list(view = list(summary_hidden = intersect(offered(), unticked())))))
     })
 }

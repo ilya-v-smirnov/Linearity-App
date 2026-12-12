@@ -504,7 +504,7 @@ test_that('unit choices use the micro sign', {
 
 test_that('server takes the language from the page URL', {
     langs <- character(0)
-    local_mocked_bindings(mod_template_server = function(id, lang) {
+    local_mocked_bindings(mod_template_server = function(id, lang, ...) {
         langs <<- c(langs, lang)
         list(by = NULL)
     })

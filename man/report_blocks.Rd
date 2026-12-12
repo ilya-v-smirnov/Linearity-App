@@ -35,7 +35,8 @@ report_blocks(
   curve_stats = NULL,
   criteria = NULL,
   diagnostics = NULL,
-  analyte = NULL
+  analyte = NULL,
+  comments = NULL
 )
 }
 \arguments{
@@ -118,6 +119,9 @@ or \code{NULL} for none.}
 \code{\link[=report_run_diagnostics]{report_run_diagnostics()}}); required.}
 
 \item{analyte}{Optional analyte, shown under the title.}
+
+\item{comments}{Optional technical comments, shown at the end of the first
+page; they may have several lines.}
 }
 \value{
 A list of blocks, each a list with \code{type} (\code{page_header}, \code{date},
@@ -136,7 +140,8 @@ Both reports open with the same first page: the run diagnostics (the
 analyte, the status of the run, the background, the calibration, the model,
 the units, the quality controls and the samples with a result, see
 \code{\link[=report_run_diagnostics]{report_run_diagnostics()}}), the plot with the statistics of the fit and,
-when there are a few, the levels of the quality controls. Then:
+when there are a few, the levels of the quality controls; the technical
+comments, when given, end this page, a \code{text} block per line. Then:
 \itemize{
 \item \code{short}: the standard curve (the equation and the coefficients, the
 standard wells excluded by the user, the standard levels that deviate

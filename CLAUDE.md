@@ -24,6 +24,12 @@ Every file in `R/` starts with a 2–4 line header (purpose, key functions, call
 | 5 Summary | `mod_summary.R` | sample assessment tables, dilution linearity, QC |
 | 6 Report | `mod_report.R` | `report_blocks()` → Word (`report_word.R`) / PDF (`report_pdf.R`) / Excel (`export_tables.R`) |
 
+Saved analysis (`analysis_file.R`, JSON): `app_server.R` holds the `analysis` reactiveVal (`NULL` for a data
+file), set by `mod_import.R` (Import analysis, examples of `inst/demo/demos.yml`); every module restores its own
+inputs from it and returns its part as `state`, collected by `mod_report.R` (Download analysis). **A new input
+that changes the results or the report must be added** to the module's `state`, its restore and to
+`write_analysis()` / `read_analysis()`.
+
 `mod_rounding.R` (rounding shown), `export_lock.R` (export buttons locked until units, background and
 analyte are set) are shared by the steps.
 
@@ -77,6 +83,8 @@ shiny::runApp('.', port = 4321)             # preview config: .claude/launch.jso
 | `test-export.R` | `report_pdf.R`, `export_tables.R` |
 | `test-plate.R`, `test-plate-maps.R`, `test-template.R` | `plate.R`, `plate_maps.R`, `template.R` |
 | `test-io.R`, `test-validation.R`, `test-i18n.R`, `test-aggregate.R` | `io.R`, `validate.R`, `i18n.R`, `aggregate.R` |
+| `test-analysis-file.R` | `analysis_file.R`, restoring of a run by the modules, the demonstration |
 | `test-app.R` | Shiny modules via `shiny::testServer()` |
 
-Example data: `inst/extdata/` (made by `data-raw/make_examples.R`, `data-raw/make_showcase.R`).
+Example data: `inst/extdata/` (made by `data-raw/make_examples.R`, `data-raw/make_showcase.R`); demonstration
+analyses: `inst/demo/` (made by `data-raw/make_demo.R`).

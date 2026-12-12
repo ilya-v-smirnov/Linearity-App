@@ -38,6 +38,7 @@ app_ui <- function(request, default_lang = 'en') {
                                   shiny::tags$script(src = asset('plate-highlight.js')),
                                   shiny::tags$script(src = asset('table-actions.js')),
                                   shiny::tags$script(src = asset('step-nav.js')),
+                                  shiny::tags$script(src = asset('analysis-file.js')),
                                   shiny::tags$script(src = asset('sidebar-toggle.js'),
                                                      `data-label` = t('sidebar.label'),
                                                      `data-hide` = t('sidebar.hide'),

@@ -583,9 +583,13 @@ criteria_fields <- function() {
 #' @param lang Language code.
 #' @param part `"standards"` or `"samples"`.
 #'
+#' @param analysis Reactive with the imported analysis (see [analysis_file]),
+#'   `NULL` for none: its type and custom criteria are restored.
+#'
 #' @return `mod_criteria_server()` returns a list of reactives: `criteria`
-#'   (a `lin_criteria` object; stops silently while no type is chosen) and
-#'   `type` (the code of the type of analysis).
+#'   (a `lin_criteria` object; stops silently while no type is chosen),
+#'   `type` (the code of the type of analysis) and `state` (the type and the
+#'   custom criteria for the analysis file).
 #' @name mod_criteria
 #' @keywords internal
 NULL
@@ -762,25 +766,29 @@ criteria_table <- function(criteria, lang = 'en') {
 }
 
 #' @rdname mod_criteria
-mod_criteria_server <- function(id, lang) {
+mod_criteria_server <- function(id, lang, analysis = shiny::reactive(NULL)) {
     shiny::moduleServer(id, function(input, output, session) {
         fields <- criteria_fields()
 
         type <- shiny::reactive(if (is.null(input$type)) 'none' else input$type)
 
         # The editor of the custom criteria is filled with the values of a preset, rules included
-        fill <- function(preset) {
-            cr <- preset_criteria(preset)
+        fill <- function(cr, digits = 1) {
             for (i in seq_len(nrow(fields))) {
-                shiny::updateNumericInput(session, fields$name[i], value = round(cr[[fields$name[i]]] * fields$scale[i], 1))
+                value <- round(cr[[fields$name[i]]] * fields$scale[i], digits)
+                shiny::updateNumericInput(session, fields$name[i], value = value)
             }
             for (name in c('edge_levels', 'replicate_loss', 'range', 'single_replicate')) {
                 shiny::updateRadioButtons(session, name, selected = cr[[name]])
             }
             shiny::updateRadioButtons(session, 'singlets', selected = if (isTRUE(cr$singlets)) 'accept' else 'reject')
         }
-        shiny::observeEvent(input$fill_ich_m10, fill('ich_m10'))
-        shiny::observeEvent(input$fill_colorimetric, fill('colorimetric'))
+        shiny::observeEvent(input$fill_ich_m10, fill(preset_criteria('ich_m10')))
+        shiny::observeEvent(input$fill_colorimetric, fill(preset_criteria('colorimetric')))
+        shiny::observeEvent(analysis(), {
+            shiny::updateRadioButtons(session, 'type', selected = analysis()$type)
+            if (!is.null(analysis()$criteria)) fill(analysis()$criteria, digits = 6)
+        })
 
         criteria <- shiny::reactive({
             shiny::req(type() != 'none')
@@ -807,6 +815,11 @@ mod_criteria_server <- function(id, lang) {
             })
         })
 
-        list(criteria = criteria, type = type)
+        state <- shiny::reactive({
+            custom <- if (type() == 'custom') tryCatch(criteria(), error = function(e) NULL)
+            list(type = type(), criteria = custom)
+        })
+
+        list(criteria = criteria, type = type, state = state)
     })
 }

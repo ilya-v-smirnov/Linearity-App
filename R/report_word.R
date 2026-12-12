@@ -121,7 +121,12 @@ write_report <- function(blocks, file, plot) {
 
     report <- officer::read_docx()
     previous <- ''
-    for (block in blocks) {
+    types <- vapply(blocks, `[[`, '', 'type')
+    for (i in seq_along(blocks)) {
+        block <- blocks[[i]]
+        # A page ending with a text (the comments of the first page) breaks within its last line: a break on a
+        # line of its own would not fit on a full page and leave the next one empty
+        breaks <- block$type == 'text' && identical(types[i + 1], 'page_break')
         # A table right under its caption has no empty line between them
         spacer <- function(r) {
             if (previous == 'caption') r else officer::body_add_fpar(r, officer::fpar(fp_p = before_table))
@@ -145,7 +150,10 @@ write_report <- function(blocks, file, plot) {
                                                                 fp_p = if (isTRUE(block$space)) spaced else plain)),
             strong = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$text, bold_text),
                                                                   fp_p = if (isTRUE(block$space)) spaced else plain)),
-            text = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$text, norm_text), fp_p = plain)),
+            text = {
+                runs <- c(list(officer::ftext(block$text, norm_text)), if (breaks) list(officer::run_pagebreak()))
+                officer::body_add_fpar(report, do.call(officer::fpar, c(runs, list(fp_p = plain))))
+            },
             legend = officer::body_add_fpar(report, officer::fpar(officer::ftext(block$text, small_text),
                                                                   fp_p = officer::fp_par(padding.top = 6))),
             # The statistics of the fit, centred under the plot and a little larger than the text
@@ -155,7 +163,7 @@ write_report <- function(blocks, file, plot) {
             list = Reduce(function(r, item) {
                 officer::body_add_fpar(r, officer::fpar(officer::ftext(paste('-', item), norm_text), fp_p = plain))
             }, block$items, report),
-            page_break = officer::body_add_break(report),
+            page_break = if (previous == 'text') report else officer::body_add_break(report),
             plot = officer::body_add_gg(report, plot, width = 7,
                                        height = if (is.null(block$height)) 3.2 else block$height),
             params = flextable::body_add_flextable(report, report_params_flextable(block$items, block$status), align = 'left'),
@@ -250,6 +258,8 @@ report_preview <- function(blocks, plot_output, lang = 'en', max_rows = 8) {
 #' @param title Experiment title; it may have several lines.
 #' @param operator,plate Optional operator and plate, shown in the page header.
 #' @param analyte Optional analyte, shown under the title.
+#' @param comments Optional technical comments, shown at the end of the first
+#'   page; they may have several lines.
 #' @param plot Plot from [get_plots()].
 #' @param method Calibration method (text shown in the report).
 #' @param scale Scale of the fit (text shown in the detailed report).
@@ -329,7 +339,8 @@ save_report <- function(file,
                         curve_stats = NULL,
                         criteria = NULL,
                         diagnostics = NULL,
-                        analyte = NULL) {
+                        analyte = NULL,
+                        comments = NULL) {
     blocks <- report_blocks(type, date = date, title = title, method = method, scale = scale, weights = weights,
                             background = background, at_blank = at_blank, equation = equation,
                             model_table = model_table, result_table = result_table, means_table = means_table,
@@ -339,6 +350,6 @@ save_report <- function(file,
                             calibration_status = calibration_status, est_table = est_table,
                             est_means_table = est_means_table, est_dilution_table = est_dilution_table,
                             curve_stats = curve_stats, criteria = criteria, diagnostics = diagnostics,
-                            analyte = analyte)
+                            analyte = analyte, comments = comments)
     write_report(blocks, file, plot)
 }

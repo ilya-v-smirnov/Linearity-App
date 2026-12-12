@@ -13,6 +13,8 @@
 #'
 #' @param id Module id.
 #' @param lang Language code.
+#' @param analysis Reactive with the imported analysis (see [analysis_file]),
+#'   `NULL` for none: its filling direction is restored.
 #'
 #' @return `mod_template_server()` returns a list of reactives: `layout` (the
 #'   plate layout, a character matrix), `conc` (concentrations of the standard
@@ -192,14 +194,18 @@ mod_template_ui <- function(id, lang) {
 }
 
 #' @rdname mod_template
-mod_template_server <- function(id, lang) {
+mod_template_server <- function(id, lang, analysis = shiny::reactive(NULL)) {
     shiny::moduleServer(id, function(input, output, session) {
+        # An imported analysis sets the filling direction (the order of the rows of its tables) only
+        shiny::observeEvent(analysis(), {
+            by <- analysis()$view$by
+            if (!identical(by, input$by)) shiny::updateRadioButtons(session, 'by', selected = by)
+        })
+
         notify_error <- function(e) {
             shiny::showNotification(condition_text(e, lang), type = 'error')
             shiny::req(FALSE)
         }
-        or <- function(x, default) if (is.null(x)) default else x
-
         params <- shiny::reactive({
             shiny::req(is.numeric(input$start), is.numeric(input$step), is.numeric(input$levels),
                        is.numeric(input$replicates), is.numeric(input$samples))

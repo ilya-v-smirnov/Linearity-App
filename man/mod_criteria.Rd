@@ -14,7 +14,7 @@ mod_criteria_edit_ui(id, lang)
 
 mod_criteria_view_ui(id, lang, part = c("standards", "samples"))
 
-mod_criteria_server(id, lang)
+mod_criteria_server(id, lang, analysis = shiny::reactive(NULL))
 }
 \arguments{
 \item{id}{Module id.}
@@ -22,11 +22,15 @@ mod_criteria_server(id, lang)
 \item{lang}{Language code.}
 
 \item{part}{\code{"standards"} or \code{"samples"}.}
+
+\item{analysis}{Reactive with the imported analysis (see \link{analysis_file}),
+\code{NULL} for none: its type and custom criteria are restored.}
 }
 \value{
 \code{mod_criteria_server()} returns a list of reactives: \code{criteria}
-(a \code{lin_criteria} object; stops silently while no type is chosen) and
-\code{type} (the code of the type of analysis).
+(a \code{lin_criteria} object; stops silently while no type is chosen),
+\code{type} (the code of the type of analysis) and \code{state} (the type and the
+custom criteria for the analysis file).
 }
 \description{
 The type of analysis, chosen in the data import step before the file

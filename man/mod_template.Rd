@@ -8,12 +8,15 @@
 \usage{
 mod_template_ui(id, lang)
 
-mod_template_server(id, lang)
+mod_template_server(id, lang, analysis = shiny::reactive(NULL))
 }
 \arguments{
 \item{id}{Module id.}
 
 \item{lang}{Language code.}
+
+\item{analysis}{Reactive with the imported analysis (see \link{analysis_file}),
+\code{NULL} for none: its filling direction is restored.}
 }
 \value{
 \code{mod_template_server()} returns a list of reactives: \code{layout} (the

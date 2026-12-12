@@ -15,7 +15,8 @@ mod_curve_server(
   rounding,
   criteria = shiny::reactive(qc_criteria()),
   options = shiny::reactive(list()),
-  analyte = NULL
+  analyte = NULL,
+  analysis = shiny::reactive(NULL)
 )
 }
 \arguments{
@@ -36,6 +37,10 @@ samples outside the quantification range.}
 
 \item{analyte}{Reactive with the analyte given on the Data import step
 (see \link{mod_import}); \code{NULL}: not required for the exports.}
+
+\item{analysis}{Reactive with the imported analysis (see \link{analysis_file}),
+\code{NULL} for none: its settings and exclusions are restored in
+place of the defaults of new data.}
 }
 \value{
 \code{mod_curve_server()} returns a list of reactives: \code{result}
@@ -49,7 +54,8 @@ are locked, see \code{\link[=export_lock]{export_lock()}}), \code{analyte} (\cod
 (see \code{\link[=compare_models]{compare_models()}}) and \code{effect_tables} (original and refitted
 calibration after exclusions, see \code{\link[=exclusion_effect_tables]{exclusion_effect_tables()}}; \code{NULL}
 without exclusions) and \code{sheets} (the tables of the step, for the
-workbook of all tables, see \code{\link[=table_sheet]{table_sheet()}}).
+workbook of all tables, see \code{\link[=table_sheet]{table_sheet()}}) and \code{state} (the settings
+and the exclusions, for the analysis file, see \code{\link[=collect_analysis]{collect_analysis()}}).
 }
 \description{
 Model and weighting selection, acceptance criteria of the standards,

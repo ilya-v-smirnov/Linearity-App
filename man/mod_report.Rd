@@ -15,7 +15,9 @@ mod_report_server(
   summary,
   rounding = shiny::reactive(list(fun = signif, par = 3)),
   criteria_type = shiny::reactive("none"),
-  sheets = list()
+  sheets = list(),
+  analysis = shiny::reactive(NULL),
+  state = list()
 )
 }
 \arguments{
@@ -37,13 +39,28 @@ concentrations in the tables of the report (see \code{\link[=round_result]{round
 
 \item{sheets}{List of reactives, each giving the sheets of a step for the
 workbook of all tables (see \code{\link[=table_sheet]{table_sheet()}}), in the order of the steps.}
+
+\item{analysis}{Reactive with the imported analysis, \code{NULL} for none.}
+
+\item{state}{List of functions, each giving the sections of a step for the
+analysis file (see \code{\link[=collect_analysis]{collect_analysis()}}).}
 }
 \description{
 The sidebar holds the experiment (date chosen with a calendar, title,
 operator and plate), the type of the report (short or detailed) and the
 downloads: the report as Word or PDF (see \code{\link[=write_report]{write_report()}},
 \code{\link[=write_report_pdf]{write_report_pdf()}}) and all the tables of the app in one workbook (see
-\code{\link[=write_tables_xlsx]{write_tables_xlsx()}}); the main area shows a preview of the report built
-from the same blocks as the files (see \code{\link[=report_blocks]{report_blocks()}}).
+\code{\link[=write_tables_xlsx]{write_tables_xlsx()}}), and the analysis file, from which the Data import
+step restores the run (see \link{analysis_file}); the main area shows a preview
+of the report built from the same blocks as the files (see
+\code{\link[=report_blocks]{report_blocks()}}) and, on a sub-tab of its own, the technical comments.
+The comments are saved in the analysis file and, when asked for, end the
+first page of the report.
+}
+\details{
+The analysis file can be downloaded once data are loaded, whatever locks
+the other exports: it saves the work, not a result. An imported analysis
+fills the fields of the step; a new data file after it clears them, as they
+described another run.
 }
 \keyword{internal}

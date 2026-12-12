@@ -19,12 +19,15 @@
 #' @param rounding Reactive from [mod_rounding_server()]: the rounding of the
 #'   concentrations shown in the table and in the cells of the workbook (see
 #'   [value_formats()]); the values themselves keep full precision.
+#' @param analysis Reactive with the imported analysis (see [analysis_file]),
+#'   `NULL` for none: its hidden columns are restored.
 #'
 #' @return `mod_results_server()` returns a list of reactives: `table` (the
 #'   translated result table at full precision with the columns chosen, with
-#'   the short column names, see [column_abbreviations()]) and `sheets` (the
+#'   the short column names, see [column_abbreviations()]), `sheets` (the
 #'   tables with all their columns and the legend, for the workbook of all
-#'   tables, see [table_sheet()]).
+#'   tables, see [table_sheet()]) and `state` (the hidden columns, for the
+#'   analysis file, see [collect_analysis()]).
 #' @name mod_results
 #' @keywords internal
 NULL
@@ -188,12 +191,15 @@ dt_language <- function(lang) {
 #' @param lang Language code.
 #' @param lod_info Optional UI shown under the choice of the LOD (its value
 #'   or why it is not used).
+#' @param analysis Reactive with the imported analysis (see [analysis_file]),
+#'   `NULL` for none: its options are restored.
 #'
 #' @return `mod_quant_options_server()` returns a reactive list with
 #'   `explore`, `extrapolate`, `lod` (a positive number, `"blank"` or
 #'   `NULL`; `NULL` also for a known LOD that is not a positive number),
 #'   `substitution` (`"none"` also for a fixed value that is not a number of
-#'   0 or more) and `fixed_value`, the arguments of [calculate()].
+#'   0 or more) and `fixed_value`, the arguments of [calculate()], and
+#'   `inputs`, the values of the inputs (see [quant_options()]).
 #' @name mod_quant_options
 #' @keywords internal
 NULL
@@ -258,38 +264,32 @@ mod_quant_options_ui <- function(id, lang, lod_info = NULL) {
 }
 
 #' @rdname mod_quant_options
-mod_quant_options_server <- function(id, lang = 'en') {
+mod_quant_options_server <- function(id, lang = 'en', analysis = shiny::reactive(NULL)) {
     shiny::moduleServer(id, function(input, output, session) {
+        # The extrapolations of an imported analysis, kept from the start of the exploration below
+        restored <- NULL
+        shiny::observeEvent(analysis(), {
+            o <- analysis()$options
+            if (o$explore && !isTRUE(input$explore)) restored <<- o
+            bslib::update_switch('explore', value = o$explore, session = session)
+            for (name in c('above', 'below', 'nondetects')) {
+                shiny::updateCheckboxInput(session, name, value = o[[name]])
+            }
+            for (name in c('nd_method', 'lod_source', 'lod_divisor')) {
+                shiny::updateRadioButtons(session, name, selected = o[[name]])
+            }
+            for (name in c('fixed_value', 'lod_value')) shiny::updateNumericInput(session, name, value = o[[name]])
+        })
         # The exploration starts with both extrapolations; they can be unticked afterwards
         shiny::observeEvent(input$explore, {
             if (isTRUE(input$explore)) {
-                shiny::updateCheckboxInput(session, 'below', value = TRUE)
-                shiny::updateCheckboxInput(session, 'above', value = TRUE)
+                shiny::updateCheckboxInput(session, 'below', value = or(restored$below, TRUE))
+                shiny::updateCheckboxInput(session, 'above', value = or(restored$above, TRUE))
             }
+            restored <<- NULL
         }, ignoreInit = TRUE)
 
-        number <- function(x, positive) {
-            is.numeric(x) && length(x) == 1 && is.finite(x) && (if (positive) x > 0 else x >= 0)
-        }
-        shiny::reactive({
-            explore <- isTRUE(input$explore)
-            method <- if (!explore || !isTRUE(input$nondetects)) 'none' else
-                if (identical(input$nd_method, 'lod')) {
-                    if (identical(input$lod_divisor, 'lod_half')) 'lod_half' else 'lod_sqrt2'
-                } else 'fixed'
-            if (method == 'fixed' && !number(input$fixed_value, FALSE)) method <- 'none'
-            lod <- if (method %in% c('lod_sqrt2', 'lod_half')) {
-                if (identical(input$lod_source, 'manual')) {
-                    if (number(input$lod_value, TRUE)) input$lod_value
-                } else 'blank'
-            }
-            list(explore = explore,
-                 extrapolate = if (explore) c(if (isTRUE(input$below)) 'below', if (isTRUE(input$above)) 'above') else
-                     character(0),
-                 lod = lod,
-                 substitution = method,
-                 fixed_value = if (method == 'fixed') input$fixed_value else 0)
-        })
+        shiny::reactive(quant_options(input))
     })
 }
 
@@ -403,7 +403,8 @@ mod_results_ui <- function(id, lang) {
 
 #' @rdname mod_results
 mod_results_server <- function(id, lang, curve, by = shiny::reactive('column'),
-                               rounding = shiny::reactive(list(fun = signif, par = 3))) {
+                               rounding = shiny::reactive(list(fun = signif, par = 3)),
+                               analysis = shiny::reactive(NULL)) {
     shiny::moduleServer(id, function(input, output, session) {
         ns <- session$ns
 
@@ -429,14 +430,21 @@ mod_results_server <- function(id, lang, curve, by = shiny::reactive('column'),
         # shown, also one that comes back (C.est when the exploration is switched on again)
         offered <- shiny::reactiveVal(character(0))
         unticked <- shiny::reactiveVal(character(0))
-        shiny::observeEvent(names(full()), {
-            columns <- names(full())
-            if (length(offered()) > 0) {
-                unticked(union(setdiff(unticked(), input$columns), setdiff(offered(), input$columns)))
-            }
+        offer <- function(columns) {
             offered(columns)
             shiny::updateCheckboxGroupInput(session, 'columns', choices = columns,
                                             selected = setdiff(columns, unticked()))
+        }
+        shiny::observeEvent(names(full()), {
+            if (!identical(names(full()), offered())) offer(names(full()))
+        })
+        # Read from the browser only, so that a choice on its way is not taken for a change by the user
+        shiny::observeEvent(input$columns, {
+            unticked(union(setdiff(unticked(), offered()), setdiff(offered(), input$columns)))
+        }, ignoreNULL = FALSE, ignoreInit = TRUE)
+        shiny::observeEvent(analysis(), {
+            unticked(analysis()$view$results_hidden)
+            if (length(offered()) > 0) offer(offered())
         })
 
         # No choice (before the first update, or nothing ticked): all columns
@@ -508,6 +516,7 @@ mod_results_server <- function(id, lang, curve, by = shiny::reactive('column'),
                  table_sheet(tr('abbr.sheet', lang), legend))
         })
 
-        list(table = table, sheets = sheets)
+        list(table = table, sheets = sheets,
+             state = shiny::reactive(list(view = list(results_hidden = intersect(offered(), unticked())))))
     })
 }

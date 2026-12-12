@@ -1,4 +1,5 @@
-# Data import step (Shiny module): analysis type and file input, validation, imported table, analyte.
+# Data import step (Shiny module): analysis type and file input, validation, imported table, analyte;
+# import of a saved analysis and of the examples (analysis_file.R), with its comments.
 # Key: mod_import_ui(), mod_import_server() -> data, analyte, sheets; export_filename(), clean_analyte().
 
 #' Data Import Step Module
@@ -24,11 +25,23 @@
 #' kept and the exports are locked until it is given again (see
 #' [export_lock()]).
 #'
+#' A saved analysis (see [analysis_file]) or an example (see
+#' [demo_analyses()]) is loaded from the panel under the data file; it needs no
+#' type and no analyte. Set in `analysis`, it is restored by every module, each its own
+#' settings; a run already loaded is replaced after a confirmation. The sub-tab
+#' of the comments is shown while an imported analysis is loaded and holds the
+#' same text as that of the Report step (see [comments_ui()]). A new data file
+#' ends the imported analysis (`analysis` becomes `NULL`).
+#'
+#' @param analysis [shiny::reactiveVal()] with the imported analysis, shared
+#'   by the modules; `NULL` for none.
+#'
 #' @return `mod_import_server()` returns a list of reactives: `data` (the
 #'   validated data), `file` (the uploaded file), `analyte` (the analyte,
-#'   trimmed; `""` when not given) and `sheets` (the imported table and the
+#'   trimmed; `""` when not given), `sheets` (the imported table and the
 #'   problems found in the file, for the workbook of all tables, see
-#'   [table_sheet()]).
+#'   [table_sheet()]) and `state` (the source file, the data and the analyte
+#'   for the analysis file; `NULL` without data).
 #' @name mod_import
 #' @keywords internal
 NULL
@@ -45,7 +58,10 @@ mod_import_ui <- function(id, lang, criteria_id = 'criteria') {
                              mod_import_table_ui(id, lang)),
             # Shown for the custom type only (by the server)
             bslib::nav_panel(tr('crit.title', lang), value = 'criteria', icon = shiny::icon('sliders'),
-                             mod_criteria_edit_ui(criteria_id, lang))
+                             mod_criteria_edit_ui(criteria_id, lang)),
+            # Shown for an imported analysis only (by the server)
+            bslib::nav_panel(tr('analysis.comments', lang), value = 'comments', icon = shiny::icon('comment'),
+                             comments_ui(ns('comments'), lang))
         )
     )
 }
@@ -70,7 +86,16 @@ mod_import_input_ui <- function(id, lang, criteria_id = 'criteria') {
         ),
         shiny::conditionalPanel(sprintf('!(%s)', chosen), shiny::helpText(tr('import.type_first', lang))),
         shiny::conditionalPanel(sprintf('(%s) && !(%s)', chosen, named),
-                                shiny::helpText(tr('import.analyte_first', lang)))
+                                shiny::helpText(tr('import.analyte_first', lang))),
+        sidebar_group(
+            with_tooltip(tr('analysis.group', lang), tr('analysis.import_help', lang)), 'box-open',
+            # The button of the file input alone: the name of the file is shown with the data
+            shiny::div(class = 'analysis-upload',
+                       shiny::fileInput(ns('analysis_file'), NULL, accept = '.json', width = '100%',
+                                        buttonLabel = shiny::tagList(shiny::icon('folder-open'),
+                                                                     tr('analysis.import', lang)))),
+            demo_menu_ui(ns, lang)
+        )
     )
 }
 
@@ -81,6 +106,7 @@ mod_import_table_ui <- function(id, lang = 'en') {
         class = 'step-view',
         shiny::uiOutput(ns('empty')),
         shiny::uiOutput(ns('summary')),
+        shiny::uiOutput(ns('differences')),
         shiny::uiOutput(ns('problems')),
         shiny::uiOutput(ns('plate_fill_ui')),
         shiny::uiOutput(ns('plate')),
@@ -90,7 +116,8 @@ mod_import_table_ui <- function(id, lang = 'en') {
 }
 
 #' @rdname mod_import
-mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = NULL) {
+mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = NULL,
+                              analysis = shiny::reactiveVal(NULL)) {
     shiny::moduleServer(id, function(input, output, session) {
         ns <- session$ns
         t <- function(key) tr(key, lang)
@@ -98,21 +125,93 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
         analyte <- shiny::reactive(clean_analyte(input$analyte))
 
         # No type of analysis, no data: the file is kept for when a type is chosen again
-        chosen <- shiny::reactive(is.null(type) || !identical(type(), 'none'))
+        # A value of its own, so that another type does not load the data again (and reset the curve)
+        chosen <- shiny::reactiveVal(is.null(type))
 
-        # The editor of the custom criteria opens when the type is chosen
+        # The editor of the custom criteria opens when the type is chosen (not when it comes with an analysis)
+        typed <- NULL
         if (!is.null(type)) {
             shiny::observeEvent(type(), {
+                chosen(!identical(type(), 'none'))
+                saved <- analysis()
+                restored <- !is.null(saved) && !identical(typed, saved$id) && identical(type(), saved$type)
+                if (restored) typed <<- saved$id
                 if (identical(type(), 'custom')) {
-                    bslib::nav_show('tabs', 'criteria', select = TRUE)
+                    bslib::nav_show('tabs', 'criteria', select = !restored)
                 } else {
-                    bslib::nav_select('tabs', 'data')
+                    if (identical(input$tabs, 'criteria')) bslib::nav_select('tabs', 'data')
                     bslib::nav_hide('tabs', 'criteria')
                 }
             })
         }
 
+        # Import of an analysis ------------------------------------------------
+        # A run loaded is replaced after a confirmation; a file that cannot be read changes nothing
+        waiting <- NULL
+        imports <- 0
+        open_analysis <- function(path, name) {
+            saved <- tryCatch(read_analysis(path, lang), error = identity)
+            if (inherits(saved, 'error')) {
+                # An error that is not one of the checks: the file has another structure
+                text <- if (inherits(saved, 'lin_error')) condition_text(saved, lang) else t('analysis.error_format')
+                return(shiny::showModal(shiny::modalDialog(
+                    title = t('analysis.error_title'),
+                    text,
+                    footer = shiny::modalButton(t('export.ok')), easyClose = TRUE
+                )))
+            }
+            saved$file <- name
+            if (is.null(analysis()) && is.null(input$file)) return(restore(saved))
+            waiting <<- saved
+            shiny::showModal(shiny::modalDialog(
+                title = t('analysis.replace_title'),
+                t('analysis.replace'),
+                footer = shiny::tagList(shiny::modalButton(t('curve.cancel')),
+                                        shiny::actionButton(ns('replace'), t('analysis.replace_confirm'),
+                                                            class = 'btn-primary'))
+            ))
+        }
+        restore <- function(saved) {
+            # The same file loaded again is restored again
+            imports <<- imports + 1
+            saved$id <- imports
+            saved$differences <- analysis_differences(saved)
+            analysis(saved)
+            shiny::updateTextInput(session, 'analyte', value = saved$analyte)
+            session$sendCustomMessage('linapp-clear-file', ns('file'))
+        }
+        shiny::observeEvent(input$replace, {
+            shiny::removeModal()
+            shiny::req(waiting)
+            saved <- waiting
+            waiting <<- NULL
+            restore(saved)
+        })
+        shiny::observeEvent(input$analysis_file, open_analysis(input$analysis_file$datapath, input$analysis_file$name))
+        lapply(demo_analyses(lang), function(demo) {
+            shiny::observeEvent(input[[paste0('demo_', demo$id)]], open_analysis(demo$path, demo$title))
+        })
+        # A new data file is a new analysis
+        shiny::observeEvent(input$file, analysis(NULL))
+        shiny::observeEvent(analysis(), {
+            saved <- analysis()
+            if (is.null(saved)) {
+                if (identical(input$tabs, 'comments')) bslib::nav_select('tabs', 'data')
+                return(bslib::nav_hide('tabs', 'comments'))
+            }
+            shiny::updateTextAreaInput(session, 'comments', value = saved$report$comments)
+            # The data stay in view: the sub-tab of the comments only appears
+            bslib::nav_show('tabs', 'comments')
+            bslib::nav_select('tabs', 'data')
+        }, ignoreNULL = FALSE)
+
+        loaded <- shiny::reactive(!is.null(analysis()) || !is.null(input$file))
         imported <- shiny::reactive({
+            saved <- analysis()
+            if (!is.null(saved)) {
+                shiny::req(chosen())
+                return(list(data = saved$data, problems = attr(saved$data, 'problems'), error = NULL))
+            }
             file <- input$file
             shiny::req(file, chosen())
             tryCatch({
@@ -146,7 +245,7 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
                                   shiny::icon('flask', class = 'fa-2x'),
                                   shiny::p(t('data.no_type'))))
             }
-            if (!is.null(input$file)) return(NULL)
+            if (loaded()) return(NULL)
             if (!nzchar(analyte())) {
                 return(shiny::div(class = 'empty-state',
                                   shiny::icon('vial', class = 'fa-2x'),
@@ -160,9 +259,24 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
         output$summary <- shiny::renderUI({
             d <- data()
             shiny::tagList(
-                shiny::p(class = 'text-muted', shiny::icon('file'), ' ', input$file$name),
+                shiny::p(class = 'text-muted', shiny::icon('file'), ' ', source_name()),
                 data_summary_ui(data_counts(d), 'well' %in% names(d), lang)
             )
+        })
+        # Of an imported analysis: its file and the data file it was made from
+        source_name <- function() {
+            saved <- analysis()
+            if (is.null(saved)) return(input$file$name)
+            text <- tr('analysis.from_file', lang, file = saved$file)
+            if (nzchar(saved$source$name)) paste0(text, ' · ', t('analysis.source'), saved$source$name) else text
+        }
+        # This version calculates otherwise than the one that saved the analysis
+        output$differences <- shiny::renderUI({
+            saved <- analysis()
+            if (length(saved$differences) == 0) return(NULL)
+            shiny::div(class = 'alert alert-warning',
+                       shiny::strong(tr('analysis.differences', lang, version = saved$app_version)),
+                       shiny::tags$ul(lapply(message_text(saved$differences, lang), shiny::tags$li)))
         })
 
         output$problems <- shiny::renderUI({
@@ -227,8 +341,65 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
             list(table_sheet(t('data.imported'), safe(shown())), table_sheet(t('import.problems'), safe(problems())))
         })
 
-        list(data = data, file = shiny::reactive(input$file), analyte = analyte, sheets = sheets)
+        # The name and the sum of the file are those of the data file, also for an analysis saved again
+        state <- shiny::reactive({
+            d <- tryCatch(valid(), error = function(e) NULL)
+            if (is.null(d)) return(NULL)
+            saved <- analysis()
+            source <- if (!is.null(saved)) {
+                saved$source
+            } else {
+                list(name = or(input$file$name, ''), md5 = unname(tools::md5sum(input$file$datapath)))
+            }
+            list(source = source, data = d, analyte = analyte())
+        })
+
+        list(data = data, file = shiny::reactive(input$file), analyte = analyte, sheets = sheets, state = state)
     })
+}
+
+
+#' Menu of the Example Analyses
+#'
+#' @param ns Namespace function of the import module.
+#' @param lang Language code.
+#'
+#' @return A drop-down button with an entry per example (see
+#'   [demo_analyses()]), each an action link `demo_<id>`; `NULL` without
+#'   examples.
+#' @keywords internal
+demo_menu_ui <- function(ns, lang) {
+    demos <- demo_analyses(lang)
+    if (length(demos) == 0) return(NULL)
+    shiny::div(
+        class = 'dropdown demo-menu',
+        shiny::tags$button(type = 'button', class = 'btn btn-outline-primary w-100 dropdown-toggle',
+                           `data-bs-toggle` = 'dropdown', `aria-expanded` = 'false',
+                           shiny::icon('flask-vial'), ' ', tr('analysis.demo', lang)),
+        shiny::tags$ul(class = 'dropdown-menu w-100', lapply(demos, function(d) {
+            shiny::tags$li(shiny::actionLink(ns(paste0('demo_', d$id)), d$title, class = 'dropdown-item'))
+        }))
+    )
+}
+
+
+#' Field of the Technical Comments
+#'
+#' The comments have a sub-tab on the Report step and, for an imported
+#' analysis, on the Data import step. Both fields show the same text: what is
+#' typed in one is copied to the other in the browser (see `analysis-file.js`).
+#'
+#' @param id Namespaced id of the input.
+#' @param lang Language code.
+#' @param ... Elements under the field.
+#'
+#' @return A shiny tag.
+#' @keywords internal
+comments_ui <- function(id, lang, ...) {
+    field <- shiny::textAreaInput(id, NULL, rows = 18, width = '100%', resize = 'vertical',
+                                  placeholder = tr('analysis.comments_placeholder', lang))
+    shiny::div(class = 'step-view comments-sync',
+               shiny::p(class = 'text-muted', tr('analysis.comments_help', lang)), field, ...)
 }
 
 

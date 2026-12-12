@@ -4,9 +4,12 @@
 #'
 #' @param id Module id.
 #' @param lang Language code.
+#' @param analysis Reactive with the imported analysis (see [analysis_file]),
+#'   `NULL` for none: its rounding is restored.
 #'
 #' @return `mod_rounding_server()` returns a reactive list with `fun`
-#'   (rounding function) and `par` (its parameter).
+#'   (rounding function), `par` (its parameter) and `name` (`"signif"` or
+#'   `"round"`).
 #' @name mod_rounding
 #' @keywords internal
 NULL
@@ -26,19 +29,29 @@ mod_rounding_ui <- function(id, lang) {
 }
 
 #' @rdname mod_rounding
-mod_rounding_server <- function(id) {
+mod_rounding_server <- function(id, analysis = shiny::reactive(NULL)) {
     shiny::moduleServer(id, function(input, output, session) {
+        # The digits of an imported analysis, kept from the default that follows the change of the function
+        restored <- NULL
+        shiny::observeEvent(analysis(), {
+            r <- analysis()$rounding
+            if (!identical(r$fun, input$fun)) restored <<- r$par
+            shiny::updateRadioButtons(session, 'fun', selected = r$fun)
+            shiny::updateNumericInput(session, 'par', value = r$par, min = if (r$fun == 'round') -7 else 1, max = 7)
+        })
         shiny::observeEvent(input$fun, ignoreInit = TRUE, {
+            par <- restored
+            restored <<- NULL
             if (input$fun == 'round') {
-                shiny::updateNumericInput(session, 'par', value = 2, min = -7, max = 7)
+                shiny::updateNumericInput(session, 'par', value = or(par, 2), min = -7, max = 7)
             } else {
-                shiny::updateNumericInput(session, 'par', value = 3, min = 1, max = 7)
+                shiny::updateNumericInput(session, 'par', value = or(par, 3), min = 1, max = 7)
             }
         })
 
         shiny::reactive({
             shiny::req(input$fun, input$par)
-            list(fun = switch(input$fun, 'round' = round, signif), par = input$par)
+            list(fun = switch(input$fun, 'round' = round, signif), par = input$par, name = input$fun)
         })
     })
 }

@@ -1,0 +1,118 @@
+{
+  "format": "LinearityApp analysis",
+  "format_version": 1,
+  "app_version": "0.5.0",
+  "saved": "2026-12-12T10:00:11+0000",
+  "source": {
+    "name": "",
+    "md5": ""
+  },
+  "analyte": "IL-6",
+  "type": "ich_m10",
+  "criteria": null,
+  "background": {
+    "mode": "subtract",
+    "roles": ["blank"],
+    "exclusions": [
+      {
+        "well": "D3",
+        "reason": "bubble"
+      }
+    ]
+  },
+  "curve": {
+    "model": "4PL",
+    "weights": "1/y2",
+    "at_blank": "exclude",
+    "use_interval": false,
+    "interval_from": null,
+    "interval_to": null,
+    "xtitle": null,
+    "units": ", pg/ml",
+    "ytitle": null,
+    "exclusions": [
+      {
+        "well": "C2",
+        "reason": "outlier"
+      }
+    ]
+  },
+  "options": {
+    "explore": false,
+    "above": false,
+    "below": false,
+    "nondetects": false,
+    "nd_method": "fixed",
+    "fixed_value": 0,
+    "lod_source": "blank",
+    "lod_value": null,
+    "lod_divisor": "lod_sqrt2"
+  },
+  "rounding": {
+    "fun": "signif",
+    "par": 3
+  },
+  "view": {
+    "by": "column",
+    "results_hidden": [],
+    "summary_hidden": []
+  },
+  "report": {
+    "date": "2026-12-12",
+    "title": "Demonstration: IL-6 ELISA on a 96-well plate (synthetic data)",
+    "operator": "Demo",
+    "plate": "DEMO-01",
+    "type": "short",
+    "comments": "TECHNICAL EXAMPLE: synthetic data, only to demonstrate what the app can do. Not a real experiment.\n\nPlate: standards in columns 1-2, blanks and zero calibrators in column 3, samples in columns 4-9, quality controls in columns 10-12. The groups go down the plate, the dilutions (1:2, 1:10) go across it.\n\nDeviations built in, one of each kind (Control 1 and Treated 1 have none):\n- S3, well C2: outlier, excluded. S8: the replicates disagree, the level is rejected.\n- Blank, well D3: elevated OD, excluded. QC-H, well F12: outside the limits, the QC rule is still met.\n- Control 2, 1:10: no OD in one well. Control 3, 1:2: high CV of the replicates.\n- Control 4: below the range at 1:2, signal at the blank at 1:10, so no result.\n- Treated 2: the dilutions disagree. Treated 3, 1:2: above the range.\n- Treated 4, 1:2: OD above the plateau of the curve, no solution.",
+    "comments_in_report": true
+  },
+  "problems": [],
+  "data": [
+    {
+      "column": "well",
+      "type": "text",
+      "values": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12", "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", "B11", "B12", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11", "C12", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E10", "E11", "E12", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9"]
+    },
+    {
+      "column": "type",
+      "type": "text",
+      "values": ["standard", "standard", "blank", "sample", "sample", "sample", "sample", "sample", "sample", "QC", "QC", "QC", "standard", "standard", "blank", "sample", "sample", "sample", "sample", "sample", "sample", "QC", "QC", "QC", "standard", "standard", "blank", "sample", "sample", "sample", "sample", "sample", "sample", "QC", "QC", "QC", "standard", "standard", "blank", "sample", "sample", "sample", "sample", "sample", "sample", "QC", "QC", "QC", "standard", "standard", "zero", "sample", "sample", "sample", "sample", "sample", "sample", "QC", "QC", "QC", "standard", "standard", "zero", "sample", "sample", "sample", "sample", "sample", "sample", "QC", "QC", "QC", "standard", "standard", "zero", "sample", "sample", "sample", "sample", "sample", "sample", "standard", "standard", "zero", "sample", "sample", "sample", "sample", "sample", "sample"]
+    },
+    {
+      "column": "id",
+      "type": "text",
+      "values": ["S1", "S1", "B", "X1", "X1", "X1", "X9", "X9", "X9", "QC-L", "QC-L", "QC-L", "S2", "S2", "B", "X2", "X2", "X2", "X10", "X10", "X10", "QC-L", "QC-L", "QC-L", "S3", "S3", "B", "X3", "X3", "X3", "X11", "X11", "X11", "QC-M", "QC-M", "QC-M", "S4", "S4", "B", "X4", "X4", "X4", "X12", "X12", "X12", "QC-M", "QC-M", "QC-M", "S5", "S5", "Z", "X5", "X5", "X5", "X13", "X13", "X13", "QC-H", "QC-H", "QC-H", "S6", "S6", "Z", "X6", "X6", "X6", "X14", "X14", "X14", "QC-H", "QC-H", "QC-H", "S7", "S7", "Z", "X7", "X7", "X7", "X15", "X15", "X15", "S8", "S8", "Z", "X8", "X8", "X8", "X16", "X16", "X16"]
+    },
+    {
+      "column": "sample.name",
+      "type": "text",
+      "values": [null, null, null, "Control 1", "Control 1", "Control 1", "Control 1", "Control 1", "Control 1", null, null, null, null, null, null, "Control 2", "Control 2", "Control 2", "Control 2", "Control 2", "Control 2", null, null, null, null, null, null, "Control 3", "Control 3", "Control 3", "Control 3", "Control 3", "Control 3", null, null, null, null, null, null, "Control 4", "Control 4", "Control 4", "Control 4", "Control 4", "Control 4", null, null, null, null, null, null, "Treated 1", "Treated 1", "Treated 1", "Treated 1", "Treated 1", "Treated 1", null, null, null, null, null, null, "Treated 2", "Treated 2", "Treated 2", "Treated 2", "Treated 2", "Treated 2", null, null, null, null, null, null, "Treated 3", "Treated 3", "Treated 3", "Treated 3", "Treated 3", "Treated 3", null, null, null, "Treated 4", "Treated 4", "Treated 4", "Treated 4", "Treated 4", "Treated 4"]
+    },
+    {
+      "column": "dilution",
+      "type": "number",
+      "values": [null, null, null, 2, 2, 2, 10, 10, 10, 1, 1, 1, null, null, null, 2, 2, 2, 10, 10, 10, 1, 1, 1, null, null, null, 2, 2, 2, 10, 10, 10, 1, 1, 1, null, null, null, 2, 2, 2, 10, 10, 10, 1, 1, 1, null, null, null, 2, 2, 2, 10, 10, 10, 1, 1, 1, null, null, null, 2, 2, 2, 10, 10, 10, 1, 1, 1, null, null, null, 2, 2, 2, 10, 10, 10, null, null, null, 2, 2, 2, 10, 10, 10]
+    },
+    {
+      "column": "conc",
+      "type": "number",
+      "values": [1000, 1000, null, null, null, null, null, null, null, 30, 30, 30, 500, 500, null, null, null, null, null, null, null, 30, 30, 30, 250, 250, null, null, null, null, null, null, null, 200, 200, 200, 125, 125, null, null, null, null, null, null, null, 200, 200, 200, 62.5, 62.5, null, null, null, null, null, null, null, 600, 600, 600, 31.2, 31.2, null, null, null, null, null, null, null, 600, 600, 600, 15.6, 15.6, null, null, null, null, null, null, null, 7.81, 7.81, null, null, null, null, null, null, null]
+    },
+    {
+      "column": "OD",
+      "type": "number",
+      "values": [3.11, 3.027, 0.054, 1.953, 1.915, 1.905, 0.588, 0.615, 0.597, 0.339, 0.336, 0.323, 2.397, 2.404, 0.051, 1.752, 1.743, 1.704, 0.508, 0.516, null, 0.339, 0.325, 0.324, 1.732, 2.255, 0.049, 2.093, 2.515, 2.066, 0.658, 0.713, 0.687, 1.521, 1.531, 1.582, 1.124, 1.081, 0.092, 0.104, 0.102, 0.101, 0.046, 0.043, 0.045, 1.5, 1.516, 1.464, 0.616, 0.633, 0.05, 2.625, 2.576, 2.521, 1.042, 1.037, 1.076, 2.585, 2.631, 2.575, 0.331, 0.334, 0.049, 1.665, 1.75, 1.706, 0.848, 0.817, 0.852, 2.604, 2.605, 2.886, 0.193, 0.189, 0.05, 3.413, 3.365, 3.461, 2.19, 2.182, 2.194, 0.087, 0.147, 0.05, 4.12, 4.18, 4.09, 2.989, 2.919, 2.987]
+    },
+    {
+      "column": "group",
+      "type": "text",
+      "values": [null, null, null, "Control", "Control", "Control", "Control", "Control", "Control", null, null, null, null, null, null, "Control", "Control", "Control", "Control", "Control", "Control", null, null, null, null, null, null, "Control", "Control", "Control", "Control", "Control", "Control", null, null, null, null, null, null, "Control", "Control", "Control", "Control", "Control", "Control", null, null, null, null, null, null, "Treated", "Treated", "Treated", "Treated", "Treated", "Treated", null, null, null, null, null, null, "Treated", "Treated", "Treated", "Treated", "Treated", "Treated", null, null, null, null, null, null, "Treated", "Treated", "Treated", "Treated", "Treated", "Treated", null, null, null, "Treated", "Treated", "Treated", "Treated", "Treated", "Treated"]
+    }
+  ],
+  "check": {
+    "accepted": true,
+    "range": [15.6, 1000],
+    "coefficients": [-0.000635525370143335, 1.10215883278263, 5.70335253433753, 3.76256425026296],
+    "conc": [611.836985778191, 589.819935370559, 584.158230787972, 589.732740655502, 621.278907410843, 600.207961956942, 503.752441527379, 499.356754116005, 480.69774868961, 498.283956058539, 507.300507308043, null, 700.545966162269, 1072.27158394588, 682.430227885232, 672.289321594505, 739.001654463941, 707.252758467414, null, null, null, null, null, null, 1208.87334259188, 1145.23277173259, 1079.16395665372, 1179.65764884263, 1172.33933464269, 1230.00664012976, 462.645751781769, 502.772649687445, 481.639573200563, 910.508331355331, 870.08209539596, 915.772575119604, null, null, null, 3850.80759318612, 3820.66615713649, 3865.98081855274, null, null, null, 9494.98656786603, 8627.77568165433, 9468.2963774935]
+  }
+}

@@ -1,0 +1,7 @@
+# Examples of the menu "Load an example" of the Data import step (see demo_analyses()). Each is an analysis
+# file of this folder, saved with "Download analysis": id (letters, digits and _), file, title in each language.
+- id: elisa
+  file: demo_elisa.json
+  title:
+    en: "IL-6 ELISA, 96-well plate (synthetic)"
+    ru: "ELISA IL-6, 96-луночный планшет (синтетический)"

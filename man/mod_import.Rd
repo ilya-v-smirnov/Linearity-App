@@ -14,7 +14,13 @@ mod_import_input_ui(id, lang, criteria_id = "criteria")
 
 mod_import_table_ui(id, lang = "en")
 
-mod_import_server(id, lang, by = shiny::reactive("column"), type = NULL)
+mod_import_server(
+  id,
+  lang,
+  by = shiny::reactive("column"),
+  type = NULL,
+  analysis = shiny::reactiveVal(NULL)
+)
 }
 \arguments{
 \item{id}{Module id.}
@@ -33,14 +39,26 @@ the data are passed on without a type.
 The analyte (the substance determined) is required: the file input is
 shown only once it is given. Cleared after the file is loaded, the data are
 kept and the exports are locked until it is given again (see
-\code{\link[=export_lock]{export_lock()}}).}
+\code{\link[=export_lock]{export_lock()}}).
+
+A saved analysis (see \link{analysis_file}) or an example (see
+\code{\link[=demo_analyses]{demo_analyses()}}) is loaded from the panel under the data file; it needs no
+type and no analyte. Set in \code{analysis}, it is restored by every module, each its own
+settings; a run already loaded is replaced after a confirmation. The sub-tab
+of the comments is shown while an imported analysis is loaded and holds the
+same text as that of the Report step (see \code{\link[=comments_ui]{comments_ui()}}). A new data file
+ends the imported analysis (\code{analysis} becomes \code{NULL}).}
+
+\item{analysis}{\code{\link[shiny:reactiveVal]{shiny::reactiveVal()}} with the imported analysis, shared
+by the modules; \code{NULL} for none.}
 }
 \value{
 \code{mod_import_server()} returns a list of reactives: \code{data} (the
 validated data), \code{file} (the uploaded file), \code{analyte} (the analyte,
-trimmed; \code{""} when not given) and \code{sheets} (the imported table and the
+trimmed; \code{""} when not given), \code{sheets} (the imported table and the
 problems found in the file, for the workbook of all tables, see
-\code{\link[=table_sheet]{table_sheet()}}).
+\code{\link[=table_sheet]{table_sheet()}}) and \code{state} (the source file, the data and the analyte
+for the analysis file; \code{NULL} without data).
 }
 \description{
 Step 2 of the analysis: the type of analysis and the file input (sidebar)

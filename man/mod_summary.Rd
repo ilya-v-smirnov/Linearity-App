@@ -8,7 +8,7 @@
 \usage{
 mod_summary_ui(id, lang)
 
-mod_summary_server(id, lang, curve, rounding)
+mod_summary_server(id, lang, curve, rounding, analysis = shiny::reactive(NULL))
 }
 \arguments{
 \item{id}{Module id.}
@@ -18,6 +18,9 @@ mod_summary_server(id, lang, curve, rounding)
 \item{curve}{List of reactives returned by \code{\link[=mod_curve_server]{mod_curve_server()}}.}
 
 \item{rounding}{Reactive from \code{\link[=mod_rounding_server]{mod_rounding_server()}}.}
+
+\item{analysis}{Reactive with the imported analysis (see \link{analysis_file}),
+\code{NULL} for none: its hidden columns are restored.}
 }
 \value{
 \code{mod_summary_server()} returns a list of reactives: \code{table} (the
@@ -26,9 +29,10 @@ table of the technical replicates of the sample result, see
 exported, see \code{\link[=sample_tables]{sample_tables()}}), \code{estimates} (the same tables of the
 exploratory values, \code{NULL} without values beyond the sample result, see
 \code{\link[=assess_estimates]{assess_estimates()}}), \code{assessment} (see \code{\link[=assess_samples]{assess_samples()}}),
-\code{warnings} (translated warnings of the samples) and \code{sheets} (the tables
+\code{warnings} (translated warnings of the samples), \code{sheets} (the tables
 the design allows, with all their columns, for the workbook of all
-tables, see \code{\link[=table_sheet]{table_sheet()}}).
+tables, see \code{\link[=table_sheet]{table_sheet()}}) and \code{state} (the hidden columns, for the
+analysis file, see \code{\link[=collect_analysis]{collect_analysis()}}).
 }
 \description{
 The sidebar holds the additional columns of the data shown in the tables

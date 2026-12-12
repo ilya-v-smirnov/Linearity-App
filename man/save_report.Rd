@@ -37,7 +37,8 @@ save_report(
   curve_stats = NULL,
   criteria = NULL,
   diagnostics = NULL,
-  analyte = NULL
+  analyte = NULL,
+  comments = NULL
 )
 }
 \arguments{
@@ -120,6 +121,9 @@ or \code{NULL} for none.}
 \code{report_run_diagnostics()}); required.}
 
 \item{analyte}{Optional analyte, shown under the title.}
+
+\item{comments}{Optional technical comments, shown at the end of the first
+page; they may have several lines.}
 }
 \value{
 Called for its side effect.

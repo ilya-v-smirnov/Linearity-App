@@ -8,7 +8,7 @@
 \usage{
 mod_quant_options_ui(id, lang, lod_info = NULL)
 
-mod_quant_options_server(id, lang = "en")
+mod_quant_options_server(id, lang = "en", analysis = shiny::reactive(NULL))
 }
 \arguments{
 \item{id}{Module id.}
@@ -17,13 +17,17 @@ mod_quant_options_server(id, lang = "en")
 
 \item{lod_info}{Optional UI shown under the choice of the LOD (its value
 or why it is not used).}
+
+\item{analysis}{Reactive with the imported analysis (see \link{analysis_file}),
+\code{NULL} for none: its options are restored.}
 }
 \value{
 \code{mod_quant_options_server()} returns a reactive list with
 \code{explore}, \code{extrapolate}, \code{lod} (a positive number, \code{"blank"} or
 \code{NULL}; \code{NULL} also for a known LOD that is not a positive number),
 \code{substitution} (\code{"none"} also for a fixed value that is not a number of
-0 or more) and \code{fixed_value}, the arguments of \code{\link[=calculate]{calculate()}}.
+0 or more) and \code{fixed_value}, the arguments of \code{\link[=calculate]{calculate()}}, and
+\code{inputs}, the values of the inputs (see \code{\link[=quant_options]{quant_options()}}).
 }
 \description{
 A switch turns the exploration mode on; its options are shown nested under

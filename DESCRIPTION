@@ -25,6 +25,7 @@ Imports:
     flextable (>= 0.9.0),
     ggplot2 (>= 3.4.0),
     ggsignif (>= 0.6.0),
+    jsonlite,
     minpack.lm (>= 1.2-1),
     officer (>= 0.4.2),
     openxlsx (>= 4.2.5),

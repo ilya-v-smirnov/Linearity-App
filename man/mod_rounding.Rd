@@ -8,16 +8,20 @@
 \usage{
 mod_rounding_ui(id, lang)
 
-mod_rounding_server(id)
+mod_rounding_server(id, analysis = shiny::reactive(NULL))
 }
 \arguments{
 \item{id}{Module id.}
 
 \item{lang}{Language code.}
+
+\item{analysis}{Reactive with the imported analysis (see \link{analysis_file}),
+\code{NULL} for none: its rounding is restored.}
 }
 \value{
 \code{mod_rounding_server()} returns a reactive list with \code{fun}
-(rounding function) and \code{par} (its parameter).
+(rounding function), \code{par} (its parameter) and \code{name} (\code{"signif"} or
+\code{"round"}).
 }
 \description{
 Rounding Module

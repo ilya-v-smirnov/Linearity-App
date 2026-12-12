@@ -1114,3 +1114,30 @@ table.dataTable { --dt-row-stripe: 24, 139, 45; --dt-row-hover: 24, 139, 45; }
 .step-nav-btn {
     min-width: 6.5rem;
 }
+
+/* Analysis file: import on the Data import step, download on the Report step */
+
+.btn.btn-default.btn-analysis, .btn.btn-analysis {
+    --bs-btn-color: #1c2b21;
+    --bs-btn-bg: #ececec;
+    --bs-btn-border-color: #000;
+    --bs-btn-hover-color: #1c2b21;
+    --bs-btn-hover-bg: #dedede;
+    --bs-btn-hover-border-color: #000;
+    --bs-btn-active-color: #1c2b21;
+    --bs-btn-active-bg: #d2d2d2;
+    --bs-btn-active-border-color: #000;
+    --bs-btn-disabled-color: #6b7a70;
+    --bs-btn-disabled-bg: #f4f4f4;
+    --bs-btn-disabled-border-color: #9a9a9a;
+    font-weight: 600;
+}
+
+/* A file input shown as its button alone */
+.analysis-upload .shiny-input-container { margin-bottom: 0.5rem; }
+.analysis-upload .input-group > .form-control, .analysis-upload .progress { display: none; }
+.analysis-upload .input-group-btn, .analysis-upload .btn-file { width: 100%; }
+.analysis-upload .btn-file { border-radius: var(--bs-border-radius) !important; }
+.analysis-upload .btn-file .fa, .analysis-upload .btn-file .fas { margin-right: 0.35rem; }
+
+.demo-menu .dropdown-item { white-space: normal; }

@@ -84,6 +84,8 @@ The background is the arithmetic mean OD of the wells chosen in **Standard curve
 - Choose the **type of analysis** and enter the **analyte** (e.g. `IL-6`): the file can be loaded only once both are given. The analyte is shown in the report and in the names of the exported files; cleared later, the data are kept but nothing is exported until it is given again.
 - Click **"Browse"** and choose the file; the format is recognised automatically.
 - All problems are listed in a table with the well or row where they occur. Errors stop the analysis, warnings do not.
+- **Import analysis** opens an analysis saved on the Report step (see below): the data, the settings, the excluded wells with their reasons, the fields of the report and the comments. The data file is not needed. The sub-tab **Comments** appears and shows the same text as that of the Report step. When this version of the app gives other results than those saved in the file (a difference of more than 0.1 %), a warning says which. A data file loaded afterwards starts a new analysis: the exclusions, the units, the comments and the fields of the report are cleared.
+- **Load an example** opens a complete demonstration run: a synthetic IL-6 ELISA on a 96-well plate with one deviation of each kind, described in its comments. It is no real experiment.
 
 ### 4. Analyze Standard Curve
 - Navigate to the **Standard Curve** tab.
@@ -148,6 +150,8 @@ The run is rejected if the calibration or the QC rule fails; replicate CV, dilut
 ### 7. Generate a Summary Report
 - Navigate to the **Report** tab, enter an **experiment title** and download the report as **Word** or **PDF** (the same content; the PDF is drawn with the fonts installed on the computer).
 - **Download all tables (Excel)** saves every table of the app in one workbook: each on a sheet named as the table in the app, with all its columns (also those hidden on the Results and Result Summary steps). The sheets of the results, the quality controls and the result summary have filters and a frozen header; a table the design plans but without a result says why on its sheet.
+- The sub-tab **Comments** holds technical comments on the run; with **Include the comments in the report** they end the first page of the Word and PDF report.
+- **Download analysis** saves the run as one `.json` file: the imported data and all the settings, exclusions, fields of the report and comments, to go on with it later or to pass it on. It is available as soon as data are loaded, also while the other exports are locked. The template is not a part of it. The operator and the comments are stored as plain text.
 
 The panel of the parameters on the left folds with the button in its corner, so that the tables, plate maps and plots take the whole width; the choice applies to all the steps and is kept in the browser.
 
@@ -163,6 +167,8 @@ Example files are installed with the package (`system.file("extdata", package = 
 | `elisa_smicb_comma.csv` | Sandwich ELISA, soluble MICB in plasma (comma-separated CSV) |
 | `griess.xlsx` | Griess assay, nitrite production by immune cells (Excel) |
 | `invalid/*.xlsx` | Files with typical input errors for testing the validation |
+
+The menu **Load an example** of the app opens the analysis files of `inst/demo` (made by `data-raw/make_demo.R`). To add one, save it there with **Download analysis** and list it in `inst/demo/demos.yml`.
 
 ## CSV Format Options
 - **Comma-separated (,)** uses a dot (.) as a decimal separator.
@@ -200,10 +206,11 @@ Continuous integration (GitHub Actions) runs `R CMD check` on Windows, macOS and
 | `R/aggregate.R`, `R/plots.R` | summary tables, plots |
 | `R/report.R`, `R/report_diagnostics.R`, `R/report_tables.R`, `R/report_word.R` | content of the report, Word report |
 | `R/report_pdf.R`, `R/export_tables.R` | PDF report, workbook of all tables |
+| `R/analysis_file.R` | analysis file: saving and restoring a run, examples of the menu |
 | `R/i18n.R`, `inst/i18n/*.yml` | translations |
 | `R/app_*.R`, `R/mod_*.R` | Shiny application and modules |
 | `R/export_lock.R`, `R/curve_display.R` | export buttons shared by the steps, display helpers of the standard curve step |
-| `inst/extdata`, `data-raw` | example data and the script that creates them |
+| `inst/extdata`, `inst/demo`, `data-raw` | example data, demonstration analyses and the scripts that create them |
 | `tests/testthat` | automated tests |
 
 ### Adding a language

@@ -1,4 +1,5 @@
-# Report step (Shiny module): experiment details, short/detailed report preview and Word/PDF/Excel exports.
+# Report step (Shiny module): experiment details, short/detailed report preview, technical comments, Word/PDF/
+# Excel exports and the analysis file (analysis_file.R).
 # Key: mod_report_ui(), mod_report_server(). Builds blocks with report_blocks() (report.R).
 
 #' Report Step Module
@@ -7,8 +8,17 @@
 #' operator and plate), the type of the report (short or detailed) and the
 #' downloads: the report as Word or PDF (see [write_report()],
 #' [write_report_pdf()]) and all the tables of the app in one workbook (see
-#' [write_tables_xlsx()]); the main area shows a preview of the report built
-#' from the same blocks as the files (see [report_blocks()]).
+#' [write_tables_xlsx()]), and the analysis file, from which the Data import
+#' step restores the run (see [analysis_file]); the main area shows a preview
+#' of the report built from the same blocks as the files (see
+#' [report_blocks()]) and, on a sub-tab of its own, the technical comments.
+#' The comments are saved in the analysis file and, when asked for, end the
+#' first page of the report.
+#'
+#' The analysis file can be downloaded once data are loaded, whatever locks
+#' the other exports: it saves the work, not a result. An imported analysis
+#' fills the fields of the step; a new data file after it clears them, as they
+#' described another run.
 #'
 #' @param id Module id.
 #' @param lang Language code.
@@ -22,6 +32,9 @@
 #'   [analysis_types()]); the criteria of a custom type end the report.
 #' @param sheets List of reactives, each giving the sheets of a step for the
 #'   workbook of all tables (see [table_sheet()]), in the order of the steps.
+#' @param analysis Reactive with the imported analysis, `NULL` for none.
+#' @param state List of functions, each giving the sections of a step for the
+#'   analysis file (see [collect_analysis()]).
 #'
 #' @name mod_report
 #' @keywords internal
@@ -55,13 +68,22 @@ mod_report_ui <- function(id, lang) {
         sidebar_group(
             t('results.export'), 'file-export',
             shiny::uiOutput(ns('download_ui'))
+        ),
+        sidebar_group(
+            with_tooltip(t('analysis.group'), t('analysis.download_help')), 'box-archive',
+            shiny::uiOutput(ns('analysis_ui'))
         )
     )
 
-    main <- bslib::card(
+    main <- bslib::navset_card_underline(
+        id = ns('tabs'),
         full_screen = TRUE,
-        bslib::card_header(t('report.preview')),
-        bslib::card_body(class = 'report-preview', shiny::uiOutput(ns('preview')))
+        bslib::nav_panel(t('report.preview'), value = 'preview', icon = shiny::icon('file-lines'),
+                         shiny::div(class = 'report-preview', shiny::uiOutput(ns('preview')))),
+        bslib::nav_panel(t('analysis.comments'), value = 'comments', icon = shiny::icon('comment'),
+                         comments_ui(ns('comments'), lang,
+                                     shiny::checkboxInput(ns('comments_in_report'), t('analysis.comments_in_report'),
+                                                          value = FALSE, width = '100%')))
     )
 
     bslib::layout_sidebar(sidebar = sidebar, main)
@@ -69,7 +91,8 @@ mod_report_ui <- function(id, lang) {
 
 #' @rdname mod_report
 mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reactive(list(fun = signif, par = 3)),
-                              criteria_type = shiny::reactive('none'), sheets = list()) {
+                              criteria_type = shiny::reactive('none'), sheets = list(),
+                              analysis = shiny::reactive(NULL), state = list()) {
     shiny::moduleServer(id, function(input, output, session) {
         type <- shiny::reactive(if (is.null(input$type)) 'short' else input$type)
         # The date of the experiment; today until the calendar answers or when it is cleared
@@ -78,6 +101,18 @@ mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reacti
             if (length(d) != 1 || is.na(d)) Sys.Date() else as.Date(d)
         })
         text_input <- function(x) if (is.null(x)) '' else x
+
+        # The fields of an imported analysis; empty again when a new data file ends it
+        shiny::observeEvent(analysis(), {
+            saved <- analysis()$report
+            shiny::updateDateInput(session, 'date', value = or(saved$date, Sys.Date()))
+            shiny::updateTextAreaInput(session, 'title', value = or(saved$title, ''))
+            shiny::updateTextInput(session, 'operator', value = or(saved$operator, ''))
+            shiny::updateTextInput(session, 'plate', value = or(saved$plate, ''))
+            shiny::updateTextAreaInput(session, 'comments', value = or(saved$comments, ''))
+            shiny::updateCheckboxInput(session, 'comments_in_report', value = isTRUE(saved$comments_in_report))
+            if (!is.null(saved)) shiny::updateRadioButtons(session, 'type', selected = saved$type)
+        }, ignoreNULL = FALSE, ignoreInit = TRUE)
 
         plot <- shiny::reactive({
             args <- curve$plot_args()
@@ -107,6 +142,7 @@ mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reacti
                           operator = text_input(input$operator),
                           plate = text_input(input$plate),
                           analyte = analyte_of(curve),
+                          comments = if (isTRUE(input$comments_in_report)) text_input(input$comments),
                           method = tr(paste0('model.', curve$model()), lang),
                           scale = tr(scale_key(curve$model()), lang),
                           # The weighting is stated only when the fit is weighted
@@ -175,6 +211,36 @@ mod_report_server <- function(id, lang, curve, summary, rounding = shiny::reacti
                 shiny::req(is.null(curve$export_lock()))
                 shiny::withProgress(message = tr('report.preparing', lang), value = 0.5,
                                     write_report_pdf(blocks(), file, plot()))
+            }
+        )
+        # The run as it is: the data are enough, whether or not a curve can be fitted
+        run <- shiny::reactive({
+            out <- collect_analysis(state)
+            if (is.null(out$data)) return(NULL)
+            out$report <- list(date = as.character(date()), title = text_input(input$title),
+                               operator = text_input(input$operator), plate = text_input(input$plate),
+                               type = type(), comments = text_input(input$comments),
+                               comments_in_report = isTRUE(input$comments_in_report))
+            out
+        })
+        output$analysis_ui <- shiny::renderUI({
+            ready <- !is.null(tryCatch(run(), error = function(e) NULL))
+            button <- if (ready) {
+                shiny::downloadButton(session$ns('download_analysis'), tr('analysis.download', lang),
+                                      icon = shiny::icon('floppy-disk'), class = 'btn-analysis w-100')
+            } else {
+                shiny::tags$button(type = 'button', class = 'btn btn-analysis w-100', disabled = NA,
+                                   shiny::icon('floppy-disk'), ' ', tr('analysis.download', lang))
+            }
+            shiny::div(class = 'd-grid gap-2', button, shiny::helpText(tr('analysis.download_note', lang)))
+        })
+        output$download_analysis <- shiny::downloadHandler(
+            filename = function() export_filename(date(), analyte_of(curve), 'analysis', 'json'),
+            content = function(file) {
+                out <- run()
+                shiny::req(out)
+                out$check <- analysis_check(tryCatch(curve$result(), error = function(e) NULL))
+                write_analysis(out, file, lang)
             }
         )
         # The tables of the steps in their order; the legend of the abbreviations last

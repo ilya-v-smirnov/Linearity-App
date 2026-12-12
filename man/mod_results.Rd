@@ -13,7 +13,8 @@ mod_results_server(
   lang,
   curve,
   by = shiny::reactive("column"),
-  rounding = shiny::reactive(list(fun = signif, par = 3))
+  rounding = shiny::reactive(list(fun = signif, par = 3)),
+  analysis = shiny::reactive(NULL)
 )
 }
 \arguments{
@@ -29,13 +30,17 @@ mod_results_server(
 \item{rounding}{Reactive from \code{\link[=mod_rounding_server]{mod_rounding_server()}}: the rounding of the
 concentrations shown in the table and in the cells of the workbook (see
 \code{\link[=value_formats]{value_formats()}}); the values themselves keep full precision.}
+
+\item{analysis}{Reactive with the imported analysis (see \link{analysis_file}),
+\code{NULL} for none: its hidden columns are restored.}
 }
 \value{
 \code{mod_results_server()} returns a list of reactives: \code{table} (the
 translated result table at full precision with the columns chosen, with
-the short column names, see \code{\link[=column_abbreviations]{column_abbreviations()}}) and \code{sheets} (the
+the short column names, see \code{\link[=column_abbreviations]{column_abbreviations()}}), \code{sheets} (the
 tables with all their columns and the legend, for the workbook of all
-tables, see \code{\link[=table_sheet]{table_sheet()}}).
+tables, see \code{\link[=table_sheet]{table_sheet()}}) and \code{state} (the hidden columns, for the
+analysis file, see \code{\link[=collect_analysis]{collect_analysis()}}).
 }
 \description{
 The sidebar holds the handling of samples outside the quantification range

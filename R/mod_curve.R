@@ -22,6 +22,9 @@
 #'   samples outside the quantification range.
 #' @param analyte Reactive with the analyte given on the Data import step
 #'   (see [mod_import]); `NULL`: not required for the exports.
+#' @param analysis Reactive with the imported analysis (see [analysis_file]),
+#'   `NULL` for none: its settings and exclusions are restored in
+#'   place of the defaults of new data.
 #'
 #' @return `mod_curve_server()` returns a list of reactives: `result`
 #'   (output of [calculate()]), `coef_table`, `notes` (translated warnings
@@ -34,7 +37,8 @@
 #'   (see [compare_models()]) and `effect_tables` (original and refitted
 #'   calibration after exclusions, see [exclusion_effect_tables()]; `NULL`
 #'   without exclusions) and `sheets` (the tables of the step, for the
-#'   workbook of all tables, see [table_sheet()]).
+#'   workbook of all tables, see [table_sheet()]) and `state` (the settings
+#'   and the exclusions, for the analysis file, see [collect_analysis()]).
 #' @name mod_curve
 #' @keywords internal
 NULL
@@ -228,7 +232,8 @@ x_axis_default <- function(analyte, lang = 'en') {
 
 #' @rdname mod_curve
 mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactive(qc_criteria()),
-                             options = shiny::reactive(list()), analyte = NULL) {
+                             options = shiny::reactive(list()), analyte = NULL,
+                             analysis = shiny::reactive(NULL)) {
     shiny::moduleServer(id, function(input, output, session) {
         ns <- session$ns
         t <- function(key, ...) tr(key, lang, ...)
@@ -244,17 +249,19 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
         # Standard levels shown on the plot of the background wells (the view only, not the calculation)
         shown_levels <- shiny::reactiveVal(NULL)
 
-        # New data: forget the exclusions; the units must be chosen again
+        # New data: forget the exclusions; the units must be chosen again. The data of an imported analysis
+        # come with its exclusions, background, units and curve
         shiny::observeEvent(data(), {
-            exclusions(no_exclusions)
-            bg_exclusions(no_exclusions)
-            roles <- default_background(data()$type)
+            saved <- analysis()
+            exclusions(or(saved$curve$exclusions, no_exclusions))
+            bg_exclusions(or(saved$background$exclusions, no_exclusions))
+            roles <- or(saved$background$roles, default_background(data()$type))
             bg_roles(roles)
-            bg_mode(if (length(roles) == 0) 'none' else 'subtract')
+            bg_mode(or(saved$background$mode, if (length(roles) == 0) 'none' else 'subtract'))
             shiny::updateRadioButtons(session, 'bg_mode', selected = bg_mode())
             shiny::updateCheckboxGroupInput(session, 'background', choices = background_choices(data()$type, lang),
                                             selected = roles)
-            shiny::updateSelectInput(session, 'xunits', selected = '')
+            shiny::updateSelectInput(session, 'xunits', selected = or(saved$curve$units, ''))
             # The monotonic interval starts from the range of the standards of the new data
             conc <- data()$conc[data()$type == 'standard']
             conc <- conc[!is.na(conc)]
@@ -270,7 +277,27 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
                 shiny::updateNumericInput(session, 'interval_from', value = min(conc))
                 shiny::updateNumericInput(session, 'interval_to', value = max(conc))
             }
+            if (!is.null(saved)) restore_curve(saved)
         })
+        restore_curve <- function(saved) {
+            s <- saved$curve
+            for (name in c('model', 'at_blank')) shiny::updateRadioButtons(session, name, selected = s[[name]])
+            shiny::updateSelectInput(session, 'weights', selected = s$weights)
+            shiny::updateCheckboxInput(session, 'use_interval', value = s$use_interval)
+            for (name in c('interval_from', 'interval_to')) {
+                if (!is.na(s[[name]])) shiny::updateNumericInput(session, name, value = s[[name]])
+            }
+            shiny::updateTextInput(session, 'xtitle', value = saved_xtitle(saved))
+            shiny::updateTextInput(session, 'ytitle', value = or(s$ytitle, t('curve.ydefault')))
+        }
+        # The titles of the axes of an imported analysis end with it
+        shiny::observeEvent(analysis(), {
+            if (!is.null(analysis())) return()
+            shiny::updateTextInput(session, 'xtitle', value = x_axis_default(analyte_text(), lang))
+            shiny::updateTextInput(session, 'ytitle', value = t('curve.ydefault'))
+        }, ignoreNULL = FALSE, ignoreInit = TRUE)
+        # The default titles are not in the file: they are given in the language of the app
+        saved_xtitle <- function(saved) or(saved$curve$xtitle, x_axis_default(saved$analyte, lang))
         # Unticking all roles subtracts nothing only with "No background subtraction": with
         # subtraction chosen the background is then unavailable
         shiny::observeEvent(input$background, {
@@ -286,10 +313,18 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
         # The default title of the X axis names the analyte; a title edited by the user is kept. All the
         # defaults given are remembered: the input may not yet show the last one while the analyte is typed
         x_defaults <- shiny::reactiveVal(t('curve.xdefault'))
+        titled <- NULL
         shiny::observeEvent(analyte_text(), {
             new <- x_axis_default(analyte_text(), lang)
             current <- shiny::isolate(input$xtitle)
-            if (is.null(current) || current %in% x_defaults()) shiny::updateTextInput(session, 'xtitle', value = new)
+            saved <- analysis()
+            if (!is.null(saved) && !identical(titled, saved$id) && identical(analyte_text(), saved$analyte)) {
+                # The analyte of an imported analysis arrives: its title may not be in the input yet
+                titled <<- saved$id
+                shiny::updateTextInput(session, 'xtitle', value = saved_xtitle(saved))
+            } else if (is.null(current) || current %in% x_defaults()) {
+                shiny::updateTextInput(session, 'xtitle', value = new)
+            }
             x_defaults(unique(c(x_defaults(), new)))
         })
         # The status of the background does not depend on the fit (see background_info below)
@@ -303,16 +338,7 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
 
         settings <- shiny::reactive({
             shiny::req(input$model)
-            quadratic <- poly_degree(input$model) == 2
-            subtract <- !identical(bg_mode(), 'none')
-            list(model = input$model,
-                 background = if (subtract) bg_roles() else character(0),
-                 subtract = subtract,
-                 at_blank = if (is.null(input$at_blank)) 'range' else input$at_blank,
-                 weights = if (is.null(input$weights)) 'none' else input$weights,
-                 interval = if (quadratic && isTRUE(input$use_interval)) {
-                     as.numeric(c(input$interval_from, input$interval_to))
-                 })
+            curve_settings(input, bg_mode(), bg_roles())
         })
 
         result <- shiny::reactive({
@@ -745,7 +771,20 @@ mod_curve_server <- function(id, lang, data, rounding, criteria = shiny::reactiv
                  sheet('effect.section_back_calc', effect$back_calc))
         })
 
+        # For the analysis file; the default titles are left out, so that they follow the language of the app
+        state <- shiny::reactive({
+            number <- function(x) if (is.numeric(x) && length(x) == 1) x else NA_real_
+            title <- function(x, defaults) if (is.null(x) || x %in% defaults) NULL else x
+            list(background = list(mode = bg_mode(), roles = bg_roles(), exclusions = bg_exclusions()),
+                 curve = list(model = input$model, weights = or(input$weights, 'none'),
+                              at_blank = or(input$at_blank, 'range'), use_interval = isTRUE(input$use_interval),
+                              interval_from = number(input$interval_from), interval_to = number(input$interval_to),
+                              xtitle = title(input$xtitle, x_defaults()), units = or(input$xunits, ''),
+                              ytitle = title(input$ytitle, t('curve.ydefault')), exclusions = exclusions()))
+        })
+
         list(result = result,
+             state = state,
              sheets = sheets,
              coef_table = coef_table,
              notes = notes,

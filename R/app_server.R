@@ -13,15 +13,26 @@ app_server <- function(input, output, session, default_lang = 'en') {
     search <- shiny::isolate(session$clientData$url_search)
     lang <- request_lang(list(QUERY_STRING = search), default_lang)
 
-    template <- mod_template_server('template', lang)
+    # The analysis imported on the Data import step (NULL for a data file): every module restores its settings
+    analysis <- shiny::reactiveVal(NULL)
+
+    template <- mod_template_server('template', lang, analysis)
     # The type of analysis sets the acceptance criteria; no data are loaded before it is chosen
-    criteria <- mod_criteria_server('criteria', lang)
-    import <- mod_import_server('import', lang, by = template$by, type = criteria$type)
-    rounding <- mod_rounding_server('rounding')
-    options <- mod_quant_options_server('results-options', lang)
-    curve <- mod_curve_server('curve', lang, import$data, rounding, criteria$criteria, options, import$analyte)
-    summary <- mod_summary_server('summary', lang, curve, rounding)
-    results <- mod_results_server('results', lang, curve, by = template$by, rounding = rounding)
+    criteria <- mod_criteria_server('criteria', lang, analysis)
+    import <- mod_import_server('import', lang, by = template$by, type = criteria$type, analysis = analysis)
+    rounding <- mod_rounding_server('rounding', analysis)
+    options <- mod_quant_options_server('results-options', lang, analysis)
+    curve <- mod_curve_server('curve', lang, import$data, rounding, criteria$criteria, options, import$analyte,
+                              analysis)
+    summary <- mod_summary_server('summary', lang, curve, rounding, analysis)
+    results <- mod_results_server('results', lang, curve, by = template$by, rounding = rounding, analysis = analysis)
+    # The settings of the steps for the analysis file
+    state <- list(import$state, criteria$state, curve$state, results$state, summary$state,
+                  function() {
+                      list(view = list(by = template$by()), options = options()$inputs,
+                           rounding = list(fun = rounding()$name, par = rounding()$par))
+                  })
     mod_report_server('report', lang, curve, summary, rounding, criteria$type,
-                      sheets = list(import$sheets, curve$sheets, results$sheets, summary$sheets))
+                      sheets = list(import$sheets, curve$sheets, results$sheets, summary$sheets),
+                      analysis = analysis, state = state)
 }
