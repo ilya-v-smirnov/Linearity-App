@@ -9,7 +9,7 @@
 
 ## Overview
 
-**Linearity App** is an open-source R package and Shiny app for quantifying analytes from microplate absorbance measurements in assays such as **sandwich ELISA, BCA and Griess**. Edit a 96- or 384-well plate layout and paste readings directly from a plate reader, or import an Excel workbook. The app fits and compares six calibration models, including 4PL and 5PL, and calculates dilution-adjusted concentrations with 95% confidence intervals. It flags wells outside the quantification range and checks calibration acceptance, replicate precision, quality controls and dilution linearity against configurable criteria.
+**Linearity App** is an open-source R package and Shiny app for quantifying analytes from microplate absorbance measurements in assays such as **sandwich ELISA, BCA and Griess**. Edit a 96- or 384-well plate layout and paste readings directly from a plate reader, or import an Excel workbook. The app fits and compares six calibration models, including 4PL and 5PL, and calculates dilution-adjusted concentrations with 95% confidence intervals. It flags wells outside the run-specific quantification range and checks calibration acceptance, replicate precision, quality controls and dilution linearity against configurable criteria.
 
 Export results to Excel, generate Word or PDF reports, or save the data, settings and exclusions as a JSON file to reopen or share the analysis. The interface and reports are available in English and Russian.
 
@@ -44,7 +44,7 @@ After [launching the app](#installation), open **Data import → Load an example
 - Concentrations with 95 % confidence intervals (delta method)
 - Comparison of models (AIC/BIC on the OD scale, R², back-calculated standards, lack-of-fit test)
 - Exclusion of standard points by clicking on the curve, with a mandatory reason
-- Quality assessment of each run (ICH M10 defaults, editable): back-calculated standards, LLOQ/ULOQ from accepted standard levels, replicate CV, QC bias with the 4-6-X rule, dilution linearity, run verdict
+- Quality assessment of each run (ICH M10 defaults, editable): back-calculated standards, quantification range for the current run, replicate CV, QC bias with the 4-6-X rule, dilution linearity, run verdict
 - Provides standard curve and residual plots
 - Flags samples outside the calibration range instead of extrapolating
 - Exports results to Excel and can bundle all analysis tables in one workbook, with a sheet per table and filters on the result sheets
@@ -162,7 +162,7 @@ The background is the arithmetic mean OD of the wells chosen in **Standard curve
 ### 6. Check the Quality of the Run
 The quality assessment is split between two steps:
 
-- **Standard curve → Model parameters** shows the verdict of the run (accepted or rejected, LLOQ – ULOQ, number of accepted standard levels), the model coefficients, the back-calculated standards and the quality of the curve. The acceptance criteria of the standards are in the sidebar of this step.
+- **Standard curve → Model parameters** shows the verdict of the run (accepted or rejected, run-specific quantification range, number of accepted standard levels), the model coefficients, the back-calculated standards and the quality of the curve. The acceptance criteria of the standards are in the sidebar of this step.
 - **Result Summary** assesses the samples. The columns ticked under **Group results by** define the rows of the summary. Only wells with `Inc = Yes` enter the mean, SD, CV, plots and the comparison of dilutions; `In.N` shows the wells within the accepted range out of all wells (`1/2`). The CV is computed within a row and a dilution (flag `High CV`), and a row with several dilutions shows the worst of them; with one usable well the precision is `Not assessable`. The method decides whether such a sample reports the value of that well or withholds the result (**Sample with one usable replicate**). The dilutions of a sample are compared within the rows without the dilution column (flag `Dilution non-linear`). The table of the dilutions lists every sample measured at two or more dilutions with its **Measured dilutions** (range and number) and the number of **Compared dilutions** (those with values), and each dilution below it with the reason when it is not compared: a sample measured at two dilutions without any value (`0` compared) is told apart from a sample measured at a single dilution, which is not listed. The **Table** tab shows the summary with flags, the dilution linearity and the quality controls; the **Infographics** tab shows summary tiles, the concentrations of each group with mean ± SD, the CV of the replicates against the limit, the wells by quantification status, the dilution linearity and the accuracy of the QC. The acceptance criteria of the samples, QC and dilutions are in the sidebar of this step.
 
 | Check | How | Default limit (ICH M10, ligand binding assays) |
@@ -170,11 +170,13 @@ The quality assessment is split between two steps:
 | Standards | bias of the mean back-calculated concentration of each level; CV of the back-calculated concentrations of the replicates | ±20 % (±25 % at the lowest and highest level); CV ≤ 20 % (25 %) |
 | Back-calculation | each level counts its wells: planned, measured, fitted and back-calculated (`Back-calculated wells`, e.g. `1/2`). A fitted well without a concentration (e.g. OD outside the fitted asymptotes) makes the level `Incomplete back-calculation`, which is not accepted; the bias then uses the back-calculated wells and the CV is unavailable. A level planned in replicate that keeps one result (the others excluded or without an OD) is accepted by its bias, marked `single result`. A level planned as a single well is accepted by its bias if **Accept single-well standard levels** is ticked | — |
 | Calibration | number of accepted standard levels | ≥ 75 % and ≥ 6 levels |
-| LLOQ / ULOQ | lowest and highest accepted standard level; samples outside are flagged `< LLOQ` / `> ULOQ` | — |
-| Quality controls | bias of each QC well; rule: ≥ 2/3 of all QC and ≥ 50 % of each level within limits | ±20 % (±25 % near LLOQ/ULOQ) |
-| Samples | mean and SD of the wells used in each row of the summary, CV of the replicates within a dilution; flag `High CV` | CV ≤ 20 % (25 % near LLOQ/ULOQ) |
+| Run-specific quantification range | By default, the lowest and highest accepted calibrator concentrations in the run. The result codes `< LLOQ` and `> ULOQ` refer to these operational bounds. | — |
+| Quality controls | bias of each QC well; rule: ≥ 2/3 of all QC and ≥ 50 % of each level within limits | ±20 % (±25 % near the run-specific range bounds) |
+| Samples | mean and SD of the wells used in each row of the summary, CV of the replicates within a dilution; flag `High CV` | CV ≤ 20 % (25 % near the run-specific range bounds) |
 | Dilution linearity | for samples with used wells at two or more dilutions: deviation of each dilution from the mean and CV between dilutions; flag `Dilution non-linear` | ±20 %, CV ≤ 20 % |
 | Curve | R², residual standard error, lack-of-fit test | warning if R² < 0.99 or lack of fit p < 0.05 |
+
+The app assesses the quantification range from the calibration of a single run. Validation of method-level quantification limits across independent runs is a separate step.
 
 The run is rejected if the calibration or the QC rule fails; replicate CV, dilution linearity and curve quality give warnings. For chromatographic assays use 15 % / 20 %; the quantification range can also be set to all standards used in the fit. From the console, `assess_samples(res$result, res$calibration_range, group_vars = c("sample.name", "dilution"))` assesses the samples with any grouping.
 
