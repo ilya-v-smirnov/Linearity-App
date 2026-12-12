@@ -249,9 +249,6 @@ Continuous integration (GitHub Actions) runs `R CMD check` on Windows, macOS and
 ### Adding a language
 Copy `inst/i18n/en.yml` to `inst/i18n/<code>.yml`, translate the texts (keep the keys and `{placeholders}`) and add the code to `supported_languages()` in `R/i18n.R`. The tests check that all dictionaries have the same keys and placeholders.
 
-## Roadmap
-See [ROADMAP.md](ROADMAP.md).
-
 ## License
 This project is licensed under the MIT License.
 
