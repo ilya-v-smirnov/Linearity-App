@@ -8,10 +8,34 @@
 <!-- badges: end -->
 
 ## Overview
-The **Linearity App** is an R package with a Shiny application that calculates analyte concentrations from laboratory assay data using a standard curve. It supports common assays like **sandwich ELISA, BCA assay, and Griess assay** and processes data from **Excel (.xlsx) and CSV (.csv) files**. The interface and reports are available in **English and Russian**.
+
+**Linearity App** is an open-source R package and Shiny app for quantifying analytes from microplate absorbance measurements in assays such as **sandwich ELISA, BCA and Griess**. Edit a 96- or 384-well plate layout and paste readings directly from a plate reader, or import an Excel workbook. The app fits and compares six calibration models, including 4PL and 5PL, and calculates dilution-adjusted concentrations with 95% confidence intervals. It flags wells outside the quantification range and checks calibration acceptance, replicate precision, quality controls and dilution linearity against configurable criteria.
+
+Export results to Excel, generate Word or PDF reports, or save the data, settings and exclusions as a JSON file to reopen or share the analysis. The interface and reports are available in English and Russian.
+
+After [launching the app](#installation), open **Data import → Load an example** and select **IL-6 ELISA, 96-well plate (synthetic)** to explore a complete analysis.
+
+## Screenshots
+
+**Standard curve.** The synthetic IL-6 ELISA example shows a weighted 4PL fit, the residuals, and the curve before and after excluding a standard well.
+
+![Standard curve and weighted residuals for the synthetic IL-6 ELISA, with the excluded well marked by a red cross](.github/screenshots/standard-curve.png)
+
+<details>
+<summary>Plate editor and result summary</summary>
+
+**Plate editor.** Assign wells on a 96-well plate and edit sample names, dilutions, absorbance readings and other metadata in their own tabs.
+
+![Editable 96-well plate showing standards, samples and tabs for sample metadata and absorbance readings](.github/screenshots/plate-template.png)
+
+**Result summary.** The same synthetic IL-6 ELISA shows quantification status, replicate precision, dilution linearity and quality control outcomes.
+
+![Quality summary with quantification status, replicate CV, dilution linearity and quality control metrics](.github/screenshots/quality-summary.png)
+
+</details>
 
 ## Features
-- Plate format: paste the plate reader grid into an Excel template with the plate layout
+- Editable 96- and 384-well plate layouts with sample names, dates, dilutions and custom metadata. Paste readings in the app or into the Excel template.
 - Simple table format with only two required columns (`type`, `OD`); old files keep working
 - Validation lists every problem in the file with the well or row where it occurs
 - Explicit background correction: reagent blank, zero calibrator and negative control as separate roles; quality controls (QC) with recovery
@@ -23,8 +47,9 @@ The **Linearity App** is an R package with a Shiny application that calculates a
 - Quality assessment of each run (ICH M10 defaults, editable): back-calculated standards, LLOQ/ULOQ from accepted standard levels, replicate CV, QC bias with the 4-6-X rule, dilution linearity, run verdict
 - Provides standard curve and residual plots
 - Flags samples outside the calibration range instead of extrapolating
-- Exports results in Excel or CSV format, and all the tables of the app in one workbook (a sheet per table, filters on the result sheets)
+- Exports results to Excel and can bundle all analysis tables in one workbook, with a sheet per table and filters on the result sheets
 - Generates reports in Word (.docx) and PDF format
+- Saves and reopens complete analyses as JSON, including settings, exclusions and comments
 - English and Russian interface (`?lang=ru` in the URL or the language selector)
 
 ## Installation
