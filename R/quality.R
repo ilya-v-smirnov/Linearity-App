@@ -53,8 +53,8 @@ assess_qc <- function(qc, range, criteria = qc_criteria()) {
 #'   measured and would mislead).
 #'
 #' @return A list with `standards`, `calibration`, `samples`, `sets`,
-#'   `dilution`, `dilution_na` (see [assess_samples()]), `qc`, `curve` (R2, residual SE, lack-of-fit p) , `accepted` (logical),
-#'   `background` (the status) and `reasons` (list of `lin_message`
+#'   `dilution`, `dilution_na` (see [assess_samples()]), `qc`, `curve` (R2,
+#'   residual SE, lack-of-fit p), `accepted` (logical), `background` (the status) and `reasons` (list of `lin_message`
 #'   explaining a rejection or warnings).
 #' @keywords internal
 assess_run <- function(fit, standards, calibration, result, qc, range, lack_of_fit,
@@ -88,6 +88,7 @@ assess_run <- function(fit, standards, calibration, result, qc, range, lack_of_f
     if (identical(background, 'unavailable')) warnings <- list()
 
     list(standards = standards, calibration = calibration, samples = samples, sets = sample_assessment$sets,
-         dilution = dilution, dilution_na = sample_assessment$dilution_na, qc = qc_assessment, curve = curve, accepted = accepted, background = background, reasons = reasons,
+         dilution = dilution, dilution_na = sample_assessment$dilution_na, qc = qc_assessment, curve = curve,
+         accepted = accepted, background = background, reasons = reasons,
          warnings = warnings, criteria = criteria)
 }

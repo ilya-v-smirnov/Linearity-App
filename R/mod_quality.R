@@ -243,7 +243,8 @@ quality_tables <- function(quality, lang = 'en', highlight = FALSE, rounding = N
             key <- row_keys(d, key_cols)
             first <- !duplicated(key)
             per_sample <- function(f) {
-                vapply(unique(key), function(k) f(d[key == k, , drop = FALSE]), FUN.VALUE = f(d[1, ]), USE.NAMES = FALSE)
+                vapply(unique(key), function(k) f(d[key == k, , drop = FALSE]), FUN.VALUE = f(d[1, ]),
+                       USE.NAMES = FALSE)
             }
             dev_failed <- per_sample(function(x) any(exceeds_limit(x$deviation, criteria$dilution_bias)))
             cv_failed <- exceeds_limit(d$cv[first], criteria$dilution_cv)
@@ -335,7 +336,7 @@ dilution_range <- function(dilution) {
     x <- sort(unique(dilution[!is.na(dilution)]))
     if (length(x) == 0) return('')
     if (length(x) == 1) return(as.character(x))
-    sprintf('%s–%s (%d)', as.character(x[1]), as.character(x[length(x)]), length(x))
+    sprintf('%s\u2013%s (%d)', as.character(x[1]), as.character(x[length(x)]), length(x))
 }
 
 
@@ -357,7 +358,8 @@ no_value_text <- function(flags, estimates = FALSE, lang = 'en') {
     vapply(as.character(flags), function(f) {
         codes <- if (is.na(f)) character(0) else strsplit(f, '; ', fixed = TRUE)[[1]]
         codes <- unique(codes[!codes %in% set_level])
-        if (length(codes) == 0) label else paste0(label, ' (', translate_flags(paste(codes, collapse = '; '), lang), ')')
+        if (length(codes) == 0) return(label)
+        paste0(label, ' (', translate_flags(paste(codes, collapse = '; '), lang), ')')
     }, '', USE.NAMES = FALSE)
 }
 
@@ -601,7 +603,8 @@ mod_criteria_type_ui <- function(id, lang) {
     types <- analysis_types()
     sidebar_group(
         with_tooltip(t('crit.type'), t('crit.type_help')), 'flask',
-        shiny::radioButtons(ns('type'), NULL, choices = stats::setNames(types, vapply(paste0('crit.preset_', types), t, '')),
+        shiny::radioButtons(ns('type'), NULL,
+                            choices = stats::setNames(types, vapply(paste0('crit.preset_', types), t, '')),
                             selected = 'none', width = '100%')
     )
 }

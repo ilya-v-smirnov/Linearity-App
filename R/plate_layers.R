@@ -295,7 +295,7 @@ layer_context <- function(rows, layout, others) {
     out <- lapply(others, function(grid) {
         vapply(index, function(i) {
             x <- unique(grid[i])
-            if (all(is.na(x))) '' else paste(ifelse(is.na(x), '–', x), collapse = ' / ')
+            if (all(is.na(x))) '' else paste(ifelse(is.na(x), '\u2013', x), collapse = ' / ')
         }, '')
     })
     as.data.frame(out, optional = TRUE)

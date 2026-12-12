@@ -91,6 +91,25 @@ test_that('the PDF layout keeps headings with what follows and splits tables by 
     expect_length(LinearityApp:::pdf_layout(list(piece(1), list(kind = 'break'), piece(1)), 9), 2)
 })
 
+test_that('the PDF is written by Quartz when Cairo cannot be loaded, and an error tells when there is neither', {
+    # cairo_pdf() on macOS without XQuartz: a warning and no device
+    no_cairo <- function(...) warning('failed to load cairo DLL')
+    file <- tempfile(fileext = '.pdf')
+    used <- NULL
+    quartz <- function(type, file, width, height, family) {
+        used <<- c(type, family)
+        grDevices::pdf(file, width = width, height = height)
+    }
+    open <- length(grDevices::dev.list())
+    expect_no_warning(LinearityApp:::open_pdf_device(file, 8, 11, 'Arial', cairo = no_cairo, quartz = quartz))
+    expect_length(grDevices::dev.list(), open + 1)
+    grDevices::dev.off()
+    expect_equal(used, c('pdf', 'Arial'))
+    expect_error(LinearityApp:::open_pdf_device(file, 8, 11, 'Arial', cairo = no_cairo, quartz = NULL),
+                 'no PDF device', class = 'lin_error')
+    expect_length(grDevices::dev.list(), open)
+})
+
 test_that('the PDF report is written from the blocks of the report, a long table over several pages', {
     r <- calculate(load_sample('griess'), 'LRM')
     long <- data.frame(Sample = paste('Sample', seq_len(120)), C = seq_len(120) / 7, Accepted = '✓')

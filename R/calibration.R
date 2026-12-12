@@ -426,11 +426,12 @@ calculate <- function(data, model = 'LRM', linear = FALSE, weights = 'none', exc
         if ('conc.est' %in% names(sample_data) && any(missing & !is.na(sample_data$conc.est))) {
             valued <- missing & !is.na(sample_data$conc.est)
             none <- missing & is.na(sample_data$conc.est)
-            estimates <- lin_message('note.not_quantified_est', values = source_counts(sample_data$value.source[valued]),
-                                     rest = if (any(none)) {
-                                         lin_message('note.not_quantified_rest',
-                                                     details = flag_counts(sample_data$flag[none]))
-                                     } else '')
+            rest <- ''
+            if (any(none)) {
+                rest <- lin_message('note.not_quantified_rest', details = flag_counts(sample_data$flag[none]))
+            }
+            estimates <- lin_message('note.not_quantified_est', rest = rest,
+                                     values = source_counts(sample_data$value.source[valued]))
         }
         notes <- c(notes, list(lin_message('note.not_quantified',
                                            n = sum(missing), total = nrow(sample_data),

@@ -297,7 +297,7 @@ mod_import_server <- function(id, lang, by = shiny::reactive('column'), type = N
             if (is.null(saved) && !is.null(plate())) return(tr('import.filled', lang, time = plate()$time))
             if (is.null(saved)) return(input$file$name)
             text <- tr('analysis.from_file', lang, file = saved$file)
-            if (nzchar(saved$source$name)) paste0(text, ' · ', t('analysis.source'), saved$source$name) else text
+            if (nzchar(saved$source$name)) paste0(text, ' \u00b7 ', t('analysis.source'), saved$source$name) else text
         }
         # This version calculates otherwise than the one that saved the analysis
         output$differences <- shiny::renderUI({

@@ -37,8 +37,12 @@ cached_ui <- function(default_lang = 'en') {
     cache <- new.env(parent = emptyenv())
     function(request) {
         lang <- request_lang(request, default_lang)
-        if (is.null(cache[[lang]])) cache[[lang]] <- app_ui(request, default_lang = default_lang)
-        cache[[lang]]
+        page <- cache[[lang]]
+        if (is.null(page)) {
+            page <- app_ui(request, default_lang = default_lang)
+            assign(lang, page, envir = cache)
+        }
+        page
     }
 }
 

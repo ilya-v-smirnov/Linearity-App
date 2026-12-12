@@ -11,7 +11,7 @@ report_diagnostic_rows <- function(d, cal, method, weights, units, bg, excluded,
         list(list(label = sub(':[[:space:]]*$', '', label), value = value,
                   status = status, status_text = if (length(status)) t(status)))
     }
-    join <- function(...) paste(Filter(function(x) length(x) > 0L && nzchar(x), list(...)), collapse = ' · ')
+    join <- function(...) paste(Filter(function(x) length(x) > 0L && nzchar(x), list(...)), collapse = ' \u00b7 ')
 
     run <- t(d$run)
     if (d$run == 'failed') run <- join(run, t('review_only'))
@@ -50,7 +50,7 @@ report_diagnostic_rows <- function(d, cal, method, weights, units, bg, excluded,
             join(t('failed'), paste0(levels, ' (', t('minimum', n = counts$n_needed), ')'), reasons)
         } else {
             accepted_range <- if (length(d$range) == 2L && all(is.finite(d$range))) {
-                paste0(paste(signif(d$range, 3), collapse = '–'),
+                paste0(paste(signif(d$range, 3), collapse = '\u2013'),
                        if (length(units) == 1L && !is.na(units) && nzchar(trimws(units))) paste0(' ', trimws(units)))
             }
             join(t('passed'), levels, accepted_range,
@@ -73,7 +73,9 @@ report_diagnostic_rows <- function(d, cal, method, weights, units, bg, excluded,
             labels <- if (length(needed) == nrow(levels)) {
                 sprintf('%s %s/%s (%s)', levels$id, levels$n.pass, levels$n,
                         vapply(needed, function(n) t('minimum', n = n), ''))
-            } else sprintf('%s %s/%s', levels$id, levels$n.pass, levels$n)
+            } else {
+                sprintf('%s %s/%s', levels$id, levels$n.pass, levels$n)
+            }
             if (nrow(q$levels) > 3L) labels <- c(labels, t('more_levels', n = nrow(q$levels) - 3L))
             qc <- join(qc, paste(labels, collapse = '; '))
         }
@@ -146,7 +148,7 @@ report_run_diagnostics <- function(result, profile = 'none', assessment = result
                   level_fraction = q$criteria$qc_level_fraction, fraction = q$criteria$qc_fraction)
          },
          residual_scale = if (!is.null(result$fit)) {
-             if (isTRUE(result$fit$log_scale)) 'log₁₀(OD)' else 'OD'
+             if (isTRUE(result$fit$log_scale)) 'log\u2081\u2080(OD)' else 'OD'
          },
          curve_metrics = if (inherits(result$fit, 'lin_fit')) curve_stat_lines(result, lang, compact = TRUE),
          lof_unavailable = length(result$lack_of_fit$p) != 1L || is.na(result$lack_of_fit$p),

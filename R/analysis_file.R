@@ -494,7 +494,7 @@ analysis_differences <- function(state) {
 #' Example Analyses
 #'
 #' The analyses offered in the menu of the Data import step, listed in
-#' `inst/demo/demos.yml`: a new example needs its file in `inst/demo` and an
+#' `inst/examples/demos.yml`: a new example needs its file in `inst/examples` and an
 #' entry with its `id`, `file` and `title` in each language.
 #'
 #' @param lang Language code.
@@ -502,10 +502,10 @@ analysis_differences <- function(state) {
 #' @return A list, each element with `id`, `path` and `title`.
 #' @keywords internal
 demo_analyses <- function(lang = 'en') {
-    list_file <- system.file('demo', 'demos.yml', package = 'LinearityApp')
+    list_file <- system.file('examples', 'demos.yml', package = 'LinearityApp')
     if (!nzchar(list_file)) return(list())
     lapply(yaml::read_yaml(list_file, fileEncoding = 'UTF-8'), function(d) {
-        list(id = d$id, path = system.file('demo', d$file, package = 'LinearityApp'),
+        list(id = d$id, path = system.file('examples', d$file, package = 'LinearityApp'),
              title = or(d$title[[match_lang(lang)]], d$title$en))
     })
 }

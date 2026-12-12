@@ -14,7 +14,7 @@ A list, each element with \code{id}, \code{path} and \code{title}.
 }
 \description{
 The analyses offered in the menu of the Data import step, listed in
-\code{inst/demo/demos.yml}: a new example needs its file in \code{inst/demo} and an
+\code{inst/examples/demos.yml}: a new example needs its file in \code{inst/examples} and an
 entry with its \code{id}, \code{file} and \code{title} in each language.
 }
 \keyword{internal}

@@ -312,7 +312,7 @@ abbreviations_table <- function(columns, lang = 'en') {
 abbreviations_text <- function(columns, lang = 'en') {
     legend <- abbreviations_table(columns, lang)
     if (is.null(legend)) return('')
-    paste0(tr('abbr.title', lang), ': ', paste(legend[[1]], legend[[2]], sep = ' – ', collapse = '; '), '.')
+    paste0(tr('abbr.title', lang), ': ', paste(legend[[1]], legend[[2]], sep = ' \u2013 ', collapse = '; '), '.')
 }
 
 #' @rdname abbreviations
@@ -320,7 +320,7 @@ abbreviations_ui <- function(columns, lang = 'en') {
     legend <- abbreviations_table(columns, lang)
     if (is.null(legend)) return(NULL)
     items <- lapply(seq_len(nrow(legend)), function(i) {
-        shiny::span(class = 'abbr-item', shiny::tags$b(legend[[1]][i]), paste0(' – ', legend[[2]][i]))
+        shiny::span(class = 'abbr-item', shiny::tags$b(legend[[1]][i]), paste0(' \u2013 ', legend[[2]][i]))
     })
     shiny::div(class = 'abbr-legend', shiny::span(class = 'abbr-title', paste0(tr('abbr.title', lang), ':')), items)
 }

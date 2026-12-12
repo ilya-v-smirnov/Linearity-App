@@ -47,7 +47,9 @@ background_lines <- function(bg, lang = 'en', reasons = FALSE) {
     excluded <- bg$wells[bg$wells$excluded & bg$wells$role %in% bg$roles, , drop = FALSE]
     c(list(line('report.bg_type', paste(role_labels(bg$roles, lang), collapse = ' + ')),
            line('report.bg_used', paste0(bg$n, '/', bg$n_roles)),
-           line('report.bg_mean', if (isTRUE(bg$empty)) tr('bg.unavailable', lang) else {
+           line('report.bg_mean', if (isTRUE(bg$empty)) {
+               tr('bg.unavailable', lang)
+           } else {
                paste0(num(bg$mean), ' (\u00b1', num(bg$sd), ')')
            })),
       if (nrow(excluded) > 0) {

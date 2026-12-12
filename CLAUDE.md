@@ -25,7 +25,7 @@ Every file in `R/` starts with a 2–4 line header (purpose, key functions, call
 | 6 Report | `mod_report.R` | `report_blocks()` → Word (`report_word.R`) / PDF (`report_pdf.R`) / Excel (`export_tables.R`) |
 
 Saved analysis (`analysis_file.R`, JSON): `app_server.R` holds the `analysis` reactiveVal (`NULL` for a data
-file), set by `mod_import.R` (Import analysis, examples of `inst/demo/demos.yml`); every module restores its own
+file), set by `mod_import.R` (Import analysis, examples of `inst/examples/demos.yml`); every module restores its own
 inputs from it and returns its part as `state`, collected by `mod_report.R` (Download analysis). **A new input
 that changes the results or the report must be added** to the module's `state`, its restore and to
 `write_analysis()` / `read_analysis()`.
@@ -88,4 +88,4 @@ shiny::runApp('.', port = 4321)             # preview config: .claude/launch.jso
 | `test-app.R` | Shiny modules via `shiny::testServer()` |
 
 Example data: `inst/extdata/` (made by `data-raw/make_examples.R`, `data-raw/make_showcase.R`); demonstration
-analyses: `inst/demo/` (made by `data-raw/make_demo.R`).
+analyses: `inst/examples/` (made by `data-raw/make_demo.R`).

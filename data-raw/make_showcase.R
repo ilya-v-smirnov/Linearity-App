@@ -32,7 +32,9 @@ measure <- function(od) od * (1 + rnorm(length(od), sd = 0.025)) + rnorm(length(
 layout <- matrix(NA_character_, 8, 12, dimnames = list(LETTERS[1:8], 1:12))
 layout[, 1] <- layout[, 2] <- paste0('S', 1:8)
 layout[, 3] <- c('B', 'B', 'B', 'B', 'Z', 'Z', 'NC', 'NC')
-triplet <- function(row, first_col, code) layout[row, first_col + 0:2] <<- code
+triplet <- function(row, first_col, code) {
+    layout[row, first_col + 0:2] <<- code  # nolint: assignment_linter.
+}
 for (r in 1:8) {
     triplet(r, 4, paste0('X', r))        # P01-P08 at dilution 2
     triplet(r, 7, paste0('X', r + 8))    # P01-P08 at dilution 10
@@ -109,7 +111,8 @@ make_showcase <- function(path, clean = FALSE) {
     od[which(layout == 'X18')] <- od_true(if (clean) c(7.85, 7.95, 12.0) else c(15.7, 15.9, 23.0)) +
         background - blank
     od[which(layout == 'QC-H')][3] <- od_true(600 * 1.3)       # QC-H: one well 30 % high
-    od[which(layout == 'X21')] <- od_true(c(880, 1120, 1160))   # P11 at 1:2: one replicate below ULOQ (S1, kept by every exclusion)
+    # P11 at 1:2: one replicate below ULOQ (S1, kept by every exclusion)
+    od[which(layout == 'X21')] <- od_true(c(880, 1120, 1160))
     od <- round(od, 3)
 
     # --- Workbook -----------------------------------------------------------------
@@ -127,13 +130,15 @@ make_showcase <- function(path, clean = FALSE) {
         data.frame(what = c('S1 (1000 pg/mL) near the plateau',
                             'S1-S8: no deviations'),
                    expected = c('Accepted with the 4PL; compare the models in the comparison table',
-                                'All 8 levels accepted without exclusions; LLOQ is S8 (7.8 pg/mL), ULOQ is S1 (1000 pg/mL)'))
+                                paste('All 8 levels accepted without exclusions; LLOQ is S8 (7.8 pg/mL),',
+                                      'ULOQ is S1 (1000 pg/mL)')))
     } else {
         data.frame(what = c('S1 (1000 pg/mL) near the plateau',
                             'S3: second well about 25 % above the first',
                             'S8 (7.8 pg/mL): the replicates disagree'),
                    expected = c('Accepted with the 4PL; compare the models in the comparison table',
-                                'Level S3 fails on CV; exclude the outlier with a click on the curve: S3 is accepted with a single result',
+                                paste('Level S3 fails on CV; exclude the outlier with a click on the curve:',
+                                      'S3 is accepted with a single result'),
                                 'Level rejected for CV; LLOQ moves to S7 (15.6 pg/mL); run still accepted'))
     }
     background_rows <- if (clean) {
@@ -159,13 +164,18 @@ make_showcase <- function(path, clean = FALSE) {
                                 '> ULOQ at 1:2 (not included); result from 1:10',
                                 '< LLOQ at 1:10 (not included); result from 1:2',
                                 if (clean) {
-                                    'No result: < LLOQ at both dilutions; at 1:10 OD <= blank. Exploration mode: extrapolation and substitution below the LOD'
+                                    paste('No result: < LLOQ at both dilutions; at 1:10 OD <= blank.',
+                                          'Exploration mode: extrapolation and substitution below the LOD')
                                 } else {
-                                    'No result. At 1:10 No solution with the 4PL (below the lower asymptote), OD <= blank with the log-log models. Exploration mode: extrapolation and substitution below the LOD'
+                                    paste('No result. At 1:10 No solution with the 4PL (below the lower asymptote),',
+                                          'OD <= blank with the log-log models.',
+                                          'Exploration mode: extrapolation and substitution below the LOD')
                                 },
                                 'No solution at 1:2, > ULOQ at 1:10: no result',
                                 'CV between 20 and 25 % not flagged near LLOQ; < LLOQ at 1:10',
-                                'With the 4PL or 5PL: > ULOQ in 2/3 wells. Result summary, rule for one usable replicate: Report the value gives P11 a result with precision not assessable; Withhold the result gives P11 no result'))
+                                paste('With the 4PL or 5PL: > ULOQ in 2/3 wells. Result summary, rule for one usable',
+                                      'replicate: Report the value gives P11 a result with precision not assessable;',
+                                      'Withhold the result gives P11 no result')))
     )
     openxlsx::addWorksheet(wb, 'Scenarios')
     openxlsx::writeData(wb, 'Scenarios', scenarios,

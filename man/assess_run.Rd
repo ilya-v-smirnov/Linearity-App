@@ -37,8 +37,8 @@ measured and would mislead).}
 }
 \value{
 A list with \code{standards}, \code{calibration}, \code{samples}, \code{sets},
-\code{dilution}, \code{dilution_na} (see \code{\link[=assess_samples]{assess_samples()}}), \code{qc}, \code{curve} (R2, residual SE, lack-of-fit p) , \code{accepted} (logical),
-\code{background} (the status) and \code{reasons} (list of \code{lin_message}
+\code{dilution}, \code{dilution_na} (see \code{\link[=assess_samples]{assess_samples()}}), \code{qc}, \code{curve} (R2,
+residual SE, lack-of-fit p), \code{accepted} (logical), \code{background} (the status) and \code{reasons} (list of \code{lin_message}
 explaining a rejection or warnings).
 }
 \description{

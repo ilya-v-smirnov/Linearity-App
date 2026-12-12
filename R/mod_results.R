@@ -332,7 +332,8 @@ exploration_lines <- function(result, lang = 'en', unit = '', digits = 3) {
            line('report.nondetects', tr(nondetects, lang))),
       if (!is.null(lod_value)) list(line('report.lod', lod_value)),
       if (substituted) {
-          list(line('report.nd_value', tr('report.nd_value_text', lang, method = substitution_labels(s$method, lang)[[1]],
+          list(line('report.nd_value', tr('report.nd_value_text', lang,
+                                          method = substitution_labels(s$method, lang)[[1]],
                                           value = paste0(signif(s$value, digits), unit))))
       })
 }

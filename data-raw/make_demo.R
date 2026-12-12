@@ -1,11 +1,11 @@
 # Creates the demonstration analysis of the menu "Load an example" (Data import step). Run from the package root:
 #   Rscript data-raw/make_demo.R
 #
-# inst/demo/demo_elisa.json: a synthetic sandwich ELISA of IL-6 on a 96-well plate, saved as by "Download
+# inst/examples/demo_elisa.json: a synthetic sandwich ELISA of IL-6 on a 96-well plate, saved as by "Download
 # analysis" (see R/analysis_file.R). The true response is a 4PL curve; every well gets a proportional and an
 # additive measurement error. The plate has one deviation of each kind, listed in the comments of the analysis.
 #
-# The examples of the menu are listed in inst/demo/demos.yml.
+# The examples of the menu are listed in inst/examples/demos.yml.
 
 pkgload::load_all(quiet = TRUE)
 
@@ -111,7 +111,7 @@ state <- list(
 )
 result <- analysis_result(state)
 state$check <- analysis_check(result)
-write_analysis(state, 'inst/demo/demo_elisa.json')
+write_analysis(state, 'inst/examples/demo_elisa.json')
 
 # What the app shows on it
 print(message_text(result$notes))

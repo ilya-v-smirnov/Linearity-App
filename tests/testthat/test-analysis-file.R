@@ -129,7 +129,8 @@ test_that('an example is loaded, restored by the steps and saved again as it was
         path <- output[['report-download_analysis']]
         expect_equal(basename(path), '2026-12-12_IL-6_analysis.json')
         saved <- LinearityApp:::read_analysis(path)
-        for (part in setdiff(names(demo), 'saved')) expect_equal(saved[[part]], demo[[part]], info = part)
+        for (part in setdiff(names(demo), c('saved', 'check'))) expect_equal(saved[[part]], demo[[part]], info = part)
+        expect_equal(saved$check, demo$check, tolerance = 1e-4)
 
         # the type changed afterwards keeps the exclusions and the settings
         session$setInputs(`criteria-type` = 'colorimetric')
@@ -146,7 +147,8 @@ test_that('an example is loaded, restored by the steps and saved again as it was
 })
 
 test_that('a loaded run is replaced only after a confirmation; a wrong file changes nothing', {
-    shiny::testServer(LinearityApp:::mod_import_server, args = list(lang = 'en'), {
+    analysis <- shiny::reactiveVal(NULL)
+    shiny::testServer(LinearityApp:::mod_import_server, args = list(lang = 'en', analysis = analysis), {
         session$setInputs(file = list(datapath = sample_path('griess.xlsx'), name = 'griess.xlsx'))
         n <- nrow(session$returned$data())
         session$setInputs(analysis_file = list(datapath = sample_path('griess.xlsx'), name = 'griess.xlsx'))

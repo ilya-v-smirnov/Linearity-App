@@ -955,7 +955,9 @@ test_that('individual standard points are listed from the highest concentration'
 })
 
 test_that('the equation of each model uses the names of its coefficients', {
-    d <- run_data()
+    # Standards that reach the plateau: the logistic fits converge on every platform
+    conc <- c(1, 2, 4, 8, 16, 32, 64)
+    d <- synthetic_data(function(x) 2.5 + (0.05 - 2.5) / (1 + (x / 9)^1.6)^0.8, conc = conc)
     eq <- function(model, linear = FALSE) {
         as.character(LinearityApp:::model_equation_ui(calculate(d, model, linear = linear)$fit))
     }

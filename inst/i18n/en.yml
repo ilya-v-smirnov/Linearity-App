@@ -883,6 +883,7 @@ error:
   fixed_value: "The substituted value must be a number of 0 or more"
   fit_failed: "The {model} model could not be fitted to the standards"
   fit_not_converged: "The fit of the {model} model to the standards did not converge: the optimiser reached its iteration limit from every starting point. Choose another model or check the standards."
+  pdf_device: "The PDF cannot be written: the graphics system of this computer opened no PDF device. Export the report to Word instead."
   coef_not_estimable: "The coefficients of the {model} model cannot be estimated from these standards: the concentration range is too narrow for its terms to be separated. Choose another model."
   weights_unknown: "Unknown weighting: {weights}"
   criteria: "Invalid acceptance criteria: {names}"

@@ -188,7 +188,8 @@ mod_summary_server <- function(id, lang, curve, rounding, analysis = shiny::reac
         output$columns_fixed <- shiny::renderUI({
             fixed <- extra()$fixed
             if (length(fixed) > 0) {
-                shiny::div(class = 'small text-muted', t('summary.columns_fixed', columns = paste(fixed, collapse = ', ')))
+                shiny::div(class = 'small text-muted',
+                           t('summary.columns_fixed', columns = paste(fixed, collapse = ', ')))
             }
         })
 

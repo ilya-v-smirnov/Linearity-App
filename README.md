@@ -201,7 +201,7 @@ Example files are installed with the package (`system.file("extdata", package = 
 | `griess.xlsx` | Griess assay, nitrite production by immune cells (Excel) |
 | `invalid/*.xlsx` | Files with typical input errors for testing the validation |
 
-The menu **Load an example** of the app opens the analysis files of `inst/demo` (made by `data-raw/make_demo.R`). To add one, save it there with **Download analysis** and list it in `inst/demo/demos.yml`.
+The menu **Load an example** of the app opens the analysis files of `inst/examples` (made by `data-raw/make_demo.R`). To add one, save it there with **Download analysis** and list it in `inst/examples/demos.yml`.
 
 ## CSV Format Options
 - **Comma-separated (,)** uses a dot (.) as a decimal separator.
@@ -221,7 +221,7 @@ lintr::lint_package()         # static code analysis
 
 Run the app from the source tree without installing: `shiny::runApp()` (uses `app.R`).
 
-Continuous integration (GitHub Actions) runs `R CMD check` on Windows, macOS and Linux, measures test coverage (minimum 80 %) and runs `lintr` on every pull request.
+Continuous integration (GitHub Actions) runs `R CMD check` on Windows, macOS and Linux, measures test coverage (minimum 80 %) and runs `lintr` on every pull request, with fixed versions of R and the packages. The current versions are checked weekly (`latest-packages`).
 
 `renv.lock` records package versions for reproducible deployment: `renv::restore()`.
 
@@ -243,7 +243,7 @@ Continuous integration (GitHub Actions) runs `R CMD check` on Windows, macOS and
 | `R/i18n.R`, `inst/i18n/*.yml` | translations |
 | `R/app_*.R`, `R/mod_*.R` | Shiny application and modules |
 | `R/export_lock.R`, `R/curve_display.R` | export buttons shared by the steps, display helpers of the standard curve step |
-| `inst/extdata`, `inst/demo`, `data-raw` | example data, demonstration analyses and the scripts that create them |
+| `inst/extdata`, `inst/examples`, `data-raw` | example data, demonstration analyses and the scripts that create them |
 | `tests/testthat` | automated tests |
 
 ### Adding a language

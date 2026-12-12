@@ -433,6 +433,6 @@ model_acceptance <- function(results) {
 acceptance_text <- function(acceptance, models) {
     if (is.null(acceptance)) return(rep('', length(models)))
     a <- acceptance[match(models, acceptance$model), , drop = FALSE]
-    mark <- c(accepted = '✓', accepted_no_cv = '⚠', rejected = '✗')[a$status]
+    mark <- c(accepted = '\u2713', accepted_no_cv = '\u26a0', rejected = '\u2717')[a$status]
     ifelse(is.na(a$status), '', paste0(a$n.pass, '/', a$n.levels, ' ', mark))
 }

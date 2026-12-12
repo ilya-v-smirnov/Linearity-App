@@ -166,7 +166,8 @@ write_report <- function(blocks, file, plot) {
             page_break = if (previous == 'text') report else officer::body_add_break(report),
             plot = officer::body_add_gg(report, plot, width = 7,
                                        height = if (is.null(block$height)) 3.2 else block$height),
-            params = flextable::body_add_flextable(report, report_params_flextable(block$items, block$status), align = 'left'),
+            params = flextable::body_add_flextable(report, report_params_flextable(block$items, block$status),
+                                                   align = 'left'),
             table = {
                 width <- if (is.null(block$width)) 0 else block$width
                 ft <- report_flextable(block$data, block$merge, width)
@@ -228,7 +229,9 @@ report_preview <- function(blocks, plot_output, lang = 'en', max_rows = 8) {
                            shiny::tags$tr(shiny::tags$td(item$label), shiny::tags$td(shiny::strong(item$value)))
                        } else {
                            status <- report_status_parts(item)
-                           value <- if (is.null(status)) item$value else {
+                           value <- if (is.null(status)) {
+                               item$value
+                           } else {
                                shiny::tagList(shiny::strong(style = paste0('color: ', status$color), status$label),
                                               status$rest)
                            }

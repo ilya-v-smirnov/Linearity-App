@@ -30,7 +30,7 @@ pdf_fonts <- function() {
 #'
 #' @return A regular expression matching the marks of acceptance.
 #' @keywords internal
-pdf_symbols <- function() '[✓✔✗✘]'
+pdf_symbols <- function() '[\u2713\u2714\u2717\u2718]'
 
 
 #' Layout of the PDF Report Page
@@ -457,6 +457,41 @@ pdf_layout <- function(items, height) {
 }
 
 
+#' Open the Device of the PDF Report
+#'
+#' Cairo draws with the fonts installed on the computer. On macOS it needs
+#' XQuartz: without it `cairo_pdf()` only warns and opens no device, and the
+#' report would be drawn on the default device, which has no such fonts. The
+#' PDF is then written by Quartz, which is part of macOS.
+#'
+#' @param file Output `.pdf` path.
+#' @param width,height Size of the page, inches.
+#' @param family Font family of the text.
+#' @param cairo,quartz Functions that open the devices; `quartz` is `NULL`
+#'   where there is no Quartz.
+#'
+#' @return `NULL`, invisibly; stops with `error.pdf_device` when no device
+#'   could be opened.
+#' @keywords internal
+open_pdf_device <- function(file, width, height, family, cairo = grDevices::cairo_pdf, quartz = quartz_device()) {
+    open <- length(grDevices::dev.list())
+    opened <- function() length(grDevices::dev.list()) > open
+    # The warning of a device that cannot be loaded; whether it opened is checked instead
+    suppressWarnings(cairo(file, width = width, height = height, onefile = TRUE, family = family))
+    if (!opened() && !is.null(quartz)) {
+        quartz(type = 'pdf', file = file, width = width, height = height, family = family)
+    }
+    if (!opened()) lin_abort('error.pdf_device')
+    invisible(NULL)
+}
+
+#' @rdname open_pdf_device
+quartz_device <- function() {
+    # Exported by grDevices on macOS only
+    if (Sys.info()[['sysname']] == 'Darwin') getExportedValue('grDevices', 'quartz')
+}
+
+
 #' Write the Report to PDF
 #'
 #' The blocks of the Word report (see [report_blocks()]) drawn on A4 pages
@@ -474,7 +509,7 @@ pdf_layout <- function(items, height) {
 write_report_pdf <- function(blocks, file, plot) {
     page <- pdf_page()
     fonts <- pdf_fonts()
-    grDevices::cairo_pdf(file, width = page$width, height = page$height, onefile = TRUE, family = fonts$text)
+    open_pdf_device(file, page$width, page$height, fonts$text)
     on.exit(grDevices::dev.off(), add = TRUE)
     # The text is measured on the first page, which is then drawn
     grid::grid.newpage()
