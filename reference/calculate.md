@@ -281,19 +281,19 @@ data <- check_assay(read_assay(path))
 res <- calculate(data, '4PL', weights = '1/y2')
 head(res$result)
 #>   well id sample.name dilution     conc     OD sample.date conc.est conc.lower
-#> 1   A3 X1          T1        5 2.062508 0.2230          NA 2.062508   1.719125
-#> 2   A4 X1          T1        5 2.212338 0.2322          NA 2.212338   1.843579
-#> 3   A5 X1          T1        5 2.263199 0.2353          NA 2.263199   1.885806
-#> 4   B3 X2          T2        5 1.356377 0.1780          NA 1.356377   1.131753
-#> 5   B4 X2          T2        5 1.469145 0.1854          NA 1.469145   1.225600
-#> 6   B5 X2          T2        5 1.463013 0.1850          NA 1.463013   1.220497
+#> 1   A3 X1          T1        5 2.062497 0.2230          NA 2.062497   1.719116
+#> 2   A4 X1          T1        5 2.212324 0.2322          NA 2.212324   1.843568
+#> 3   A5 X1          T1        5 2.263184 0.2353          NA 2.263184   1.885794
+#> 4   B3 X2          T2        5 1.356374 0.1780          NA 1.356374   1.131752
+#> 5   B4 X2          T2        5 1.469141 0.1854          NA 1.469141   1.225598
+#> 6   B5 X2          T2        5 1.463009 0.1850          NA 1.463009   1.220495
 #>   conc.upper value.source OD.corrected flag included
-#> 1   2.474481 Interpolated      0.14615   OK     TRUE
-#> 2   2.654857 Interpolated      0.15535   OK     TRUE
-#> 3   2.716117 Interpolated      0.15845   OK     TRUE
-#> 4   1.625583 Interpolated      0.10115   OK     TRUE
-#> 5   1.761086 Interpolated      0.10855   OK     TRUE
-#> 6   1.753718 Interpolated      0.10815   OK     TRUE
+#> 1   2.474466 Interpolated      0.14615   OK     TRUE
+#> 2   2.654839 Interpolated      0.15535   OK     TRUE
+#> 3   2.716099 Interpolated      0.15845   OK     TRUE
+#> 4   1.625578 Interpolated      0.10115   OK     TRUE
+#> 5   1.761080 Interpolated      0.10855   OK     TRUE
+#> 6   1.753711 Interpolated      0.10815   OK     TRUE
 message_text(res$notes, 'en')
 #> [1] "Some parameters of the 4PL model are not determined by the standards (e.g. the upper asymptote is not reached): the curve and the concentrations are valid, but the confidence intervals of the parameters are not reliable."
 ```

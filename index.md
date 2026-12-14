@@ -15,11 +15,11 @@ guide](https://ilya-v-smirnov.github.io/Linearity-App/articles/user-guide.html)
 ·
 [Validation](https://ilya-v-smirnov.github.io/Linearity-App/articles/validation.html)
 
-![Weighted 4PL curve and residuals of a synthetic IL-6 ELISA, with three
-standard wells excluded](reference/figures/standard-curve.png)
+![A synthetic IL-6 ELISA in the app: import of the plate, weighted 4PL
+curve, check of the samples and QC, report](reference/figures/demo.gif)
 
-Weighted 4PL curve and residuals of a synthetic IL-6 ELISA, with three
-standard wells excluded
+A synthetic IL-6 ELISA in the app: import of the plate, weighted 4PL
+curve, check of the samples and QC, report
 
 - Six calibration models, including 4PL and 5PL, with weighting and a
   comparison of models

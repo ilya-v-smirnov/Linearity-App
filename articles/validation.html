@@ -177,7 +177,7 @@ anyone can repeat the comparison.</p>
 <td align="left">c</td>
 <td align="right">3.9100</td>
 <td align="right">3.9100</td>
-<td align="right">3.9096</td>
+<td align="right">3.9095</td>
 </tr>
 <tr class="even">
 <td align="left"></td>
@@ -259,10 +259,10 @@ back-calculated from the 4PL curve with 1/y² weights:</p>
 <span><span class="va">app</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_curve.html">fit_curve</a></span><span class="op">(</span><span class="va">run1</span>, <span class="st">"4PL"</span>, weights <span class="op">=</span> <span class="st">"none"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/get_coef_ci.html">get_coef_ci</a></span><span class="op">(</span><span class="va">app</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"coef"</span>, <span class="st">"est"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   coef          est</span></span>
-<span><span class="co">#&gt; 1    a -0.007897303</span></span>
-<span><span class="co">#&gt; 2    b  0.941106390</span></span>
-<span><span class="co">#&gt; 3    c  4.514993155</span></span>
-<span><span class="co">#&gt; 4    d  2.377239724</span></span>
+<span><span class="co">#&gt; 1    a -0.007897237</span></span>
+<span><span class="co">#&gt; 2    b  0.941106447</span></span>
+<span><span class="co">#&gt; 3    c  4.514993431</span></span>
+<span><span class="co">#&gt; 4    d  2.377239710</span></span>
 <span></span>
 <span><span class="co"># drc: c is the response at zero concentration, d the upper plateau,</span></span>
 <span><span class="co"># e the EC50, and b has the opposite sign</span></span>
@@ -307,13 +307,13 @@ of the app:</p>
 <tr class="odd">
 <td align="left">4PL</td>
 <td align="right">37</td>
-<td align="right">0.00015 %</td>
+<td align="right">0.00018 %</td>
 <td align="right">0.099 %</td>
 </tr>
 <tr class="even">
 <td align="left">5PL</td>
 <td align="right">14</td>
-<td align="right">0.0012 %</td>
+<td align="right">0.0013 %</td>
 <td align="right">0.32 %</td>
 </tr>
 </tbody>
@@ -330,13 +330,13 @@ of the app:</p>
 <tr class="odd">
 <td align="left">4PL</td>
 <td align="right">37</td>
-<td align="right">0.0024 %</td>
+<td align="right">0.0033 %</td>
 <td align="right">0.51 %</td>
 </tr>
 <tr class="even">
 <td align="left">5PL</td>
 <td align="right">14</td>
-<td align="right">0.066 %</td>
+<td align="right">0.29 %</td>
 <td align="right">160 %</td>
 </tr>
 </tbody>
@@ -365,13 +365,13 @@ concentrations within the range of the standards still agree:</p>
 <tr class="odd">
 <td align="left">4PL</td>
 <td align="right">5</td>
-<td align="right">0.0086 %</td>
+<td align="right">0.0052 %</td>
 <td align="right">2 %</td>
 </tr>
 <tr class="even">
 <td align="left">5PL</td>
 <td align="right">28</td>
-<td align="right">0.2 %</td>
+<td align="right">0.19 %</td>
 <td align="right">1.5 %</td>
 </tr>
 </tbody>

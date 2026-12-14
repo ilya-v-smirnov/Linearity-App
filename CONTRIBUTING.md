@@ -81,7 +81,10 @@ The menu **Load an example** opens the analysis files of `inst/examples`
 
 The example report `docs/example-report.pdf` is made from the first
 example by `data-raw/make_example_report.R`: run it after a change of
-the report or of the example.
+the report or of the example. The animation of the README,
+`man/figures/demo.gif`, is recorded from the running app by
+`data-raw/make_demo_gif.py` (Python with Edge or Chrome): run it after a
+visible change of the interface.
 
 ## Adding a language
 

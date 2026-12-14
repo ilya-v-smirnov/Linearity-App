@@ -41,7 +41,7 @@ repeat the comparison.
 |                 | d         |        2.9000 |  2.8968 |  2.9000 |
 | 5PL, no weights | a         |       -0.0062 | -0.0062 | -0.0062 |
 |                 | b         |        0.9545 |  0.9545 |  0.9545 |
-|                 | c         |        3.9100 |  3.9100 |  3.9096 |
+|                 | c         |        3.9100 |  3.9100 |  3.9095 |
 |                 | d         |        2.4445 |  2.4445 |  2.4446 |
 |                 | g         |        0.8704 |  0.8704 |  0.8703 |
 
@@ -67,10 +67,10 @@ run1 <- with(DNase[DNase$Run == 1, ], data.frame(conc, OD = density))
 app <- fit_curve(run1, "4PL", weights = "none")
 get_coef_ci(app)[, c("coef", "est")]
 #>   coef          est
-#> 1    a -0.007897303
-#> 2    b  0.941106390
-#> 3    c  4.514993155
-#> 4    d  2.377239724
+#> 1    a -0.007897237
+#> 2    b  0.941106447
+#> 3    c  4.514993431
+#> 4    d  2.377239710
 
 # drc: c is the response at zero concentration, d the upper plateau,
 # e the EC50, and b has the opposite sign
@@ -101,15 +101,15 @@ the app:
 
 | Model | Fits |       nls |     drc |
 |:------|-----:|----------:|--------:|
-| 4PL   |   37 | 0.00015 % | 0.099 % |
-| 5PL   |   14 |  0.0012 % |  0.32 % |
+| 4PL   |   37 | 0.00018 % | 0.099 % |
+| 5PL   |   14 |  0.0013 % |  0.32 % |
 
 The largest difference of a parameter:
 
 | Model | Fits |      nls |    drc |
 |:------|-----:|---------:|-------:|
-| 4PL   |   37 | 0.0024 % | 0.51 % |
-| 5PL   |   14 |  0.066 % |  160 % |
+| 4PL   |   37 | 0.0033 % | 0.51 % |
+| 5PL   |   14 |   0.29 % |  160 % |
 
 The larger differences from `drc` come from its 5PL fits that stopped
 before the minimum: the weighted residual sum of squares of `drc` was up
@@ -127,8 +127,8 @@ concentrations within the range of the standards still agree:
 
 | Model | Fits |      nls |   drc |
 |:------|-----:|---------:|------:|
-| 4PL   |    5 | 0.0086 % |   2 % |
-| 5PL   |   28 |    0.2 % | 1.5 % |
+| 4PL   |    5 | 0.0052 % |   2 % |
+| 5PL   |   28 |   0.19 % | 1.5 % |
 
 Here too the fits of `drc` had a higher residual sum of squares than
 those of the app.
