@@ -17,3 +17,7 @@
 ^\.rscignore$
 ^AGENTS\.md$
 ^rsconnect$
+^CONTRIBUTING\.md$
+^_pkgdown\.yml$
+^_site$
+^Meta$

@@ -1,0 +1,99 @@
+url: https://ilya-v-smirnov.github.io/Linearity-App/
+destination: _site
+
+template:
+  bootstrap: 5
+  bslib:
+    primary: "#188B2D"
+
+navbar:
+  structure:
+    left: [guide, methods, reference]
+    right: [search, app, github]
+  components:
+    guide:
+      text: User guide
+      href: articles/user-guide.html
+    methods:
+      text: Methods
+      href: articles/methods.html
+    app:
+      text: Open the app
+      href: https://isapps.shinyapps.io/Linearity-App/
+
+articles:
+  - title: Articles
+    contents:
+      - user-guide
+      - methods
+
+reference:
+  - title: Run the app
+    contents: run_app
+  - title: Read and check data
+    contents:
+      - read_assay
+      - read_table
+      - read_plate
+      - read_plate_maps
+      - plate_format
+      - plate_maps_format
+      - normalize_table
+      - format_input_table
+      - check_assay
+      - validate_assay
+      - check_input_file
+      - problems_table
+  - title: Templates
+    contents:
+      - make_plate_maps
+      - make_long_table
+      - make_plate_template
+      - make_template
+  - title: Calculate concentrations
+    contents:
+      - calculate
+      - calibration_models
+      - weighting_schemes
+      - background_roles
+      - default_background
+      - blank_rules
+      - substitution_methods
+      - FLAGS
+      - well_keys
+  - title: Calibration curve
+    contents:
+      - fit_curve
+      - compare_models
+      - back_calculate
+      - inverse_predict_ci
+      - get_coef_ci
+      - exclusion_effect
+      - get_plots
+  - title: Quality assessment
+    contents:
+      - qc_criteria
+      - criteria_presets
+      - edge_level_rules
+      - replicate_loss_rules
+      - assess_standards
+      - assess_samples
+      - assess_estimates
+      - dilution_linearity
+      - quality_tables
+  - title: Tables and reports
+    contents:
+      - aggregate_result
+      - round_result
+      - localize_result
+      - translate_flags
+      - save_report
+      - report_theme
+      - save_xlsx
+      - save_csv
+  - title: Languages
+    contents:
+      - i18n
+      - tr
+      - message_text
+      - supported_languages

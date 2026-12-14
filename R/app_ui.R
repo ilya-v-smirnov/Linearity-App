@@ -1,5 +1,5 @@
 # Application UI: one bslib nav_panel per step (template, data, curve, results, summary, report),
-# step navigation, theme, language selector, manual and about tabs.
+# step navigation, theme, language selector, link to the user guide and about tab.
 
 #' Application User Interface
 #'
@@ -60,8 +60,7 @@ app_ui <- function(request, default_lang = 'en') {
         bslib::nav_spacer(),
         bslib::nav_menu(
             t('tab.help'), icon = shiny::icon('circle-question'), align = 'right',
-            bslib::nav_panel(t('tab.manual'), value = 'manual', icon = shiny::icon('file-pdf'),
-                             plain(manual_ui(lang))),
+            bslib::nav_item(guide_link(lang)),
             bslib::nav_panel(t('tab.about'), value = 'about', icon = shiny::icon('circle-info'),
                              plain(about_ui(lang)))
         ),
@@ -153,14 +152,20 @@ language_selector <- function(lang) {
 }
 
 
-#' User Manual Tab
+#' Link to the User Guide
+#'
+#' The item of the menu Help that opens the guide of the documentation site
+#' (`vignettes/user-guide.Rmd`, published by pkgdown) in a new browser tab, so
+#' that the analysis on the page is kept.
+#'
+#' @param lang Language code.
+#'
+#' @return A shiny tag.
 #' @keywords internal
-manual_ui <- function(lang) {
-    shiny::tagList(
-        if (lang != 'en') shiny::p(shiny::em(tr('about.manual_language', lang))),
-        shiny::tags$iframe(style = 'height: 800px; width: 100%;',
-                           src = 'linapp/user-manual.pdf', type = 'application/pdf')
-    )
+guide_link <- function(lang) {
+    shiny::a(class = 'dropdown-item', target = '_blank', rel = 'noopener',
+             href = 'https://ilya-v-smirnov.github.io/Linearity-App/articles/user-guide.html',
+             shiny::icon('book-open', class = 'fa-fw'), tr('tab.manual', lang))
 }
 
 

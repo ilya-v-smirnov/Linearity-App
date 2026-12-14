@@ -8,8 +8,10 @@ Every file in `R/` starts with a 2–4 line header (purpose, key functions, call
 ## Do not read (large or generated)
 
 - `man/*.Rd` (generated from roxygen — edit the `#'` comments in `R/` instead),
-  `inst/app/www/user-manual.pdf`, `doc/`, `.Rhistory`, `tests/testthat/_snaps/`, `data-raw/real examples/`.
-- `README.md` only when the task is about it (README holds the user guide).
+  `_site/`, `.Rhistory`, `tests/testthat/_snaps/`, `data-raw/real examples/`.
+- `README.md`, `CONTRIBUTING.md` and `vignettes/` only when the task is about them. The user guide is
+  `vignettes/user-guide.Rmd`, the methods and criteria `vignettes/methods.Rmd` (site: `_pkgdown.yml`); update them when
+  the behaviour they describe changes. A new exported function must be listed in `_pkgdown.yml`.
 - `inst/i18n/*.yml` (990 lines each): grep for the key, do not read whole.
 
 ## Data flow (app_server.R)

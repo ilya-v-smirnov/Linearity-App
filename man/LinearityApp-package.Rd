@@ -12,6 +12,7 @@ A 'shiny' application and a set of functions to calculate analyte concentrations
 Useful links:
 \itemize{
   \item \url{https://github.com/ilya-v-smirnov/Linearity-App}
+  \item \url{https://ilya-v-smirnov.github.io/Linearity-App/}
   \item Report bugs at \url{https://github.com/ilya-v-smirnov/Linearity-App/issues}
 }
 

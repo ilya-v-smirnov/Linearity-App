@@ -193,7 +193,7 @@ tab:
   summary: "Result Summary"
   report: "Report"
   help: "Help"
-  manual: "User Manual"
+  manual: "User guide"
   about: "About"
 
 data:
@@ -654,7 +654,6 @@ about:
   designed: "This application was designed by Ilya Smirnov."
   source: "The source code is published on GitHub:"
   contact: "Please report problems or suggestions for improvement by email:"
-  manual_language: "The user manual is available in English only."
 
 flag:
   ok: "OK"

@@ -5,10 +5,14 @@
 .Rbuildignore
 AGENTS.md
 CLAUDE.md
+CONTRIBUTING.md
 LICENSE.md
 README.md
+_pkgdown.yml
+_site
 data-raw
 doc
 man
 renv.lock
 tests
+vignettes

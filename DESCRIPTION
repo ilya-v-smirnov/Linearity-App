@@ -13,7 +13,8 @@ Description: A 'shiny' application and a set of functions to calculate analyte
     Excel, CSV, Word and PDF outputs. The interface is available in English and
     Russian.
 License: MIT + file LICENSE
-URL: https://github.com/ilya-v-smirnov/Linearity-App
+URL: https://github.com/ilya-v-smirnov/Linearity-App,
+    https://ilya-v-smirnov.github.io/Linearity-App/
 BugReports: https://github.com/ilya-v-smirnov/Linearity-App/issues
 Depends:
     R (>= 4.1.0)
@@ -43,10 +44,14 @@ Suggests:
     covr,
     drc,
     htmltools,
+    knitr,
     lintr,
     pkgload,
+    rmarkdown,
     testthat (>= 3.0.0),
     xml2
+VignetteBuilder: knitr
+Config/Needs/website: pkgdown
 Config/testthat/edition: 3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)

@@ -478,6 +478,9 @@ test_that('UI is built in every language and the language comes from the URL', {
         expect_match(html, 'class="app-mark" src="linapp/logo.svg', fixed = TRUE)
         expect_match(head, 'rel="icon"', fixed = TRUE)
         expect_match(head, paste0('data-show="', tr('sidebar.show', lang), '"'), fixed = TRUE)
+        # The menu Help opens the user guide of the site in a new tab: the analysis stays on the page
+        expect_match(html, '<a class="dropdown-item" target="_blank"[^>]*/articles/user-guide.html"')
+        expect_match(html, tr('tab.manual', lang), fixed = TRUE)
     }
     expect_equal(LinearityApp:::request_lang(list(QUERY_STRING = '?lang=ru')), 'ru')
     expect_equal(LinearityApp:::request_lang(list(QUERY_STRING = '?lang=xx')), 'en')

@@ -7,3 +7,6 @@ renv/
 LinearityApp_*.tar.gz
 data-raw/real examples/
 rsconnect/
+/_site/
+/doc/
+/Meta/
