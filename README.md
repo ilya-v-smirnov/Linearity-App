@@ -72,6 +72,17 @@ In simulations the 95 % confidence intervals hold the true concentration in 94â€
 [validation page](https://ilya-v-smirnov.github.io/Linearity-App/articles/validation.html) has the parameters, the other
 fits, the limits and the code to repeat the comparison.
 
+## AI assistance
+
+The 2026 version was written with AI coding tools: Claude Code and, for a few changes, Codex. ChatGPT Astra was used to
+look for errors in the code and problems in the design of the app. The instructions for the tools are in
+[CLAUDE.md](https://github.com/ilya-v-smirnov/Linearity-App/blob/main/CLAUDE.md) and
+[AGENTS.md](https://github.com/ilya-v-smirnov/Linearity-App/blob/main/AGENTS.md), and the commits made with Claude
+name it as co-author.
+
+The design, the statistical methods and the acceptance criteria are my decisions. The calculations are checked by
+automated tests and against independent software (see [Validation](#validation)).
+
 ## License and contact
 
 MIT License. Questions and problems: [GitHub issues](https://github.com/ilya-v-smirnov/Linearity-App/issues) or
