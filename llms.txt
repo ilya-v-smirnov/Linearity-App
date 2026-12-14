@@ -107,6 +107,16 @@ The design, the statistical methods and the acceptance criteria are my
 decisions. The calculations are checked by automated tests and against
 independent software (see [Validation](#validation)).
 
+## Citation
+
+> Smirnov I. Linearity App: standard curve analysis for plate assays.
+> Zenodo. <https://doi.org/10.5281/zenodo.25216559>
+
+This DOI always leads to the latest version; each version has its own
+DOI on Zenodo (0.5.0:
+[10.5281/zenodo.25216560](https://doi.org/10.5281/zenodo.25216560)). In
+R: `citation("LinearityApp")`.
+
 ## License and contact
 
 MIT License. Questions and problems: [GitHub
