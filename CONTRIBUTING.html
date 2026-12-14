@@ -19,6 +19,7 @@
 <li class="nav-item"><a class="nav-link" href="articles/methods.html">Methods</a></li>
 <li class="nav-item"><a class="nav-link" href="articles/validation.html">Validation</a></li>
 <li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="search.json"></form></li>
 <li class="nav-item"><a class="external-link nav-link" href="https://isapps.shinyapps.io/Linearity-App/">Open the app</a></li>
@@ -60,6 +61,11 @@
 <p>The user guide, the methods and the validation are the vignettes <code>vignettes/user-guide.Rmd</code>, <code>vignettes/methods.Rmd</code> and <code>vignettes/validation.Rmd</code>. The comparison with other software is calculated when the validation page is built; the simulated coverage of the intervals is made by <code>data-raw/make_validation.R</code>. The README repeats the main numbers: update them after a change of the fit.</p>
 <p>The workflow <code>pkgdown</code> publishes the vignettes with the function reference on the <a href="https://ilya-v-smirnov.github.io/Linearity-App/">documentation site</a> after each push to <code>main</code>. Update them together with the behaviour they describe. The menu Help of the app links to the user guide on the site.</p>
 </div>
+<div class="section level2">
+<h2 id="release">Release<a class="anchor" aria-label="anchor" href="#release"></a></h2>
+<ol style="list-style-type: decimal"><li>Set the version in <code>DESCRIPTION</code> and <code>CITATION.cff</code> (with the date of the release) and describe the changes in <code>NEWS.md</code>.</li>
+<li>When the checks on GitHub pass, tag the commit <code>v&lt;version&gt;</code> and publish a release from the tag. Zenodo archives it and gives it a DOI.</li>
+</ol></div>
 <div class="section level2">
 <h2 id="deployment-to-shinyappsio">Deployment to shinyapps.io<a class="anchor" aria-label="anchor" href="#deployment-to-shinyappsio"></a></h2>
 <p>Run <code>rsconnect::deployApp()</code> from the project folder. The package versions are taken from the local library, so update it and check the app before publishing. <code>.rscignore</code> lists the files that are not uploaded (tests, documentation, <code>data-raw/</code>): add new files that the app does not need.</p>
@@ -130,7 +136,7 @@
 </tr></tbody></table></div>
 <div class="section level2">
 <h2 id="adding-an-example">Adding an example<a class="anchor" aria-label="anchor" href="#adding-an-example"></a></h2>
-<p>The menu <strong>Load an example</strong> opens the analysis files of <code>inst/examples</code> (made by <code>data-raw/make_demo.R</code>). To add one, save it there with <strong>Download analysis</strong> and list it in <code>inst/examples/demos.yml</code>.</p>
+<p>The menu <strong>Load an example</strong> opens the analysis files of <code>inst/examples</code> (made by <code>data-raw/make_demo.R</code> and <code>data-raw/make_demo_smicb.R</code>). To add one, save it there with <strong>Download analysis</strong> and list it in <code>inst/examples/demos.yml</code>.</p>
 <p>The example report <code>docs/example-report.pdf</code> is made from the first example by <code>data-raw/make_example_report.R</code>: run it after a change of the report or of the example. The animation of the README, <code>man/figures/demo.gif</code>, is recorded from the running app by <code>data-raw/make_demo_gif.py</code> (Python with Edge or Chrome): run it after a visible change of the interface.</p>
 </div>
 <div class="section level2">

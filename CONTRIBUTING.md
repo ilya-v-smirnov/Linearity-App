@@ -43,6 +43,14 @@ site](https://ilya-v-smirnov.github.io/Linearity-App/) after each push
 to `main`. Update them together with the behaviour they describe. The
 menu Help of the app links to the user guide on the site.
 
+## Release
+
+1.  Set the version in `DESCRIPTION` and `CITATION.cff` (with the date
+    of the release) and describe the changes in `NEWS.md`.
+2.  When the checks on GitHub pass, tag the commit `v<version>` and
+    publish a release from the tag. Zenodo archives it and gives it a
+    DOI.
+
 ## Deployment to shinyapps.io
 
 Run `rsconnect::deployApp()` from the project folder. The package
@@ -76,8 +84,9 @@ does not need.
 ## Adding an example
 
 The menu **Load an example** opens the analysis files of `inst/examples`
-(made by `data-raw/make_demo.R`). To add one, save it there with
-**Download analysis** and list it in `inst/examples/demos.yml`.
+(made by `data-raw/make_demo.R` and `data-raw/make_demo_smicb.R`). To
+add one, save it there with **Download analysis** and list it in
+`inst/examples/demos.yml`.
 
 The example report `docs/example-report.pdf` is made from the first
 example by `data-raw/make_example_report.R`: run it after a change of

@@ -9,6 +9,8 @@ criteria](https://ilya-v-smirnov.github.io/Linearity-App/articles/methods.md).
 To see a complete run first, open **Data import → Load an example** and
 select **IL-6 ELISA, 96-well plate (synthetic)**. It is a synthetic
 experiment with one deviation of each kind, described in its comments.
+**sMICB ELISA, plasma samples (real data)** is a plate of a published
+study ([Stolbovaya et al., 2025](https://doi.org/10.1111/tan.70039)).
 
 The buttons **Back** and **Next** (`Alt+←`, `Alt+→`) lead through the
 steps. The panel of parameters on the left folds with the button in its
@@ -284,6 +286,6 @@ They are installed with the package in
 |----|----|
 | `bca_plate.xlsx` | BCA, plate workbook (the measurements of `bca_semicolon.csv`) |
 | `bca_semicolon.csv` | BCA, protein concentration |
-| `elisa_smicb_comma.csv` | sandwich ELISA, soluble MICB in plasma |
+| `elisa_smicb_comma.csv` | sandwich ELISA, soluble MICB in plasma, ng/ml ([Stolbovaya et al., 2025](https://doi.org/10.1111/tan.70039)) |
 | `griess.xlsx` | Griess assay, nitrite production by immune cells |
 | `invalid/*.xlsx` | files with typical input errors |
