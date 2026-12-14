@@ -12,7 +12,8 @@ ICH M10 and a Word or PDF report.
 
 **[Try it online](https://isapps.shinyapps.io/Linearity-App/)** ·
 [User guide](https://ilya-v-smirnov.github.io/Linearity-App/articles/user-guide.html) ·
-[Methods](https://ilya-v-smirnov.github.io/Linearity-App/articles/methods.html)
+[Methods](https://ilya-v-smirnov.github.io/Linearity-App/articles/methods.html) ·
+[Validation](https://ilya-v-smirnov.github.io/Linearity-App/articles/validation.html)
 
 ![Weighted 4PL curve and residuals of a synthetic IL-6 ELISA, with one standard well excluded](man/figures/standard-curve.png)
 
@@ -43,9 +44,18 @@ res$quality$accepted  # verdict of the run
 
 ## Validation
 
-The automated tests compare the 4PL fit with the R package [`drc`](https://cran.r-project.org/package=drc): the
-parameters agree within 0.1 % on a simulated standard series, and the residual sum of squares is not higher than that of
-`drc`, also on the bundled BCA data.
+The fits and the back-calculated concentrations were compared with two independent programs, `nls()` of R and the package
+[`drc`](https://cran.r-project.org/package=drc), on 14 real calibrations with three weightings. The largest difference of a
+concentration, for the fits whose parameters the standards determine:
+
+| Model | Fits | `nls` | `drc` |
+|-------|-----:|------:|------:|
+| 4PL | 37 | 0.0002 % | 0.1 % |
+| 5PL | 14 | 0.002 % | 0.6 % |
+
+In simulations the 95 % confidence intervals hold the true concentration in 94–96 % of the runs. The
+[validation page](https://ilya-v-smirnov.github.io/Linearity-App/articles/validation.html) has the parameters, the other
+fits, the limits and the code to repeat the comparison.
 
 ## License and contact
 

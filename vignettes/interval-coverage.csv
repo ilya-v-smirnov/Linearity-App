@@ -1,0 +1,17 @@
+model,error,weights,conc,runs,no_interval,coverage
+4PL,Constant CV (4 %),1/y2,15,2000,0,95.1
+4PL,Constant CV (4 %),1/y2,60,2000,0,94.3
+4PL,Constant CV (4 %),1/y2,250,2000,0,94.8
+4PL,Constant CV (4 %),1/y2,700,2000,5,94.2
+4PL,Constant SD (0.02 OD),none,15,2000,0,95.4
+4PL,Constant SD (0.02 OD),none,60,2000,0,95.3
+4PL,Constant SD (0.02 OD),none,250,2000,0,94.8
+4PL,Constant SD (0.02 OD),none,700,2000,0,96.1
+5PL,Constant CV (4 %),1/y2,15,2000,0,94.4
+5PL,Constant CV (4 %),1/y2,60,2000,0,95
+5PL,Constant CV (4 %),1/y2,250,2000,0,94.3
+5PL,Constant CV (4 %),1/y2,700,2000,12,95.2
+5PL,Constant SD (0.02 OD),none,15,2000,0,95.6
+5PL,Constant SD (0.02 OD),none,60,2000,0,95.9
+5PL,Constant SD (0.02 OD),none,250,2000,0,94.6
+5PL,Constant SD (0.02 OD),none,700,2000,0,94.6

@@ -8,7 +8,7 @@ template:
 
 navbar:
   structure:
-    left: [guide, methods, reference]
+    left: [guide, methods, validation, reference]
     right: [search, app, github]
   components:
     guide:
@@ -17,6 +17,9 @@ navbar:
     methods:
       text: Methods
       href: articles/methods.html
+    validation:
+      text: Validation
+      href: articles/validation.html
     app:
       text: Open the app
       href: https://isapps.shinyapps.io/Linearity-App/
@@ -26,6 +29,7 @@ articles:
     contents:
       - user-guide
       - methods
+      - validation
 
 reference:
   - title: Run the app

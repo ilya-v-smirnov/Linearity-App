@@ -1,0 +1,267 @@
+---
+title: "Validation of the calculations"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Validation of the calculations}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+has_drc <- requireNamespace("drc", quietly = TRUE)
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", echo = FALSE, eval = has_drc)
+library(LinearityApp)
+```
+
+```{r functions}
+# The logistic curve of the app and its inverse; a 4PL has g = 1
+curve <- function(x, p) p[["d"]] + (p[["a"]] - p[["d"]]) / (1 + (x / p[["c"]])^p[["b"]])^p[["g"]]
+inverse <- function(y, p) {
+    p[["c"]] * (((p[["a"]] - p[["d"]]) / (y - p[["d"]]))^(1 / p[["g"]]) - 1)^(1 / p[["b"]])
+}
+fit_weights <- function(data, scheme) {
+    level_mean <- ave(data$OD, data$conc)
+    w <- switch(scheme, none = rep(1, nrow(data)), "1/y" = 1 / level_mean, "1/y2" = 1 / level_mean^2)
+    w / mean(w)
+}
+rss <- function(data, w, p) sum(w * (data$OD - curve(data$conc, p))^2)
+
+# One fit by each reference, from the start s. They share no code with the app.
+fit_nls <- function(data, w, s, five) {
+    data$w <- w
+    start <- list(a = s[["a"]], b = s[["b"]], lc = log(s[["c"]]), d = s[["d"]])
+    model <- OD ~ d + (a - d) / (1 + (conc / exp(lc))^b)
+    if (five) {
+        model <- OD ~ d + (a - d) / (1 + (conc / exp(lc))^b)^exp(lg)
+        start$lg <- log(s[["g"]])
+    }
+    p <- coef(nls(model, data, weights = w, start = start, algorithm = "port",
+                  control = nls.control(maxiter = 500, warnOnly = TRUE)))
+    c(a = p[["a"]], b = p[["b"]], c = exp(p[["lc"]]), d = p[["d"]], g = if (five) exp(p[["lg"]]) else 1)
+}
+fit_drc <- function(data, w, s, five) {
+    data$sd <- 1 / sqrt(w)      # drc 4.0 divides the residuals by its weights: they are standard deviations
+    fit <- drc::drm(OD ~ conc, data = data, weights = sd, fct = if (five) drc::LL.5() else drc::LL.4(),
+                    start = unname(s[c("b", "d", "a", "c", if (five) "g")]),
+                    control = drc::drmc(errorm = TRUE, relTol = 1e-12, maxIt = 5000))
+    p <- unname(coef(fit))
+    c(a = p[3], b = p[1], c = p[4], d = p[2], g = if (five) p[5] else 1)
+}
+
+# The best fit of a reference over starts taken from the data, never from the app
+best_fit <- function(fit, data, w, starts, five) {
+    fits <- lapply(starts, function(s) tryCatch(suppressWarnings(fit(data, w, s, five)), error = function(e) NULL))
+    fits <- Filter(function(p) !is.null(p) && all(is.finite(p)) && is.finite(rss(data, w, p)), fits)
+    fits[[which.min(vapply(fits, function(p) rss(data, w, p), 0))]]
+}
+reference <- function(fit, data, w, five) {
+    s <- c(a = min(data$OD) / 2, b = 1, c = exp(mean(log(data$conc))), d = NA, g = 1)
+    starts <- lapply(c(1.05, 1.5, 3), function(k) replace(s, "d", k * max(data$OD)))
+    p <- best_fit(fit, data, rep(1, nrow(data)), starts, FALSE)
+    if (any(w != 1)) p <- best_fit(fit, data, w, c(list(p), starts), FALSE)
+    if (five) p <- best_fit(fit, data, w, lapply(c(0.3, 1, 3), function(g) replace(p, "g", g)), TRUE)
+    for (i in 1:3) p <- best_fit(fit, data, w, list(p), five)      # restarted from its own solution
+    p
+}
+app_parameters <- function(fit) {
+    tab <- get_coef_ci(fit)
+    p <- setNames(tab$est, tab$coef)
+    c(p[c("a", "b", "c", "d")], g = if ("g" %in% names(p)) p[["g"]] else 1)
+}
+```
+
+```{r data}
+dnase <- function(run) with(DNase[DNase$Run == run, ], data.frame(conc, OD = density))
+bundled <- function(file) {
+    path <- system.file("extdata", file, package = "LinearityApp")
+    suppressWarnings(calculate(check_assay(read_assay(path)), "4PL"))$standard_data[, c("conc", "OD")]
+}
+sets <- c(lapply(1:11, dnase), lapply(c("elisa_smicb_comma.csv", "bca_plate.xlsx", "griess.xlsx"), bundled))
+names(sets) <- c(paste("DNase run", 1:11), "sMICB ELISA", "BCA", "Griess")
+```
+
+The curve fits and the back-calculated concentrations of Linearity App are compared with two independent programs:
+
+- [`drc`](https://cran.r-project.org/package=drc), the R package for dose–response curves;
+- `nls()`, the nonlinear least squares of R itself (algorithm `port`).
+
+The app fits its logistic curves with a third algorithm (Levenberg–Marquardt, package `minpack.lm`). The references start
+from the data, not from the solution of the app, so an agreement means that different algorithms found the same curve.
+
+The tables of the comparison are calculated when this page is built, with LinearityApp
+`r packageVersion("LinearityApp")`, `r R.version.string`
+`r if (has_drc) paste("and drc", packageVersion("drc")) else "(drc is not installed: the tables are left out)"`.
+
+## What this page is, and what it is not
+
+It verifies the **calculations**: the same data and the same model give the same numbers as other software. It is not a
+validation of an assay, and not a validation of a computerised system for regulated (GxP) use. Both are done by the
+laboratory for its own method and installation.
+
+## One ELISA in three programs
+
+Run 1 of the data set `DNase`, an ELISA of recombinant DNase in rat serum (Davidian and Giltinan, 1995). It is a part
+of R, so anyone can repeat the comparison.
+
+```{r one-run}
+one <- dnase(1)
+cases <- list(list("4PL", "none"), list("4PL", "1/y2"), list("5PL", "none"))
+fits <- lapply(cases, function(case) {
+    five <- case[[1]] == "5PL"
+    w <- fit_weights(one, case[[2]])
+    list(app = app_parameters(fit_curve(one, case[[1]], weights = case[[2]])),
+         drc = reference(fit_drc, one, w, five), nls = reference(fit_nls, one, w, five))
+})
+label <- function(model, weights) paste0(model, c(none = ", no weights", "1/y" = ", 1/y", "1/y2" = ", 1/y²")[[weights]])
+rows <- do.call(rbind, Map(function(case, fit) {
+    par <- c("a", "b", "c", "d", if (case[[1]] == "5PL") "g")
+    num <- function(p) sprintf("%.4f", p[par])
+    data.frame(Fit = c(label(case[[1]], case[[2]]), rep("", length(par) - 1)), Parameter = par,
+               App = num(fit$app), drc = num(fit$drc), nls = num(fit$nls))
+}, cases, fits))
+knitr::kable(rows, row.names = FALSE, align = "llrrr", col.names = c("Fit", "Parameter", "Linearity App", "drc", "nls"))
+```
+
+The parameters are those of [Methods](methods.html#calibration-models). The concentrations back-calculated from the 4PL
+curve with 1/y² weights:
+
+```{r back-calculation}
+od <- c(0.05, 0.1, 0.25, 0.5, 1, 1.5)
+weighted <- fits[[2]]
+ci <- inverse_predict_ci(fit_curve(one, "4PL", weights = "1/y2"), od)
+knitr::kable(data.frame(od, sprintf("%.4f", ci$conc), sprintf("%.4f", inverse(od, weighted$drc)),
+                        sprintf("%.4f", inverse(od, weighted$nls)),
+                        paste(signif(ci$lower, 3), "–", signif(ci$upper, 3))),
+             align = "rrrrr", col.names = c("OD", "Linearity App", "drc", "nls", "95 % interval (app)"))
+```
+
+### Repeat it
+
+```{r repeat, echo = TRUE}
+run1 <- with(DNase[DNase$Run == 1, ], data.frame(conc, OD = density))
+
+app <- fit_curve(run1, "4PL", weights = "none")
+get_coef_ci(app)[, c("coef", "est")]
+
+# drc: c is the response at zero concentration, d the upper plateau,
+# e the EC50, and b has the opposite sign
+coef(drc::drm(OD ~ conc, data = run1, fct = drc::LL.4()))
+```
+
+Two differences of convention matter in a comparison with `drc`:
+
+- **Weights.** `drc` 4.0 divides the residuals by `weights`, so it expects standard deviations. The scheme 1/y² is
+  `weights = y` there.
+- **The 5PL.** `LL.5()` with a negative `b`, its default for an increasing curve, is asymmetric on the other side than the
+  5PL of the app. It is the same curve family only with a positive `b`.
+
+## Fourteen calibrations
+
+```{r all-fits}
+comparison <- do.call(rbind, lapply(c("4PL", "5PL"), function(model) {
+    do.call(rbind, lapply(c("none", "1/y", "1/y2"), function(scheme) {
+        do.call(rbind, lapply(names(sets), function(name) {
+            data <- sets[[name]]
+            w <- fit_weights(data, scheme)
+            fit <- fit_curve(data, model, weights = scheme)
+            app <- app_parameters(fit)
+            # 20 concentrations over the range of the standards, through the inverse of each program
+            od <- curve(exp(seq(log(min(data$conc)), log(max(data$conc)), length.out = 20)), app)
+            conc <- inverse_predict_ci(fit, od)$conc
+            do.call(rbind, lapply(c("nls", "drc"), function(program) {
+                p <- reference(if (program == "nls") fit_nls else fit_drc, data, w, model == "5PL")
+                data.frame(model, scheme, name, program, determined = length(fit$notes) == 0,
+                           par = 100 * max(abs(p / app - 1)), conc = 100 * max(abs(inverse(od, p) / conc - 1)),
+                           rss = 100 * (rss(data, w, p) / rss(data, w, app) - 1))
+            }))
+        }))
+    }))
+}))
+largest <- function(model, determined, program, what) {
+    i <- comparison$model == model & comparison$determined == determined & comparison$program == program
+    max(comparison[[what]][i])
+}
+percent <- function(x) paste(format(signif(x, 2), scientific = FALSE, drop0trailing = TRUE, trim = TRUE), "%")
+n_fits <- function(model, determined) {
+    sum(comparison$model == model & comparison$determined == determined & comparison$program == "nls")
+}
+summary_table <- function(determined, what) {
+    models <- c("4PL", "5PL")
+    tab <- data.frame(models, vapply(models, n_fits, 0, determined = determined),
+                      vapply(models, function(m) percent(largest(m, determined, "nls", what)), ""),
+                      vapply(models, function(m) percent(largest(m, determined, "drc", what)), ""))
+    knitr::kable(tab, row.names = FALSE, align = "lrrr", col.names = c("Model", "Fits", "nls", "drc"))
+}
+```
+
+The 11 runs of `DNase` and the three real data sets installed with the package (ELISA of sMICB, BCA, Griess), each without
+weights, with 1/y and with 1/y²: `r if (has_drc) nrow(comparison) / 2` fits. Each fit is compared at 20 concentrations over
+the range of the standards.
+
+### The standards determine the parameters
+
+The largest difference of a back-calculated concentration from that of the app:
+
+```{r determined-conc}
+summary_table(TRUE, "conc")
+```
+
+The largest difference of a parameter:
+
+```{r determined-par}
+summary_table(TRUE, "par")
+```
+
+The larger differences from `drc` come from its 5PL fits that stopped before the minimum: the weighted residual sum of
+squares of `drc` was up to `r if (has_drc) percent(largest("5PL", TRUE, "drc", "rss"))` higher than that of the app.
+`nls()` confirms the solution of the app.
+
+### The standards do not determine the parameters
+
+When the standards do not reach the upper plateau, as in the BCA example, or do not determine the asymmetry of a 5PL, many sets of
+parameters describe the same curve. The app warns about such a fit. The parameters then differ between programs without any
+meaning, but the concentrations within the range of the standards still agree:
+
+```{r undetermined-conc}
+summary_table(FALSE, "conc")
+```
+
+Here too the fits of `drc` had a higher residual sum of squares than those of the app.
+
+Do not report or compare the parameters of these fits. With a 5PL they are
+`r if (has_drc) n_fits("5PL", FALSE)` of `r if (has_drc) 3 * length(sets)`: a 5PL needs more standard levels near both
+plateaus than a usual plate has.
+
+## Confidence intervals
+
+The interval of the app covers the uncertainty of the curve and of the new well. `drc` and `nls()` offer no such interval,
+so it is checked by simulation. The true curve is known, 8 standard levels in duplicate and one well of each sample are measured with a random
+error, and the 95 % interval should hold the true concentration in 95 % of the runs.
+
+```{r coverage, eval = TRUE}
+sim <- read.csv("interval-coverage.csv", check.names = FALSE)
+wide <- reshape(sim[c("model", "error", "conc", "coverage")], direction = "wide", timevar = "conc",
+                idvar = c("model", "error"))
+knitr::kable(wide, row.names = FALSE, align = "llrrrr",
+             col.names = c("Model", "Measurement error", paste(unique(sim$conc), "pg/ml")),
+             caption = "Intervals that hold the true concentration, %")
+```
+
+The coverage is between `r min(sim$coverage)` % and `r max(sim$coverage)` %, over `r format(sim$runs[1], big.mark = " ")`
+runs for each row (the random error of a value is about ±1 %). The weighting was the one that matches the error; the
+standards ran from 7.8 to 1000 pg/ml. The table is made by
+[`data-raw/make_validation.R`](https://github.com/ilya-v-smirnov/Linearity-App/blob/main/data-raw/make_validation.R).
+
+## Limits
+
+- **The 5PL is asymmetric on one side only.** For some data the mirrored curve, which `drc` fits by default, has a lower
+  residual sum of squares. Compare the 5PL with the 4PL and look at the residuals before choosing it.
+- **The asymmetry `g` is not fitted below 0.05.**
+- No software of a plate reader has been compared yet.
+
+The automated tests of the package repeat the comparison with `drc` and `nls()` on a part of these data at every change of
+the code.
+
+## Reference
+
+Davidian M, Giltinan DM. *Nonlinear Models for Repeated Measurement Data*. Chapman and Hall; 1995. Data: `?DNase` in R.

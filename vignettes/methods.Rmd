@@ -47,7 +47,11 @@ factor and `g` the asymmetry. In the 4PL, `c` is the concentration at the midpoi
 EC50. In the 5PL, `c` is a scale parameter and equals the EC50 only when g = 1. The app therefore reports the
 concentration at the midpoint, C50 = c · (2^1/g^ − 1)^1/b^, as a separate coefficient with its confidence interval.
 
-Logistic models are fitted by the Levenberg–Marquardt algorithm (package `minpack.lm`) from several starting points.
+Logistic models are fitted by the Levenberg–Marquardt algorithm (package `minpack.lm`) from several starting points. The
+fits are compared with other software in [Validation of the calculations](validation.html).
+
+The 5PL has its asymmetry on one side only, and `g` is not fitted below 0.05. Some programs, such as `drc` by default, use
+the mirrored form, which is a different curve.
 
 **Quadratic curves that turn.** A quadratic curve turns at C\* = −b / (2c) (for the log–log model, on the log10 scale of
 the concentration). If this point lies inside the range of the standards, one OD matches two concentrations and none is

@@ -158,6 +158,50 @@ test_that('4PL agrees with drc', {
     expect_lte(fit_curve(bca, '4PL')$rss, sum(stats::residuals(ref)^2) * (1 + 1e-6))
 })
 
+test_that('4PL and 5PL agree with nls and drc, weighted too', {
+    # Runs of an ELISA (datasets::DNase) whose standards determine the parameters of both models
+    param <- c('a', 'b', 'c', 'd', 'g')
+    curve <- function(x, p) logistic(x, p[['a']], p[['b']], p[['c']], p[['d']], p[['g']])
+    ours <- function(fit) {
+        p <- as.list(fit$par)
+        c(a = p$a, b = p$b, c = exp(p$lc), d = p$d, g = if (is.null(p$g)) 1 else p$g)
+    }
+    od <- c(0.1, 0.25, 0.5, 1, 1.5)
+    for (run in c(1, 10)) {
+        std <- with(datasets::DNase[datasets::DNase$Run == run, ], data.frame(conc, OD = density))
+        level_mean <- stats::ave(std$OD, std$conc)
+        for (case in list(c('4PL', 'none'), c('4PL', '1/y2'), c('5PL', 'none'))) {
+            info <- paste('run', run, case[1], case[2])
+            five <- case[1] == '5PL'
+            fit <- fit_curve(std, case[1], weights = case[2])
+            std$w <- if (case[2] == 'none') 1 else 1 / level_mean^2
+            rss <- function(p) sum(std$w * (std$OD - curve(std$conc, p))^2)
+
+            # R itself, from a start that does not come from the fit
+            start <- list(a = 0, b = 1, lc = log(4), d = 2.5)
+            model <- if (five) OD ~ d + (a - d) / (1 + (conc / exp(lc))^b)^exp(lg) else
+                OD ~ d + (a - d) / (1 + (conc / exp(lc))^b)
+            if (five) start$lg <- 0
+            ref <- as.list(stats::coef(stats::nls(model, std, weights = w, start = start, algorithm = 'port',
+                                                 control = stats::nls.control(maxiter = 500))))
+            by_nls <- c(a = ref$a, b = ref$b, c = exp(ref$lc), d = ref$d, g = if (five) exp(ref$lg) else 1)
+            expect_equal(ours(fit), by_nls[param], tolerance = 1e-3, info = info)
+            conc <- inverse_predict_ci(fit, od)$conc
+            expect_equal(curve(conc, by_nls), od, tolerance = 1e-5, info = info)
+
+            # drc: the residuals are divided by the weights; LL.5 is the 5PL of the app for a positive b
+            if (!requireNamespace('drc', quietly = TRUE)) next
+            std$sd <- 1 / sqrt(std$w)
+            by_drc <- unname(stats::coef(drc::drm(
+                OD ~ conc, data = std, weights = sd, fct = if (five) drc::LL.5() else drc::LL.4(),
+                start = c(1, 2.5, 0, 4, if (five) 1), control = drc::drmc(relTol = 1e-12, maxIt = 5000))))
+            by_drc <- c(a = by_drc[3], b = by_drc[1], c = by_drc[4], d = by_drc[2], g = if (five) by_drc[5] else 1)
+            expect_lte(rss(ours(fit)), rss(by_drc) * (1 + 1e-6))
+            expect_equal(curve(conc, by_drc), od, tolerance = 5e-3, info = info)
+        }
+    }
+})
+
 test_that('logistic fits survive parameters that are not identifiable', {
     # flat curve: the slope is zero, so the inflection point does not affect the fit
     v <- LinearityApp:::logistic_vcov('4PL', c(a = 0.1, b = 0, lc = 1, d = 1), levels_7,

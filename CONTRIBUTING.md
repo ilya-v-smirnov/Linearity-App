@@ -25,8 +25,12 @@ on every pull request, with fixed versions of R and the packages. The current ve
 
 ## Documentation
 
-The user guide and the methods are the vignettes `vignettes/user-guide.Rmd` and `vignettes/methods.Rmd`. The workflow
-`pkgdown` publishes them with the function reference on the
+The user guide, the methods and the validation are the vignettes `vignettes/user-guide.Rmd`, `vignettes/methods.Rmd` and
+`vignettes/validation.Rmd`. The comparison with other software is calculated when the validation page is built; the
+simulated coverage of the intervals is made by `data-raw/make_validation.R`. The README repeats the main numbers: update
+them after a change of the fit.
+
+The workflow `pkgdown` publishes the vignettes with the function reference on the
 [documentation site](https://ilya-v-smirnov.github.io/Linearity-App/) after each push to `main`. Update them together
 with the behaviour they describe. The menu Help of the app links to the user guide on the site.
 
