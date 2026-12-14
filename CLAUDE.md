@@ -91,4 +91,5 @@ shiny::runApp('.', port = 4321)             # preview config: .claude/launch.jso
 | `test-app.R` | Shiny modules via `shiny::testServer()` |
 
 Example data: `inst/extdata/` (made by `data-raw/make_examples.R`, `data-raw/make_showcase.R`); demonstration
-analyses: `inst/examples/` (made by `data-raw/make_demo.R`).
+analyses: `inst/examples/` (made by `data-raw/make_demo.R`); example report: `docs/example-report.pdf` (made by
+`data-raw/make_example_report.R`).

@@ -7,6 +7,7 @@
 ^README\.md$
 ^app\.R$
 ^doc$
+^docs$
 ^renv$
 ^renv\.lock$
 ^\.Rprofile$

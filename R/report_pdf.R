@@ -232,10 +232,8 @@ pdf_table <- function(block, width, fonts) {
         least <- flextable::dim_pretty(sized(words))$widths
         if (sum(least) <= width) break
     }
-    widths <- pdf_column_widths(flextable::dim_pretty(ft)$widths, width,
-                                if (is.null(block$width)) 0 else block$width, least)
-    ft <- flextable::width(ft, width = widths)
-    # The marks in the font of symbols, the rest of the cell as it is
+    # The marks in the font of symbols, the rest of the cell as it is; set before the widths are measured,
+    # because the two fonts differ in width
     marks <- which(vapply(data, function(x) any(grepl(pdf_symbols(), as.character(x))), TRUE))
     for (j in marks) {
         values <- as.character(data[[j]])
@@ -249,6 +247,9 @@ pdf_table <- function(block, width, fonts) {
             ft <- flextable::compose(ft, i = i, j = j, value = do.call(flextable::as_paragraph, chunks))
         }
     }
+    widths <- pdf_column_widths(flextable::dim_pretty(ft)$widths, width,
+                                if (is.null(block$width)) 0 else block$width, least)
+    ft <- flextable::width(ft, width = widths)
     ft <- flextable::set_table_properties(ft, layout = 'fixed')
     just <- if (identical(block$align, 'center')) 'center' else 'left'
     grob <- flextable::gen_grob(ft, fit = 'fixed', just = 'left', wrapping = TRUE)

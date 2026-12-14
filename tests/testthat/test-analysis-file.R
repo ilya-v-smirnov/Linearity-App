@@ -3,7 +3,9 @@ demo_path <- function() LinearityApp:::demo_analyses('en')[[1]]$path
 test_that('an analysis file gives back the run, in any language', {
     state <- LinearityApp:::read_analysis(demo_path(), 'ru')
     # the standard reasons are stored as codes, the default titles are left out
-    expect_equal(state$curve$exclusions, data.frame(key = 'C2', reason = tr('reason.outlier', 'ru')))
+    expect_equal(state$curve$exclusions, data.frame(key = c('C2', 'H1', 'H2'),
+                                                    reason = c(tr('reason.outlier', 'ru'),
+                                                               rep('Replicates disagree', 2))))
     expect_null(state$curve$xtitle)
 
     state$curve$exclusions <- rbind(state$curve$exclusions, data.frame(key = 'A1', reason = 'Своя "причина"'))
@@ -16,7 +18,8 @@ test_that('an analysis file gives back the run, in any language', {
     path <- tempfile(fileext = '.json')
     LinearityApp:::write_analysis(state, path, 'ru')
     again <- LinearityApp:::read_analysis(path, 'en')
-    expect_equal(again$curve$exclusions$reason, c(tr('reason.outlier', 'en'), 'Своя "причина"'))
+    expect_equal(again$curve$exclusions$reason,
+                 c(tr('reason.outlier', 'en'), rep('Replicates disagree', 2), 'Своя "причина"'))
     expect_equal(problems_table(attr(again$data, 'problems')), problems_table(attr(state$data, 'problems')))
     for (part in c('data', 'criteria', 'analyte', 'type', 'background', 'options', 'rounding', 'view', 'report', 'check')) {
         a <- again[[part]]
@@ -80,6 +83,15 @@ test_that('the demonstration has one deviation of each kind', {
     r <- LinearityApp:::analysis_result(state)
     expect_true(r$quality$accepted)
     expect_equal(r$calibration_range, c(15.6, 1000))
+    # the level whose replicates disagree is rejected while in the fit, and excluded it no longer widens the intervals
+    expect_equal(state$curve$exclusions$key, c('C2', 'H1', 'H2'))
+    kept <- state
+    kept$curve$exclusions <- kept$curve$exclusions[1, ]
+    kept <- LinearityApp:::analysis_result(kept)
+    expect_equal(kept$calibration_range, c(15.6, 1000))
+    width <- function(x) median(x$result$conc.upper / x$result$conc.lower, na.rm = TRUE)
+    expect_lt(width(r), 1.3)
+    expect_gt(width(kept), 2)
     flags <- function(sample, dilution) {
         r$result$flag[r$result$sample.name == sample & r$result$dilution == dilution]
     }
@@ -134,7 +146,8 @@ test_that('an example is loaded, restored by the steps and saved again as it was
 
         # the type changed afterwards keeps the exclusions and the settings
         session$setInputs(`criteria-type` = 'colorimetric')
-        expect_equal(LinearityApp:::read_analysis(output[['report-download_analysis']])$curve$exclusions$key, 'C2')
+        expect_equal(LinearityApp:::read_analysis(output[['report-download_analysis']])$curve$exclusions$key,
+                     c('C2', 'H1', 'H2'))
 
         # a new data file is a new analysis
         session$setInputs(`import-file` = list(datapath = sample_path('bca_plate.xlsx'), name = 'bca_plate.xlsx'))
@@ -206,7 +219,7 @@ test_that('what follows a restored choice does not replace the restored value', 
         analyte('IL-6')
         session$flushReact()
         expect_equal(sent$xtitle, 'My axis')
-        expect_equal(session$returned$exclusions()$key, 'C2')
+        expect_equal(session$returned$exclusions()$key, c('C2', 'H1', 'H2'))
         expect_equal(session$returned$background_exclusions()$key, 'D3')
     })
 })

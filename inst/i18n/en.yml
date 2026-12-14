@@ -563,7 +563,7 @@ report:
   diagnostic_cal_precision: "CV"
   diagnostic_cal_range: "Outside fit interval"
   diagnostic_cal_wells: "Insufficient usable wells"
-  diagnostic_cal_wells_excluded: "{n} wells excluded"
+  diagnostic_cal_wells_excluded: "wells excluded: {n}"
   diagnostic_model_weighting: "Model / weighting"
   diagnostic_unweighted: "unweighted"
   diagnostic_background_missing: "No background data"

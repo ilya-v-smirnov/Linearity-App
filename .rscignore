@@ -12,6 +12,7 @@ _pkgdown.yml
 _site
 data-raw
 doc
+docs
 man
 renv.lock
 tests

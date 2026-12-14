@@ -61,6 +61,16 @@ test_that('PDF columns share the text width without going under their longest wo
     expect_equal(sum(out), 4)
 })
 
+test_that('a mark of acceptance and its reason stay on one line of a PDF table', {
+    grDevices::pdf(NULL)
+    on.exit(grDevices::dev.off())
+    fonts <- LinearityApp:::pdf_fonts()
+    data <- data.frame(Sample = c('Treated 1', 'Treated 2'), Accepted = c('\u2713', '\u2717 CV, deviation'))
+    rows <- LinearityApp:::pdf_table(list(data = data), 7, fonts)$rows
+    # a wrapped cell would make its row about twice as high
+    expect_lt(rows[2], 1.5 * rows[1])
+})
+
 test_that('the PDF layout keeps headings with what follows and splits tables by rows', {
     piece <- function(h, keep = FALSE) list(kind = 'piece', piece = list(height = h), keep = keep)
     table <- function(n) {

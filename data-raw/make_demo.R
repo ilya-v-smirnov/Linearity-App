@@ -79,7 +79,7 @@ comments <- paste(
           'controls in columns 10-12. The groups go down the plate, the dilutions (1:2, 1:10) go across it.'),
     '',
     'Deviations built in, one of each kind (Control 1 and Treated 1 have none):',
-    '- S3, well C2: outlier, excluded. S8: the replicates disagree, the level is rejected.',
+    '- S3, well C2: outlier, excluded. S8: the replicates disagree, the rejected level is excluded from the fit.',
     '- Blank, well D3: elevated OD, excluded. QC-H, well F12: outside the limits, the QC rule is still met.',
     '- Control 2, 1:10: no OD in one well. Control 3, 1:2: high CV of the replicates.',
     '- Control 4: below the range at 1:2, signal at the blank at 1:10, so no result.',
@@ -100,7 +100,9 @@ state <- list(
     # With the rule 'exclude' a signal at the blank is told as such, not as a signal outside the curve
     curve = list(model = '4PL', weights = '1/y2', at_blank = 'exclude', use_interval = FALSE, interval_from = NA_real_,
                  interval_to = NA_real_, xtitle = NULL, units = ', pg/ml', ytitle = NULL,
-                 exclusions = data.frame(key = 'C2', reason = reasons[['outlier']])),
+                 # S8 left in the fit would widen every confidence interval: its weight under 1/y2 is the largest
+                 exclusions = data.frame(key = c('C2', 'H1', 'H2'),
+                                         reason = c(reasons[['outlier']], rep('Replicates disagree', 2)))),
     options = list(explore = FALSE, above = FALSE, below = FALSE, nondetects = FALSE, nd_method = 'fixed',
                    fixed_value = 0, lod_source = 'blank', lod_value = NA_real_, lod_divisor = 'lod_sqrt2'),
     rounding = list(fun = 'signif', par = 3),
@@ -117,7 +119,7 @@ write_analysis(state, 'inst/examples/demo_elisa.json')
 print(message_text(result$notes))
 print(result$calibration_range)
 print(quality_tables(result$quality)$standards)
-print(result$result[c('well', 'sample.name', 'dilution', 'OD', 'conc', 'flag')])
+print(result$result[c('well', 'sample.name', 'dilution', 'OD', 'conc', 'conc.lower', 'conc.upper', 'flag')])
 print(message_text(assess_samples(result$result, result$calibration_range, result$quality$criteria)$warnings))
 print(get_coef_ci(result$fit))
 print(table(result$result$flag))

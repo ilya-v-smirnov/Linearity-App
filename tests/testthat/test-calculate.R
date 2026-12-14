@@ -866,6 +866,8 @@ test_that('an interval wider than the range of the standards is not shown', {
 test_that('the log-log quadratic of the demonstration has usable intervals with 1/y2', {
     demo <- read_analysis(system.file('examples', 'demo_elisa.json', package = 'LinearityApp', mustWork = TRUE))
     demo$curve$model <- 'QRM'
+    # with the level S8, whose replicates disagree, in the fit
+    demo$curve$exclusions <- demo$curve$exclusions[demo$curve$exclusions$key == 'C2', ]
     demo$options[c('explore', 'above', 'below')] <- TRUE
     r <- LinearityApp:::analysis_result(demo)$result
     shown <- !is.na(r$conc.lower)
