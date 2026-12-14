@@ -31,6 +31,7 @@
       <ul class="navbar-nav me-auto">
 <li class="nav-item"><a class="nav-link" href="../articles/user-guide.html">User guide</a></li>
 <li class="active nav-item"><a class="nav-link" href="../articles/methods.html">Methods</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/validation.html">Validation</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
       </ul>
 <ul class="navbar-nav">
@@ -148,7 +149,12 @@ the concentration at the midpoint, C50 = c · (2<sup>1/g</sup> −
 1)<sup>1/b</sup>, as a separate coefficient with its confidence
 interval.</p>
 <p>Logistic models are fitted by the Levenberg–Marquardt algorithm
-(package <code>minpack.lm</code>) from several starting points.</p>
+(package <code>minpack.lm</code>) from several starting points. The fits
+are compared with other software in <a href="validation.html">Validation
+of the calculations</a>.</p>
+<p>The 5PL has its asymmetry on one side only, and <code>g</code> is not
+fitted below 0.05. Some programs, such as <code>drc</code> by default,
+use the mirrored form, which is a different curve.</p>
 <p><strong>Quadratic curves that turn.</strong> A quadratic curve turns
 at C* = −b / (2c) (for the log–log model, on the log10 scale of the
 concentration). If this point lies inside the range of the standards,

@@ -33,6 +33,7 @@
       <ul class="navbar-nav me-auto">
 <li class="nav-item"><a class="nav-link" href="articles/user-guide.html">User guide</a></li>
 <li class="nav-item"><a class="nav-link" href="articles/methods.html">Methods</a></li>
+<li class="nav-item"><a class="nav-link" href="articles/validation.html">Validation</a></li>
 <li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
       </ul>
 <ul class="navbar-nav">
@@ -54,7 +55,7 @@
 <!-- badges: start -->
 
 <p>An open-source R package and Shiny app for standard curve analysis of plate assays (ELISA, BCA, Griess). It goes from the plate layout to a fitted curve, sample concentrations with 95 % confidence intervals, a quality assessment based on ICH M10 and a Word or PDF report.</p>
-<p><strong><a href="https://isapps.shinyapps.io/Linearity-App/" class="external-link">Try it online</a></strong> · <a href="https://ilya-v-smirnov.github.io/Linearity-App/articles/user-guide.html">User guide</a> · <a href="https://ilya-v-smirnov.github.io/Linearity-App/articles/methods.html">Methods</a></p>
+<p><strong><a href="https://isapps.shinyapps.io/Linearity-App/" class="external-link">Try it online</a></strong> · <a href="https://ilya-v-smirnov.github.io/Linearity-App/articles/user-guide.html">User guide</a> · <a href="https://ilya-v-smirnov.github.io/Linearity-App/articles/methods.html">Methods</a> · <a href="https://ilya-v-smirnov.github.io/Linearity-App/articles/validation.html">Validation</a></p>
 <div class="float">
 <img src="reference/figures/standard-curve.png" alt="Weighted 4PL curve and residuals of a synthetic IL-6 ELISA, with one standard well excluded"><div class="figcaption">Weighted 4PL curve and residuals of a synthetic IL-6 ELISA, with one standard well excluded</div>
 </div>
@@ -87,7 +88,30 @@
 <div class="section level2">
 <h2 id="validation">Validation<a class="anchor" aria-label="anchor" href="#validation"></a>
 </h2>
-<p>The automated tests compare the 4PL fit with the R package <a href="https://cran.r-project.org/package=drc" class="external-link"><code>drc</code></a>: the parameters agree within 0.1 % on a simulated standard series, and the residual sum of squares is not higher than that of <code>drc</code>, also on the bundled BCA data.</p>
+<p>The fits and the back-calculated concentrations were compared with two independent programs, <code><a href="https://rdrr.io/r/stats/nls.html" class="external-link">nls()</a></code> of R and the package <a href="https://cran.r-project.org/package=drc" class="external-link"><code>drc</code></a>, on 14 real calibrations with three weightings. The largest difference of a concentration, for the fits whose parameters the standards determine:</p>
+<table class="table">
+<thead><tr>
+<th>Model</th>
+<th align="right">Fits</th>
+<th align="right"><code>nls</code></th>
+<th align="right"><code>drc</code></th>
+</tr></thead>
+<tbody>
+<tr>
+<td>4PL</td>
+<td align="right">37</td>
+<td align="right">0.0002 %</td>
+<td align="right">0.1 %</td>
+</tr>
+<tr>
+<td>5PL</td>
+<td align="right">14</td>
+<td align="right">0.002 %</td>
+<td align="right">0.6 %</td>
+</tr>
+</tbody>
+</table>
+<p>In simulations the 95 % confidence intervals hold the true concentration in 94–96 % of the runs. The <a href="https://ilya-v-smirnov.github.io/Linearity-App/articles/validation.html">validation page</a> has the parameters, the other fits, the limits and the code to repeat the comparison.</p>
 </div>
 <div class="section level2">
 <h2 id="license-and-contact">License and contact<a class="anchor" aria-label="anchor" href="#license-and-contact"></a>

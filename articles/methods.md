@@ -52,7 +52,13 @@ the midpoint, C50 = c · (2^(1/g) − 1)^(1/b), as a separate coefficient
 with its confidence interval.
 
 Logistic models are fitted by the Levenberg–Marquardt algorithm (package
-`minpack.lm`) from several starting points.
+`minpack.lm`) from several starting points. The fits are compared with
+other software in [Validation of the
+calculations](https://ilya-v-smirnov.github.io/Linearity-App/articles/validation.md).
+
+The 5PL has its asymmetry on one side only, and `g` is not fitted below
+0.05. Some programs, such as `drc` by default, use the mirrored form,
+which is a different curve.
 
 **Quadratic curves that turn.** A quadratic curve turns at C\* = −b /
 (2c) (for the log–log model, on the log10 scale of the concentration).
