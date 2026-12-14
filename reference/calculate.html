@@ -265,19 +265,19 @@ them rounded (see <code><a href="value_formats.html">value_formats()</a></code>)
 <span class="r-in"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">calculate</span><span class="op">(</span><span class="va">data</span>, <span class="st">'4PL'</span>, weights <span class="op">=</span> <span class="st">'1/y2'</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">result</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   well id sample.name dilution     conc     OD sample.date conc.est conc.lower</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1   A3 X1          T1        5 2.062497 0.2230          NA 2.062497   1.719116</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2   A4 X1          T1        5 2.212324 0.2322          NA 2.212324   1.843568</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3   A5 X1          T1        5 2.263184 0.2353          NA 2.263184   1.885794</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4   B3 X2          T2        5 1.356374 0.1780          NA 1.356374   1.131752</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5   B4 X2          T2        5 1.469141 0.1854          NA 1.469141   1.225598</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6   B5 X2          T2        5 1.463009 0.1850          NA 1.463009   1.220495</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1   A3 X1          T1        5 2.062508 0.2230          NA 2.062508   1.719125</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2   A4 X1          T1        5 2.212338 0.2322          NA 2.212338   1.843579</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3   A5 X1          T1        5 2.263199 0.2353          NA 2.263199   1.885806</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4   B3 X2          T2        5 1.356377 0.1780          NA 1.356377   1.131753</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5   B4 X2          T2        5 1.469145 0.1854          NA 1.469145   1.225600</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6   B5 X2          T2        5 1.463013 0.1850          NA 1.463013   1.220497</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   conc.upper value.source OD.corrected flag included</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1   2.474466 Interpolated      0.14615   OK     TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2   2.654839 Interpolated      0.15535   OK     TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3   2.716099 Interpolated      0.15845   OK     TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4   1.625578 Interpolated      0.10115   OK     TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5   1.761080 Interpolated      0.10855   OK     TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6   1.753711 Interpolated      0.10815   OK     TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1   2.474481 Interpolated      0.14615   OK     TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2   2.654857 Interpolated      0.15535   OK     TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3   2.716117 Interpolated      0.15845   OK     TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4   1.625583 Interpolated      0.10115   OK     TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5   1.761086 Interpolated      0.10855   OK     TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6   1.753718 Interpolated      0.10815   OK     TRUE</span>
 <span class="r-in"><span><span class="fu"><a href="message_text.html">message_text</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">notes</span>, <span class="st">'en'</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Some parameters of the 4PL model are not determined by the standards (e.g. the upper asymptote is not reached): the curve and the concentrations are valid, but the confidence intervals of the parameters are not reliable."</span>
 </code></pre></div>

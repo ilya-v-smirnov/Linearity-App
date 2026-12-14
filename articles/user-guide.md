@@ -258,12 +258,12 @@ data <- check_assay(read_assay(path))
 res <- calculate(data, model = "4PL", weights = "1/y2", explore = FALSE)
 head(res$result[, c("well", "sample.name", "dilution", "OD", "conc", "flag")])
 #>   well sample.name dilution     OD     conc flag
-#> 1   A3          T1        5 0.2230 2.062497   OK
-#> 2   A4          T1        5 0.2322 2.212324   OK
-#> 3   A5          T1        5 0.2353 2.263184   OK
-#> 4   B3          T2        5 0.1780 1.356374   OK
-#> 5   B4          T2        5 0.1854 1.469141   OK
-#> 6   B5          T2        5 0.1850 1.463009   OK
+#> 1   A3          T1        5 0.2230 2.062508   OK
+#> 2   A4          T1        5 0.2322 2.212338   OK
+#> 3   A5          T1        5 0.2353 2.263199   OK
+#> 4   B3          T2        5 0.1780 1.356377   OK
+#> 5   B4          T2        5 0.1854 1.469145   OK
+#> 6   B5          T2        5 0.1850 1.463013   OK
 res$quality$accepted
 #> [1] TRUE
 message_text(res$notes, "en")

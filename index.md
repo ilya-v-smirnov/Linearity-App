@@ -32,6 +32,27 @@ curve, check of the samples and QC, report
   exclusions
 - Interface and reports in English and Russian
 
+## Origins
+
+Linearity App grew out of my own ELISA development:
+
+- **2016.** I wrote the first version as a PhD student in the Hybridoma
+  Technology Laboratory of the Russian Research Centre for Radiology and
+  Surgical Technologies, to measure soluble endoglin in plasma, urine
+  and cerebrospinal fluid ([Smirnov et al.,
+  2018](https://doi.org/10.1080/00365513.2018.1516892)). It fitted
+  log–log linear and quadratic curves and documented each run in a Word
+  file.
+- **2023.** For ELISAs of soluble MICA and MICB I added residual plots,
+  to choose the curve model on better grounds ([Stolbovaya et al.,
+  2025](https://doi.org/10.1111/tan.70039)).
+- **2025.** The app was generalised to colorimetric assays (BCA, Griess)
+  and its code became public.
+- **2026.** With the help of AI I rebuilt it as the present package: 4PL
+  and 5PL models, detection of samples outside the curve, assessment of
+  quality controls, an interactive plate layout and extended Word and
+  PDF reports.
+
 ## Installation
 
 ``` r
