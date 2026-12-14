@@ -8,7 +8,7 @@ template:
 
 navbar:
   structure:
-    left: [guide, methods, validation, reference]
+    left: [guide, methods, validation, reference, news]
     right: [search, app, github]
   components:
     guide:

@@ -1,0 +1,9 @@
+bibentry(
+    bibtype = 'Manual',
+    header = 'To cite Linearity App in publications use:',
+    title = 'Linearity App: standard curve analysis for plate assays',
+    author = person('Ilya', 'Smirnov'),
+    year = '2026',
+    note = paste('R package version', meta$Version),
+    url = 'https://github.com/ilya-v-smirnov/Linearity-App'
+)

@@ -5,8 +5,10 @@
 .Rbuildignore
 AGENTS.md
 CLAUDE.md
+CITATION.cff
 CONTRIBUTING.md
 LICENSE.md
+NEWS.md
 README.md
 _pkgdown.yml
 _site

@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it as below.
+type: software
+title: "Linearity App: standard curve analysis for plate assays"
+abstract: >-
+  An open-source R package and Shiny app for standard curve analysis of plate assays (ELISA, BCA, Griess). It goes from
+  the plate layout to a fitted curve (linear, quadratic, 4PL and 5PL models with weighting), sample concentrations with
+  95 % confidence intervals, a quality assessment based on ICH M10 and a Word or PDF report.
+authors:
+  - family-names: Smirnov
+    given-names: Ilya
+    orcid: https://orcid.org/0000-0002-1341-825X
+    affiliation: University of Southampton, UK
+version: 0.5.0
+date-released: "2026-12-14"
+license: MIT
+repository-code: https://github.com/ilya-v-smirnov/Linearity-App
+url: https://ilya-v-smirnov.github.io/Linearity-App/
+keywords:
+  - ELISA
+  - immunoassay
+  - standard curve
+  - calibration
+  - four-parameter logistic
+  - five-parameter logistic
+  - BCA assay
+  - Griess assay
+  - ICH M10
+  - R
+  - Shiny
