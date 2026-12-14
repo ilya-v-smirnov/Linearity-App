@@ -4,6 +4,7 @@
 [![R-CMD-check](https://github.com/ilya-v-smirnov/Linearity-App/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/ilya-v-smirnov/Linearity-App/actions/workflows/R-CMD-check.yaml)
 [![test-coverage](https://github.com/ilya-v-smirnov/Linearity-App/actions/workflows/test-coverage.yaml/badge.svg)](https://github.com/ilya-v-smirnov/Linearity-App/actions/workflows/test-coverage.yaml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25216559.svg)](https://doi.org/10.5281/zenodo.25216559)
 <!-- badges: end -->
 
 An open-source R package and Shiny app for standard curve analysis of plate assays (ELISA, BCA, Griess). It goes from
@@ -82,6 +83,13 @@ name it as co-author.
 
 The design, the statistical methods and the acceptance criteria are my decisions. The calculations are checked by
 automated tests and against independent software (see [Validation](#validation)).
+
+## Citation
+
+> Smirnov I. Linearity App: standard curve analysis for plate assays. Zenodo. https://doi.org/10.5281/zenodo.25216559
+
+This DOI always leads to the latest version; each version has its own DOI on Zenodo (0.5.0:
+[10.5281/zenodo.25216560](https://doi.org/10.5281/zenodo.25216560)). In R: `citation("LinearityApp")`.
 
 ## License and contact
 
