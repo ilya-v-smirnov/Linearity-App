@@ -8,6 +8,7 @@
 ^app\.R$
 ^doc$
 ^docs$
+^man/figures/demo\.gif$
 ^renv$
 ^renv\.lock$
 ^\.Rprofile$

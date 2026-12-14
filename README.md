@@ -16,7 +16,7 @@ ICH M10 and a Word or PDF report.
 [Methods](https://ilya-v-smirnov.github.io/Linearity-App/articles/methods.html) ·
 [Validation](https://ilya-v-smirnov.github.io/Linearity-App/articles/validation.html)
 
-![Weighted 4PL curve and residuals of a synthetic IL-6 ELISA, with three standard wells excluded](man/figures/standard-curve.png)
+![A synthetic IL-6 ELISA in the app: import of the plate, weighted 4PL curve, check of the samples and QC, report](man/figures/demo.gif)
 
 - Six calibration models, including 4PL and 5PL, with weighting and a comparison of models
 - Samples outside the quantification range are flagged, not extrapolated, by default

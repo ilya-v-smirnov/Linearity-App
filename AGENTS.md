@@ -92,4 +92,4 @@ shiny::runApp('.', port = 4321)             # preview config: .claude/launch.jso
 
 Example data: `inst/extdata/` (made by `data-raw/make_examples.R`, `data-raw/make_showcase.R`); demonstration
 analyses: `inst/examples/` (made by `data-raw/make_demo.R`); example report: `docs/example-report.pdf` (made by
-`data-raw/make_example_report.R`).
+`data-raw/make_example_report.R`); README animation: `man/figures/demo.gif` (made by `data-raw/make_demo_gif.py`).

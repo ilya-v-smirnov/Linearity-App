@@ -433,7 +433,7 @@ test_that('models are compared on a common scale', {
     # each p value has its own format: a small one does not turn the others into powers of ten
     small <- cmp
     small$lof.p <- rep(c(3.7e-8, 0.16), length.out = nrow(cmp))
-    expect_equal(LinearityApp:::comparison_table(small, 'en')[['Lack of fit, p']][1:2], c('< 0.001', '0.16'))
+    expect_equal(LinearityApp:::comparison_table(small, 'en')[['Lack of fit, p']][1:2], c('<\u00a00.001', '0.16'))
     tab <- LinearityApp:::comparison_table(compare_models(std), 'ru')
     expect_equal(names(tab)[1], tr('compare.model', 'ru'))
     # every model fitted: no column of notes

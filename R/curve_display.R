@@ -79,7 +79,8 @@ comparison_table <- function(cmp, lang, acceptance = NULL) {
         R2 = fmt(cmp$R2, '%.4f'),
         mean = fmt(cmp$mean.abs.error, '%.1f'),
         max = fmt(cmp$max.abs.error, '%.1f'),
-        lof = vapply(cmp$lof.p, function(p) if (is.na(p)) '' else lof_p_text(p), ''),
+        # a no-break space: "< 0.001" stays on one line in a narrow column
+        lof = vapply(cmp$lof.p, function(p) if (is.na(p)) '' else gsub(' ', '\u00a0', lof_p_text(p)), ''),
         rec = ifelse(cmp$lowest.aic, tr('compare.mark', lang), ''),
         note = comparison_status(cmp, lang),
         levels = acceptance_text(acceptance, cmp$model)
