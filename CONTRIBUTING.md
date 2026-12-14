@@ -79,6 +79,10 @@ The menu **Load an example** opens the analysis files of `inst/examples`
 (made by `data-raw/make_demo.R`). To add one, save it there with
 **Download analysis** and list it in `inst/examples/demos.yml`.
 
+The example report `docs/example-report.pdf` is made from the first
+example by `data-raw/make_example_report.R`: run it after a change of
+the report or of the example.
+
 ## Adding a language
 
 Copy `inst/i18n/en.yml` to `inst/i18n/<code>.yml`, translate the texts

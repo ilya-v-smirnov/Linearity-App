@@ -129,11 +129,11 @@ semicolon-separated with a decimal comma.
 ## 3. Standard curve
 
 ![Standard curve and weighted residuals for the synthetic IL-6 ELISA,
-with the excluded well marked by a red
-cross](../reference/figures/standard-curve.png)
+with the excluded wells marked by red
+crosses](../reference/figures/standard-curve.png)
 
 Standard curve and weighted residuals for the synthetic IL-6 ELISA, with
-the excluded well marked by a red cross
+the excluded wells marked by red crosses
 
 - **Background** shows the wells subtracted, their mean and SD, and
   every background well next to the calibrators. Choose the role to
@@ -235,7 +235,7 @@ choose a **short** or a **detailed** report.
 
 | Button | File |
 |----|----|
-| **Download report (Word)**, **Download report (PDF)** | the report, with the same content in both formats |
+| **Download report (Word)**, **Download report (PDF)** | the report, with the same content in both formats ([example of a short report](https://github.com/ilya-v-smirnov/Linearity-App/blob/main/docs/example-report.pdf)) |
 | **Download all tables (Excel)** | every table of the app in one workbook, each on its own sheet |
 | **Download analysis** | the data, settings, exclusions, report fields and comments as one `.json` file |
 

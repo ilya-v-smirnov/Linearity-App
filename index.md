@@ -5,18 +5,21 @@ plate assays (ELISA, BCA, Griess). It goes from the plate layout to a
 fitted curve, sample concentrations with 95 % confidence intervals, a
 quality assessment based on ICH M10 and a Word or PDF report.
 
-**[Try it online](https://isapps.shinyapps.io/Linearity-App/)** · [User
+**[Try it online](https://isapps.shinyapps.io/Linearity-App/)** ·
+**[Example report
+(PDF)](https://github.com/ilya-v-smirnov/Linearity-App/blob/main/docs/example-report.pdf)**
+· [User
 guide](https://ilya-v-smirnov.github.io/Linearity-App/articles/user-guide.html)
 ·
 [Methods](https://ilya-v-smirnov.github.io/Linearity-App/articles/methods.html)
 ·
 [Validation](https://ilya-v-smirnov.github.io/Linearity-App/articles/validation.html)
 
-![Weighted 4PL curve and residuals of a synthetic IL-6 ELISA, with one
-standard well excluded](reference/figures/standard-curve.png)
+![Weighted 4PL curve and residuals of a synthetic IL-6 ELISA, with three
+standard wells excluded](reference/figures/standard-curve.png)
 
-Weighted 4PL curve and residuals of a synthetic IL-6 ELISA, with one
-standard well excluded
+Weighted 4PL curve and residuals of a synthetic IL-6 ELISA, with three
+standard wells excluded
 
 - Six calibration models, including 4PL and 5PL, with weighting and a
   comparison of models
@@ -57,10 +60,10 @@ and the package [`drc`](https://cran.r-project.org/package=drc), on 14
 real calibrations with three weightings. The largest difference of a
 concentration, for the fits whose parameters the standards determine:
 
-| Model | Fits |    `nls` | `drc` |
-|-------|-----:|---------:|------:|
-| 4PL   |   37 | 0.0002 % | 0.1 % |
-| 5PL   |   14 |  0.002 % | 0.6 % |
+| Model | Fits |    `nls` |  `drc` |
+|-------|-----:|---------:|-------:|
+| 4PL   |   37 | 0.0002 % |  0.1 % |
+| 5PL   |   14 |  0.002 % | \< 1 % |
 
 In simulations the 95 % confidence intervals hold the true concentration
 in 94–96 % of the runs. The [validation
