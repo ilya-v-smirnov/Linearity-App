@@ -5,3 +5,8 @@
   title:
     en: "IL-6 ELISA, 96-well plate (synthetic)"
     ru: "ELISA IL-6, 96-луночный планшет (синтетический)"
+- id: smicb
+  file: demo_smicb.json
+  title:
+    en: "sMICB ELISA, plasma samples (real data)"
+    ru: "ELISA sMICB, образцы плазмы (реальные данные)"

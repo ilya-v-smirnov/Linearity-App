@@ -258,5 +258,21 @@ test_that('the examples of the menu exist and have a title in every language', {
     }
     html <- as.character(LinearityApp:::mod_import_ui('import', 'ru'))
     expect_match(html, 'id="import-demo_elisa"', fixed = TRUE)
+    expect_match(html, 'id="import-demo_smicb"', fixed = TRUE)
     expect_match(html, 'Импорт анализа', fixed = TRUE)
+})
+
+test_that('the example of real data holds the measurements of its data file and gives the saved results', {
+    path <- system.file('examples', 'demo_smicb.json', package = 'LinearityApp', mustWork = TRUE)
+    state <- LinearityApp:::read_analysis(path)
+    original <- load_sample('elisa')
+    for (col in c('type', 'sample.name', 'dilution', 'conc', 'OD')) {
+        expect_equal(state$data[[col]], original[[col]], info = col)
+    }
+    expect_identical(state$curve$units, ', ng/ml')
+    expect_length(LinearityApp:::analysis_differences(state), 0)
+    r <- LinearityApp:::analysis_result(state)
+    expect_identical(r$fit$model, 'LRM')
+    expect_equal(r$calibration_range, c(0.078, 2.5))
+    expect_match(state$report$comments, '10.1111/tan.70039', fixed = TRUE)
 })

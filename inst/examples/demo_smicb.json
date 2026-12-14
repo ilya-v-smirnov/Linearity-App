@@ -1,0 +1,98 @@
+{
+  "format": "LinearityApp analysis",
+  "format_version": 1,
+  "app_version": "0.5.0",
+  "saved": "2026-12-14T23:09:55+0000",
+  "source": {
+    "name": "elisa_smicb_comma.csv",
+    "md5": ""
+  },
+  "analyte": "sMICB",
+  "type": "ich_m10",
+  "criteria": null,
+  "background": {
+    "mode": "subtract",
+    "roles": ["blank"],
+    "exclusions": []
+  },
+  "curve": {
+    "model": "LRM",
+    "weights": "none",
+    "at_blank": "range",
+    "use_interval": false,
+    "interval_from": null,
+    "interval_to": null,
+    "xtitle": null,
+    "units": ", ng/ml",
+    "ytitle": null,
+    "exclusions": []
+  },
+  "options": {
+    "explore": false,
+    "above": false,
+    "below": false,
+    "nondetects": false,
+    "nd_method": "fixed",
+    "fixed_value": 0,
+    "lod_source": "blank",
+    "lod_value": null,
+    "lod_divisor": "lod_sqrt2"
+  },
+  "rounding": {
+    "fun": "signif",
+    "par": 3
+  },
+  "view": {
+    "by": "column",
+    "results_hidden": [],
+    "summary_hidden": []
+  },
+  "report": {
+    "date": null,
+    "title": "Example: ELISA of soluble MICB in plasma (real data)",
+    "operator": "",
+    "plate": "",
+    "type": "short",
+    "comments": "REAL DATA: soluble MICB in blood plasma (K2EDTA) of patients with prostate cancer, one plate of the study Stolbovaya et al., HLA 2025;105:e70039, doi:10.1111/tan.70039. The samples are coded by numbers; all patients gave written informed consent.\n\nThe model is that of the article: linear on log-log scales.\n\nWhat to note:\n- Standard 5 ng/ml: one of its two wells has no OD. The level is not accepted, so the range ends at 2.5 ng/ml.\n- The samples were measured once and the plate has no quality controls: precision and accuracy are not assessed.\n- Most samples are below the range. The samples above it would need a higher dilution.\n- The lowest standard, 0.078 ng/ml, is accepted on this plate. The article sets the LLOQ of the assay higher, at 0.156 ng/ml (0.312 ng/ml in a sample diluted 1:2).\n- The article reports a mean recovery of 66.9 % in plasma (matrix effect): the true concentrations may be higher.",
+    "comments_in_report": true
+  },
+  "problems": [],
+  "data": [
+    {
+      "column": "sample.name",
+      "type": "text",
+      "values": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, "74", "80", "81", "90", "91", "92", "93", "94", "95", "96", "97", "98", "99", "100", "101", "102", "103", "104", "105", "106", "107", "108", "109", "110", "111", "112", "113", "114", "115", "116", "117", "118", "119", "120", "121", "122", "123", "124", "125", "126", "127", "128", "129", "130", "131", "132", "133", "134", "135", "136", "137", "138", "139", "140", "141", "142", "143", "144", "145", "146", "147", "148", "149", "150", "151", "152", "153", "154", "155", "156", "157", "158", "159", "160", "161", "162", "163", "164", "165", null]
+    },
+    {
+      "column": "sample.date",
+      "type": "logical",
+      "values": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "column": "type",
+      "type": "text",
+      "values": ["standard", "standard", "standard", "standard", "standard", "standard", "standard", "blank", "standard", "standard", "standard", "standard", "standard", "standard", "standard", "blank", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "blank"]
+    },
+    {
+      "column": "dilution",
+      "type": "number",
+      "values": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, null]
+    },
+    {
+      "column": "conc",
+      "type": "number",
+      "values": [5, 2.5, 1.25, 0.625, 0.313, 0.156, 0.078, null, 5, 2.5, 1.25, 0.625, 0.313, 0.156, 0.078, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "column": "OD",
+      "type": "number",
+      "values": [null, 1.855, 1.009, 0.477, 0.3, 0.163, 0.107, 0.04, 3.286, 1.83, 0.943, 0.482, 0.261, 0.157, 0.104, 0.039, 1.578, 0.07, 0.444, 0.074, 0.064, 0.065, 0.098, 0.15, 0.073, 0.312, 0.467, 0.057, 0.115, 0.06, 0.059, 0.074, 1.85, 0.073, 0.07, 0.305, 0.06, 0.073, 0.09, 1.297, 0.099, 0.073, 0.117, 0.06, 0.104, 0.068, 0.125, 0.101, 0.088, 0.058, 0.124, 0.106, 0.09, 0.089, 0.481, 0.071, 0.066, 0.076, 0.242, 0.052, 0.075, 0.075, 0.063, 0.057, 0.068, 0.087, 0.089, 0.078, 0.096, 0.071, 0.105, 0.058, 0.094, 0.054, 0.094, 0.069, 0.067, 0.072, 2.119, 0.128, 0.063, 0.1, 0.074, 0.073, 0.07, 0.073, 0.072, 0.073, 0.07, 0.528, 3.5, 0.092, 0.172, 0.062, 0.193, 0.041]
+    }
+  ],
+  "check": {
+    "accepted": true,
+    "range": [0.078, 2.5],
+    "coefficients": [-0.138377151307496, 0.955691767763157],
+    "conc": [4.37972403800015, null, 1.08132161930193, null, null, null, null, 0.277186410596757, null, 0.714787213018525, 1.1458196125969, null, 0.185664544776378, null, null, null, null, null, null, 0.695550682279599, null, null, null, 3.54620110132014, null, null, 0.190848318099866, null, 0.157273003547214, null, 0.211644406444061, null, null, null, 0.209039745959028, 0.162419335266233, null, null, 1.18515877779501, null, null, null, 0.523562334951199, null, null, null, null, null, null, null, null, null, null, null, 0.159845251691948, null, null, null, null, null, null, null, null, 0.219466851846367, null, null, null, null, null, null, null, null, null, 1.31764023735792, null, null, 0.33544723692241, null, 0.391484312984501]
+  }
+}
