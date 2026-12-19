@@ -25,3 +25,8 @@
   title:
     en: "sEng ELISA, urine in preeclampsia (real data)"
     ru: "ELISA sEng, моча при преэклампсии (реальные данные)"
+- id: seng_plasma
+  file: demo_seng_plasma.json
+  title:
+    en: "sEng ELISA, plasma in preeclampsia (real data)"
+    ru: "ELISA sEng, плазма при преэклампсии (реальные данные)"

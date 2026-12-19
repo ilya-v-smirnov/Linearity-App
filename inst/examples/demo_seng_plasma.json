@@ -1,0 +1,98 @@
+{
+  "format": "LinearityApp analysis",
+  "format_version": 1,
+  "app_version": "0.5.0",
+  "saved": "2026-12-19T18:26:55+0000",
+  "source": {
+    "name": "elisa_seng_plasma.csv",
+    "md5": ""
+  },
+  "analyte": "sEng",
+  "type": "ich_m10",
+  "criteria": null,
+  "background": {
+    "mode": "subtract",
+    "roles": ["blank"],
+    "exclusions": []
+  },
+  "curve": {
+    "model": "QRM",
+    "weights": "none",
+    "at_blank": "range",
+    "use_interval": false,
+    "interval_from": null,
+    "interval_to": null,
+    "xtitle": null,
+    "units": ", ng/ml",
+    "ytitle": null,
+    "exclusions": []
+  },
+  "options": {
+    "explore": false,
+    "above": false,
+    "below": false,
+    "nondetects": false,
+    "nd_method": "fixed",
+    "fixed_value": 0,
+    "lod_source": "blank",
+    "lod_value": null,
+    "lod_divisor": "lod_sqrt2"
+  },
+  "rounding": {
+    "fun": "signif",
+    "par": 3
+  },
+  "view": {
+    "by": "column",
+    "results_hidden": [],
+    "summary_hidden": []
+  },
+  "report": {
+    "date": "2018-07-02",
+    "title": "Example: ELISA of soluble endoglin in plasma (real data)",
+    "operator": "",
+    "plate": "",
+    "type": "short",
+    "comments": "REAL DATA: soluble endoglin (sEng) in blood plasma of women with preeclampsia, run of 02.07.2018. Sandwich ELISA: capture antibody 4E4, detection antibody 4C9 labelled with peroxidase. The samples are coded by numbers.\n\nThe model is quadratic on log-log scales, the blank is subtracted. Each sample was measured at 1:200 and 1:500.\n\nWhat to note:\n- Samples P76/1 and P79/1: the well at 1:200 is above the range. Their concentrations come from 1:500, about 4000 ng/ml, and cannot be compared between the dilutions.\n- The other samples agree between the two dilutions; see Result Summary.\n- The standards are in two series. Each dilution of a sample has one well: the precision of samples is not assessed.",
+    "comments_in_report": true
+  },
+  "problems": [],
+  "data": [
+    {
+      "column": "sample.name",
+      "type": "text",
+      "values": [null, null, null, null, null, null, null, null, "P75/1", "P76/1", "P77/1", "P78/1", "P79/1", "P80/1", "P81/1", "P82/1", "P75/2", "P76/2", "P77/2", "P78/2", "P79/2", "P80/2", "P81/2", "P82/2", "P75/1", "P76/1", "P77/1", "P78/1", "P79/1", "P80/1", "P81/1", "P82/1", "P75/2", "P76/2", "P77/2", "P78/2", "P79/2", "P80/2", "P81/2", "P82/2", null, null, null, null, null, null, null, null]
+    },
+    {
+      "column": "sample.date",
+      "type": "logical",
+      "values": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "column": "type",
+      "type": "text",
+      "values": ["standard", "standard", "standard", "standard", "standard", "standard", "standard", "blank", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "standard", "standard", "standard", "standard", "standard", "standard", "standard", "blank"]
+    },
+    {
+      "column": "dilution",
+      "type": "number",
+      "values": [null, null, null, null, null, null, null, null, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, null, null, null, null, null, null, null, null]
+    },
+    {
+      "column": "conc",
+      "type": "number",
+      "values": [20, 10, 5, 2.5, 1.25, 0.625, 0.313, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 20, 10, 5, 2.5, 1.25, 0.625, 0.313, null]
+    },
+    {
+      "column": "OD",
+      "type": "number",
+      "values": [2.749, 1.485, 0.86, 0.47, 0.278, 0.15, 0.101, 0.051, 0.622, 2.855, 1.474, 1.137, 2.726, 1.556, 0.967, 0.62, 0.441, 0.89, 1.017, 0.547, 0.455, 0.64, 0.784, 0.526, 0.302, 1.201, 0.618, 0.479, 1.279, 0.644, 0.471, 0.275, 0.257, 0.441, 0.435, 0.263, 0.192, 0.28, 0.364, 0.257, 2.431, 1.281, 0.766, 0.424, 0.239, 0.134, 0.113, 0.081]
+    }
+  ],
+  "check": {
+    "accepted": true,
+    "range": [0.313, 20],
+    "coefficients": [-0.844847928857722, 1.08036111718429, -0.0975226129299426],
+    "conc": [753.390356996972, null, 2056.04509946167, 1515.00835199872, null, 2192.60594970501, 1254.70175701065, 750.59140243498, 505.0837859612, 1139.65276713363, 1330.36693558789, 649.279122787781, 523.933796415057, 778.636890443945, 984.229001138748, 620.439811624725, 802.304805534552, 4038.05952187995, 1869.4842271798, 1390.96124827993, 4347.44986790856, 1960.65226761638, 1363.87086218654, 714.260935213065, 655.752265843125, 1262.709464903, 1242.55747329643, 675.240526367144, 445.136614690217, 730.53822174743, 1006.06110890087, 655.752265843125]
+  }
+}
