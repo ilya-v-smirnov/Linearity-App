@@ -10,3 +10,4 @@ rsconnect/
 /_site/
 /doc/
 /Meta/
+.claude/launch.json
