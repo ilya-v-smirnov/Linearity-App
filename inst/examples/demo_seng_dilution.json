@@ -2,7 +2,7 @@
   "format": "LinearityApp analysis",
   "format_version": 1,
   "app_version": "0.5.0",
-  "saved": "2026-12-19T18:03:36+0000",
+  "saved": "2026-12-19T18:33:08+0000",
   "source": {
     "name": "elisa_seng_dilution.csv",
     "md5": ""
@@ -53,7 +53,7 @@
     "operator": "",
     "plate": "",
     "type": "short",
-    "comments": "REAL DATA: dilution linearity of soluble endoglin (sEng) in cerebrospinal fluid, run of 27.03.2018. Sandwich ELISA: capture antibody 4E4, detection antibody 4C9 labelled with peroxidase. The samples are coded by numbers.\n\nThe model is quadratic on log-log scales, the blank is subtracted.\n\nWhat to note:\n- Sample 29106: the concentration rises with the dilution, from 5.1 ng/ml at 1:2 to 12.7 ng/ml at 1:16. The dilution is not linear; see Result Summary.\n- The other samples are linear within the limits. Most of their 1:8 and 1:16 wells are below the range.\n- Each standard level and each dilution has one well: the levels are accepted by the bias only, the precision is not assessed.",
+    "comments": "REAL DATA: dilution linearity of soluble endoglin (sEng) in cerebrospinal fluid, run of 27.03.2018. Sandwich ELISA: capture antibody 4E4, detection antibody 4C9 labelled with peroxidase. The samples are coded by numbers. The data are published in Smirnov et al., Scand J Clin Lab Invest 2018;78:515-523, doi:10.1080/00365513.2018.1516892.\n\nThe model is quadratic on log-log scales, the blank is subtracted.\n\nWhat to note:\n- Sample 29106: the concentration rises with the dilution, from 5.1 ng/ml at 1:2 to 12.7 ng/ml at 1:16. The dilution is not linear; see Result Summary.\n- The other samples are linear within the limits. Most of their 1:8 and 1:16 wells are below the range.\n- Each standard level and each dilution has one well: the levels are accepted by the bias only, the precision is not assessed.",
     "comments_in_report": true
   },
   "problems": [],

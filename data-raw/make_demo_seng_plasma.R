@@ -14,7 +14,9 @@ data <- check_assay(read_assay(file.path('inst/extdata', source_file)))
 comments <- paste(
     paste('REAL DATA: soluble endoglin (sEng) in blood plasma of women with preeclampsia, run of 02.07.2018. Sandwich',
           'ELISA: capture antibody 4E4, detection antibody 4C9 labelled with peroxidase. The samples are coded by',
-          'numbers.'),
+          'numbers.',
+          'The data are published in Smirnov et al., Scand J Clin Lab Invest 2018;78:515-523,',
+          'doi:10.1080/00365513.2018.1516892.'),
     '',
     'The model is quadratic on log-log scales, the blank is subtracted. Each sample was measured at 1:200 and 1:500.',
     '',

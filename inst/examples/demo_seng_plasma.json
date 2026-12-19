@@ -2,7 +2,7 @@
   "format": "LinearityApp analysis",
   "format_version": 1,
   "app_version": "0.5.0",
-  "saved": "2026-12-19T18:26:55+0000",
+  "saved": "2026-12-19T18:33:13+0000",
   "source": {
     "name": "elisa_seng_plasma.csv",
     "md5": ""
@@ -53,7 +53,7 @@
     "operator": "",
     "plate": "",
     "type": "short",
-    "comments": "REAL DATA: soluble endoglin (sEng) in blood plasma of women with preeclampsia, run of 02.07.2018. Sandwich ELISA: capture antibody 4E4, detection antibody 4C9 labelled with peroxidase. The samples are coded by numbers.\n\nThe model is quadratic on log-log scales, the blank is subtracted. Each sample was measured at 1:200 and 1:500.\n\nWhat to note:\n- Samples P76/1 and P79/1: the well at 1:200 is above the range. Their concentrations come from 1:500, about 4000 ng/ml, and cannot be compared between the dilutions.\n- The other samples agree between the two dilutions; see Result Summary.\n- The standards are in two series. Each dilution of a sample has one well: the precision of samples is not assessed.",
+    "comments": "REAL DATA: soluble endoglin (sEng) in blood plasma of women with preeclampsia, run of 02.07.2018. Sandwich ELISA: capture antibody 4E4, detection antibody 4C9 labelled with peroxidase. The samples are coded by numbers. The data are published in Smirnov et al., Scand J Clin Lab Invest 2018;78:515-523, doi:10.1080/00365513.2018.1516892.\n\nThe model is quadratic on log-log scales, the blank is subtracted. Each sample was measured at 1:200 and 1:500.\n\nWhat to note:\n- Samples P76/1 and P79/1: the well at 1:200 is above the range. Their concentrations come from 1:500, about 4000 ng/ml, and cannot be compared between the dilutions.\n- The other samples agree between the two dilutions; see Result Summary.\n- The standards are in two series. Each dilution of a sample has one well: the precision of samples is not assessed.",
     "comments_in_report": true
   },
   "problems": [],
