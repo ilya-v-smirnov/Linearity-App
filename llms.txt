@@ -95,8 +95,8 @@ the comparison.
 ## AI assistance
 
 The 2026 version was written with AI coding tools: Claude Code and, for
-a few changes, Codex. ChatGPT Astra was used to look for errors in the
-code and problems in the design of the app. The instructions for the
+a few changes, Codex. ChatGPT Astra 6.2 was used to look for errors in
+the code and problems in the design of the app. The instructions for the
 tools are in
 [CLAUDE.md](https://github.com/ilya-v-smirnov/Linearity-App/blob/main/CLAUDE.md)
 and

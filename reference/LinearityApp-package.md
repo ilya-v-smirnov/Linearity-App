@@ -23,11 +23,9 @@ Useful links:
 ## Author
 
 **Maintainer**: Ilya Smirnov <smirnov.iv.mail@gmail.com>
-([ORCID](https://orcid.org/0000-0002-1341-825X)) (University of
-Southampton, UK)
+([ORCID](https://orcid.org/0000-0002-1341-825X))
 
 Authors:
 
 - Ilya Smirnov <smirnov.iv.mail@gmail.com>
-  ([ORCID](https://orcid.org/0000-0002-1341-825X)) (University of
-  Southampton, UK)
+  ([ORCID](https://orcid.org/0000-0002-1341-825X))

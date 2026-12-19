@@ -3,8 +3,7 @@
 ## Authors
 
 - **Ilya Smirnov**. Author, maintainer.
-  [](https://orcid.org/0000-0002-1341-825X)  
-  University of Southampton, UK
+  [](https://orcid.org/0000-0002-1341-825X)
 
 ## Citation
 
