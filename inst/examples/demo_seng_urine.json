@@ -1,0 +1,98 @@
+{
+  "format": "LinearityApp analysis",
+  "format_version": 1,
+  "app_version": "0.5.0",
+  "saved": "2026-12-19T18:16:57+0000",
+  "source": {
+    "name": "elisa_seng_urine.csv",
+    "md5": ""
+  },
+  "analyte": "sEng",
+  "type": "ich_m10",
+  "criteria": null,
+  "background": {
+    "mode": "subtract",
+    "roles": ["blank"],
+    "exclusions": []
+  },
+  "curve": {
+    "model": "QRM",
+    "weights": "none",
+    "at_blank": "range",
+    "use_interval": false,
+    "interval_from": null,
+    "interval_to": null,
+    "xtitle": null,
+    "units": ", ng/ml",
+    "ytitle": null,
+    "exclusions": []
+  },
+  "options": {
+    "explore": false,
+    "above": false,
+    "below": false,
+    "nondetects": false,
+    "nd_method": "fixed",
+    "fixed_value": 0,
+    "lod_source": "blank",
+    "lod_value": null,
+    "lod_divisor": "lod_sqrt2"
+  },
+  "rounding": {
+    "fun": "signif",
+    "par": 3
+  },
+  "view": {
+    "by": "column",
+    "results_hidden": [],
+    "summary_hidden": []
+  },
+  "report": {
+    "date": "2018-01-30",
+    "title": "Example: ELISA of soluble endoglin in urine (real data)",
+    "operator": "",
+    "plate": "",
+    "type": "short",
+    "comments": "REAL DATA: soluble endoglin (sEng) in urine of women with preeclampsia, run of 30.01.2018. Sandwich ELISA: capture antibody 4E4, detection antibody 4C9 labelled with peroxidase. The samples are coded by numbers.\n\nThe model is quadratic on log-log scales, the blank is subtracted. Each sample was measured in serial dilutions.\n\nWhat to note:\n- Sample U61/1: the wells at 1:10 to 1:40 are above the range (3.5 is the highest OD of the run). It is quantified at 1:80 to 1:640, about 1200 ng/ml.\n- All five samples are linear between the dilutions; see Result Summary.\n- Each standard level and each dilution has one well: the levels are accepted by the bias only, the precision is not assessed.",
+    "comments_in_report": true
+  },
+  "problems": [],
+  "data": [
+    {
+      "column": "sample.name",
+      "type": "text",
+      "values": [null, null, null, null, null, null, null, null, "U49/1", "U49/1", "U49/1", "U49/1", "U50/1", "U50/1", "U50/1", "U50/1", "U61/1", "U61/1", "U61/1", "U61/1", "U61/1", "U61/1", "U61/1", null, "U52/1", "U52/1", "U52/1", "U52/1", "U61/2", "U61/2", "U61/2", "U61/2", null, null]
+    },
+    {
+      "column": "sample.date",
+      "type": "logical",
+      "values": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "column": "type",
+      "type": "text",
+      "values": ["standard", "standard", "standard", "standard", "standard", "standard", "standard", "blank", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "blank", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "blank", "blank"]
+    },
+    {
+      "column": "dilution",
+      "type": "number",
+      "values": [null, null, null, null, null, null, null, null, 10, 20, 40, 80, 10, 20, 40, 80, 10, 20, 40, 80, 160, 320, 640, null, 10, 20, 40, 80, 10, 20, 40, 80, null, null]
+    },
+    {
+      "column": "conc",
+      "type": "number",
+      "values": [20, 10, 5, 2.5, 1.25, 0.625, 0.313, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "column": "OD",
+      "type": "number",
+      "values": [2.51, 1.562, 0.758, 0.423, 0.232, 0.137, 0.093, 0.066, 2.473, 1.595, 0.759, 0.43, 1.059, 0.665, 0.326, 0.199, 3.5, 3.5, 3.055, 1.983, 1.148, 0.643, 0.313, 0.061, 1.956, 1.121, 0.509, 0.292, 1.039, 0.599, 0.296, 0.175, 0.048, 0.034]
+    }
+  ],
+  "check": {
+    "accepted": true,
+    "range": [0.313, 20],
+    "coefficients": [-0.842781802461951, 1.06259981656474, -0.0771196893469582],
+    "conc": [187.010155688549, 224.617223446026, 193.833628702296, 204.349223796415, 70.4825205778376, 83.5523719413736, 74.2915760823811, 81.6402126331269, null, null, null, 1155.34084223534, 1235.41867068067, 1287.28826318152, 1133.44166961772, 142.135835995129, 150.324686888946, 123.699193140819, 130.558154060357, 68.9820735745126, 74.2973716111907, 66.3369927064126, 69.0568995988696]
+  }
+}

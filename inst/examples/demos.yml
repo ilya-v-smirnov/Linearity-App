@@ -20,3 +20,8 @@
   title:
     en: "sEng ELISA, dilution linearity in CSF (real data)"
     ru: "ELISA sEng, линейность разведения ликвора (реальные данные)"
+- id: seng_urine
+  file: demo_seng_urine.json
+  title:
+    en: "sEng ELISA, urine in preeclampsia (real data)"
+    ru: "ELISA sEng, моча при преэклампсии (реальные данные)"
