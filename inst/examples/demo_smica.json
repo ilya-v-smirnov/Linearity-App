@@ -1,0 +1,98 @@
+{
+  "format": "LinearityApp analysis",
+  "format_version": 1,
+  "app_version": "0.5.0",
+  "saved": "2026-12-19T19:31:20+0000",
+  "source": {
+    "name": "elisa_smica.csv",
+    "md5": ""
+  },
+  "analyte": "sMICA",
+  "type": "ich_m10",
+  "criteria": null,
+  "background": {
+    "mode": "subtract",
+    "roles": ["blank"],
+    "exclusions": []
+  },
+  "curve": {
+    "model": "LRM",
+    "weights": "none",
+    "at_blank": "range",
+    "use_interval": false,
+    "interval_from": null,
+    "interval_to": null,
+    "xtitle": null,
+    "units": ", ng/ml",
+    "ytitle": null,
+    "exclusions": []
+  },
+  "options": {
+    "explore": false,
+    "above": false,
+    "below": false,
+    "nondetects": false,
+    "nd_method": "fixed",
+    "fixed_value": 0,
+    "lod_source": "blank",
+    "lod_value": null,
+    "lod_divisor": "lod_sqrt2"
+  },
+  "rounding": {
+    "fun": "signif",
+    "par": 3
+  },
+  "view": {
+    "by": "column",
+    "results_hidden": [],
+    "summary_hidden": []
+  },
+  "report": {
+    "date": "2023-10-15",
+    "title": "Example: ELISA of soluble MICA in plasma (real data)",
+    "operator": "",
+    "plate": "",
+    "type": "short",
+    "comments": "REAL DATA: soluble MICA in blood plasma (K2EDTA) of patients with prostate cancer, run of 15.10.2023. The data are published in Stolbovaya et al., HLA 2025;105:e70039, doi:10.1111/tan.70039. The samples are coded by numbers; all patients gave written informed consent. They are the samples of the sMICB example.\n\nThe model is linear on log-log scales, the blank is subtracted.\n\nWhat to note:\n- All standard levels are accepted, but the lack-of-fit test of the linear model on log-log scales is significant: compare the models.\n- Many samples are below the range. The samples above it would need a higher dilution.",
+    "comments_in_report": true
+  },
+  "problems": [],
+  "data": [
+    {
+      "column": "sample.name",
+      "type": "text",
+      "values": [null, null, null, null, null, null, null, null, null, null, null, null, null, "74", "80", "81", "90", "91", "92", "93", "94", "95", "96", "97", "98", "99", "100", "101", "102", "103", "104", "105", "106", "107", "108", "109", "110", "111", "112", "113", "114", "115", "116", "117", "118", "119", "120", "121", "122", "123", "124", "125", "126", "127", "128", "129", "130", "131", "132", "133", "134", "135", "136", "137", "138", "139", "140", "141", "142", "143", "144", "145", "146", "147", "148", "149", "150", "151", "152", "153", "154", "155", "156", "157", "158", "159", "160", "161", "162", "163", "164", "165", null]
+    },
+    {
+      "column": "sample.date",
+      "type": "logical",
+      "values": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "column": "type",
+      "type": "text",
+      "values": ["standard", "standard", "standard", "standard", "standard", "standard", "blank", "standard", "standard", "standard", "standard", "standard", "standard", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "blank"]
+    },
+    {
+      "column": "dilution",
+      "type": "number",
+      "values": [null, null, null, null, null, null, null, null, null, null, null, null, null, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, null]
+    },
+    {
+      "column": "conc",
+      "type": "number",
+      "values": [20, 10, 5, 2.5, 1.25, 0.625, null, 20, 10, 5, 2.5, 1.25, 0.625, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "column": "OD",
+      "type": "number",
+      "values": [2.735, 1.342, 0.69, 0.327, 0.259, 0.139, 0.053, 2.662, 1.314, 0.701, 0.331, 0.234, 0.146, 0.089, 0.339, 1.593, 0.133, 0.133, 0.133, 2.054, 0.151, 0.101, 0.371, 1.7, 0.16, 0.175, 0.135, 0.116, 0.111, 0.202, 0.132, 0.244, 0.115, 0.16, 0.114, 0.13, 0.07, 0.084, 0.172, 0.181, 0.158, 0.169, 0.218, 0.179, 0.132, 0.123, 0.145, 0.187, 0.122, 0.131, 0.12, 0.311, 0.096, 0.102, 0.102, 0.17, 0.096, 0.12, 0.096, 0.07, 0.089, 0.105, 0.088, 0.114, 0.754, 0.091, 0.072, 0.14, 0.082, 0.115, 0.15, 0.143, 0.162, 0.15, 0.102, 0.56, 0.1, 0.165, 0.086, 0.098, 0.063, 0.085, 0.082, 0.13, 0.173, 1.913, 0.087, 0.292, 0.143, 0.168, 0.077, 0.077, 0.057]
+    }
+  ],
+  "check": {
+    "accepted": true,
+    "range": [0.625, 20],
+    "coefficients": [-0.86745887035847, 0.972075280685043],
+    "conc": [null, 4.27584687664117, 24.3072200401242, null, null, null, 31.8318951298656, 1.40101669085014, null, 4.77224704235064, 26.0485743924145, 1.53631181693095, 1.76253296114619, null, null, null, 2.17172691470935, null, 2.81245165933285, null, 1.53631181693095, null, null, null, null, 1.71722024442964, 1.85325529505674, 1.50621638410571, 1.67194089580481, 2.41526321803732, 1.82300042715042, null, null, 1.31102027161024, 1.9441018636678, null, null, null, 3.84280906963504, null, null, null, 1.68703025270906, null, null, null, null, null, null, null, null, 10.799851021297, null, null, null, null, null, 1.38600578252032, 1.28105920008121, 1.56642372284065, 1.38600578252032, null, 7.72994022000908, null, 1.6116218172623, null, null, null, null, null, null, 1.73232081663871, 29.5245196593548, null, 3.54972800598581, 1.28105920008121, 1.65685534084326, null, null]
+  }
+}

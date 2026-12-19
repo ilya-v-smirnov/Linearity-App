@@ -10,6 +10,11 @@
   title:
     en: "sMICB ELISA, plasma samples (real data)"
     ru: "ELISA sMICB, образцы плазмы (реальные данные)"
+- id: smica
+  file: demo_smica.json
+  title:
+    en: "sMICA ELISA, plasma samples (real data)"
+    ru: "ELISA sMICA, образцы плазмы (реальные данные)"
 - id: seng
   file: demo_seng.json
   title:
