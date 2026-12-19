@@ -2,7 +2,7 @@
   "format": "LinearityApp analysis",
   "format_version": 1,
   "app_version": "0.5.0",
-  "saved": "2026-12-19T18:33:06+0000",
+  "saved": "2026-12-19T19:38:22+0000",
   "source": {
     "name": "elisa_seng_csf.csv",
     "md5": ""
@@ -53,7 +53,7 @@
     "operator": "",
     "plate": "",
     "type": "short",
-    "comments": "REAL DATA: soluble endoglin (sEng) in cerebrospinal fluid, one plate of a run of 29.03.2018. Sandwich ELISA: capture antibody 4E4, detection antibody 4C9 labelled with peroxidase. The samples are coded by numbers. The data are published in Smirnov et al., Scand J Clin Lab Invest 2018;78:515-523, doi:10.1080/00365513.2018.1516892.\n\nThe model is quadratic on log-log scales, the blank is subtracted.\n\nWhat to note:\n- All standard levels are accepted. The linear model on log-log scales also passes them, but its lack-of-fit test is significant: compare the models.\n- The samples were measured once and the plate has no quality controls: precision and accuracy are not assessed.\n- A separate recovery test in CSF (run of 27.03.2018, three samples, 5 to 15 ng/ml added) gave a mean recovery of 81.6 % (SD 5.4): the true concentrations may be higher.",
+    "comments": "REAL DATA: soluble endoglin (sEng) in cerebrospinal fluid, one plate of a run of 29.03.2018. Sandwich ELISA: capture antibody 4E4, detection antibody 4C9 labelled with peroxidase. The samples are coded by numbers. The data are published in Smirnov et al., Scand J Clin Lab Invest 2018;78:515-523, doi:10.1080/00365513.2018.1516892.\n\nThe model is quadratic on log-log scales, the blank is subtracted.\n\nWhat to note:\n- All standard levels are accepted. The linear model on log-log scales also passes them, but its lack-of-fit test is significant: compare the models.\n- A separate recovery test in CSF (run of 27.03.2018, three samples, 5 to 15 ng/ml added) gave a mean recovery of 81.6 % (SD 5.4): the true concentrations may be higher.",
     "comments_in_report": true
   },
   "problems": [],

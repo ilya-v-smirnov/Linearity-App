@@ -22,7 +22,6 @@ comments <- paste(
     'What to note:',
     paste('- Standard 5 ng/ml: one of its two wells has no OD. The level is not accepted, so the range ends at',
           '2.5 ng/ml.'),
-    '- The samples were measured once and the plate has no quality controls: precision and accuracy are not assessed.',
     '- Most samples are below the range. The samples above it would need a higher dilution.',
     paste('- The lowest standard, 0.078 ng/ml, is accepted on this plate. The article sets the LLOQ of the assay',
           'higher, at 0.156 ng/ml (0.312 ng/ml in a sample diluted 1:2).'),

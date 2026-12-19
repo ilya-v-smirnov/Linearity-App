@@ -24,7 +24,6 @@ comments <- paste(
     'What to note:',
     paste('- All standard levels are accepted. The linear model on log-log scales also passes them, but its',
           'lack-of-fit test is significant: compare the models.'),
-    '- The samples were measured once and the plate has no quality controls: precision and accuracy are not assessed.',
     paste('- A separate recovery test in CSF (run of 27.03.2018, three samples, 5 to 15 ng/ml added) gave a mean',
           'recovery of 81.6 % (SD 5.4): the true concentrations may be higher.'),
     sep = '\n'
