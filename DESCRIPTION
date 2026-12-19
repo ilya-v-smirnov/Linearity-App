@@ -3,7 +3,7 @@ Title: Standard Curve Analysis for Laboratory Assays
 Version: 0.5.0
 Authors@R:
     person("Ilya", "Smirnov", , "smirnov.iv.mail@gmail.com", role = c("aut", "cre"),
-           comment = c(ORCID = "0000-0002-1341-825X", "University of Southampton, UK"))
+           comment = c(ORCID = "0000-0002-1341-825X"))
 Description: A 'shiny' application and a set of functions to calculate analyte
     concentrations from optical densities measured in laboratory assays
     (sandwich ELISA, BCA, Griess and others). Fits linear, quadratic,

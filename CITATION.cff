@@ -10,7 +10,6 @@ authors:
   - family-names: Smirnov
     given-names: Ilya
     orcid: https://orcid.org/0000-0002-1341-825X
-    affiliation: University of Southampton, UK
 version: 0.5.0
 date-released: "2026-12-14"
 license: MIT

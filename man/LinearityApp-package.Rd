@@ -18,11 +18,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Ilya Smirnov \email{smirnov.iv.mail@gmail.com} (\href{https://orcid.org/0000-0002-1341-825X}{ORCID}) (University of Southampton, UK)
+\strong{Maintainer}: Ilya Smirnov \email{smirnov.iv.mail@gmail.com} (\href{https://orcid.org/0000-0002-1341-825X}{ORCID})
 
 Authors:
 \itemize{
-  \item Ilya Smirnov \email{smirnov.iv.mail@gmail.com} (\href{https://orcid.org/0000-0002-1341-825X}{ORCID}) (University of Southampton, UK)
+  \item Ilya Smirnov \email{smirnov.iv.mail@gmail.com} (\href{https://orcid.org/0000-0002-1341-825X}{ORCID})
 }
 
 }
