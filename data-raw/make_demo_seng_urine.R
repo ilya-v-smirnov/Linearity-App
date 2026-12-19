@@ -24,8 +24,6 @@ comments <- paste(
     paste('- Sample U61/1: the wells at 1:10 to 1:40 are above the range (3.5 is the highest OD of the run). It is',
           'quantified at 1:80 to 1:640, about 1200 ng/ml.'),
     '- All five samples are linear between the dilutions; see Result Summary.',
-    paste('- Each standard level and each dilution has one well: the levels are accepted by the bias only, the',
-          'precision is not assessed.'),
     sep = '\n'
 )
 

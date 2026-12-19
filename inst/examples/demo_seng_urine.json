@@ -2,7 +2,7 @@
   "format": "LinearityApp analysis",
   "format_version": 1,
   "app_version": "0.5.0",
-  "saved": "2026-12-19T18:33:11+0000",
+  "saved": "2026-12-19T19:42:51+0000",
   "source": {
     "name": "elisa_seng_urine.csv",
     "md5": ""
@@ -53,7 +53,7 @@
     "operator": "",
     "plate": "",
     "type": "short",
-    "comments": "REAL DATA: soluble endoglin (sEng) in urine of women with preeclampsia, run of 30.01.2018. Sandwich ELISA: capture antibody 4E4, detection antibody 4C9 labelled with peroxidase. The samples are coded by numbers. The data are published in Smirnov et al., Scand J Clin Lab Invest 2018;78:515-523, doi:10.1080/00365513.2018.1516892.\n\nThe model is quadratic on log-log scales, the blank is subtracted. Each sample was measured in serial dilutions.\n\nWhat to note:\n- Sample U61/1: the wells at 1:10 to 1:40 are above the range (3.5 is the highest OD of the run). It is quantified at 1:80 to 1:640, about 1200 ng/ml.\n- All five samples are linear between the dilutions; see Result Summary.\n- Each standard level and each dilution has one well: the levels are accepted by the bias only, the precision is not assessed.",
+    "comments": "REAL DATA: soluble endoglin (sEng) in urine of women with preeclampsia, run of 30.01.2018. Sandwich ELISA: capture antibody 4E4, detection antibody 4C9 labelled with peroxidase. The samples are coded by numbers. The data are published in Smirnov et al., Scand J Clin Lab Invest 2018;78:515-523, doi:10.1080/00365513.2018.1516892.\n\nThe model is quadratic on log-log scales, the blank is subtracted. Each sample was measured in serial dilutions.\n\nWhat to note:\n- Sample U61/1: the wells at 1:10 to 1:40 are above the range (3.5 is the highest OD of the run). It is quantified at 1:80 to 1:640, about 1200 ng/ml.\n- All five samples are linear between the dilutions; see Result Summary.",
     "comments_in_report": true
   },
   "problems": [],

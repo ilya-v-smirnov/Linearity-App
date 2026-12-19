@@ -24,8 +24,6 @@ comments <- paste(
     paste('- Sample 29106: the concentration rises with the dilution, from 5.1 ng/ml at 1:2 to 12.7 ng/ml at 1:16.',
           'The dilution is not linear; see Result Summary.'),
     '- The other samples are linear within the limits. Most of their 1:8 and 1:16 wells are below the range.',
-    paste('- Each standard level and each dilution has one well: the levels are accepted by the bias only, the',
-          'precision is not assessed.'),
     sep = '\n'
 )
 

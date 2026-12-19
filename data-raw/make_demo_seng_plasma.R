@@ -24,7 +24,6 @@ comments <- paste(
     paste('- Samples P76/1 and P79/1: the well at 1:200 is above the range. Their concentrations come from 1:500,',
           'about 4000 ng/ml, and cannot be compared between the dilutions.'),
     '- The other samples agree between the two dilutions; see Result Summary.',
-    '- The standards are in two series. Each dilution of a sample has one well: the precision of samples is not assessed.',
     sep = '\n'
 )
 
