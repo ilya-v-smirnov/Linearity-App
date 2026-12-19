@@ -10,3 +10,13 @@
   title:
     en: "sMICB ELISA, plasma samples (real data)"
     ru: "ELISA sMICB, образцы плазмы (реальные данные)"
+- id: seng
+  file: demo_seng.json
+  title:
+    en: "sEng ELISA, cerebrospinal fluid (real data)"
+    ru: "ELISA sEng, образцы ликвора (реальные данные)"
+- id: seng_dilution
+  file: demo_seng_dilution.json
+  title:
+    en: "sEng ELISA, dilution linearity in CSF (real data)"
+    ru: "ELISA sEng, линейность разведения ликвора (реальные данные)"

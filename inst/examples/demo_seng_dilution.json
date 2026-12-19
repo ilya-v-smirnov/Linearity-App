@@ -1,0 +1,98 @@
+{
+  "format": "LinearityApp analysis",
+  "format_version": 1,
+  "app_version": "0.5.0",
+  "saved": "2026-12-19T18:03:36+0000",
+  "source": {
+    "name": "elisa_seng_dilution.csv",
+    "md5": ""
+  },
+  "analyte": "sEng",
+  "type": "ich_m10",
+  "criteria": null,
+  "background": {
+    "mode": "subtract",
+    "roles": ["blank"],
+    "exclusions": []
+  },
+  "curve": {
+    "model": "QRM",
+    "weights": "none",
+    "at_blank": "range",
+    "use_interval": false,
+    "interval_from": null,
+    "interval_to": null,
+    "xtitle": null,
+    "units": ", ng/ml",
+    "ytitle": null,
+    "exclusions": []
+  },
+  "options": {
+    "explore": false,
+    "above": false,
+    "below": false,
+    "nondetects": false,
+    "nd_method": "fixed",
+    "fixed_value": 0,
+    "lod_source": "blank",
+    "lod_value": null,
+    "lod_divisor": "lod_sqrt2"
+  },
+  "rounding": {
+    "fun": "signif",
+    "par": 3
+  },
+  "view": {
+    "by": "column",
+    "results_hidden": [],
+    "summary_hidden": []
+  },
+  "report": {
+    "date": "2018-03-27",
+    "title": "Example: dilution linearity of soluble endoglin in CSF (real data)",
+    "operator": "",
+    "plate": "",
+    "type": "short",
+    "comments": "REAL DATA: dilution linearity of soluble endoglin (sEng) in cerebrospinal fluid, run of 27.03.2018. Sandwich ELISA: capture antibody 4E4, detection antibody 4C9 labelled with peroxidase. The samples are coded by numbers.\n\nThe model is quadratic on log-log scales, the blank is subtracted.\n\nWhat to note:\n- Sample 29106: the concentration rises with the dilution, from 5.1 ng/ml at 1:2 to 12.7 ng/ml at 1:16. The dilution is not linear; see Result Summary.\n- The other samples are linear within the limits. Most of their 1:8 and 1:16 wells are below the range.\n- Each standard level and each dilution has one well: the levels are accepted by the bias only, the precision is not assessed.",
+    "comments_in_report": true
+  },
+  "problems": [],
+  "data": [
+    {
+      "column": "sample.name",
+      "type": "text",
+      "values": [null, null, null, null, null, null, null, null, "29106", "29109", "30166", "29498", "30172", "29402", "29728", null, "29106", "29109", "30166", "29498", "30172", "29402", "29728", null, "29106", "29109", "30166", "29498", "30172", "29402", "29728", null, "29106", "29109", "30166", "29498", "30172", "29402", "29728", null]
+    },
+    {
+      "column": "sample.date",
+      "type": "logical",
+      "values": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "column": "type",
+      "type": "text",
+      "values": ["standard", "standard", "standard", "standard", "standard", "standard", "standard", "blank", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "blank", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "blank", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "blank", "sample", "sample", "sample", "sample", "sample", "sample", "sample", "blank"]
+    },
+    {
+      "column": "dilution",
+      "type": "number",
+      "values": [null, null, null, null, null, null, null, null, 2, 2, 2, 2, 2, 2, 2, null, 4, 4, 4, 4, 4, 4, 4, null, 8, 8, 8, 8, 8, 8, 8, null, 16, 16, 16, 16, 16, 16, 16, null]
+    },
+    {
+      "column": "conc",
+      "type": "number",
+      "values": [20, 10, 5, 2.5, 1.25, 0.625, 0.313, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+    },
+    {
+      "column": "OD",
+      "type": "number",
+      "values": [1.857, 1.032, 0.573, 0.322, 0.173, 0.105, 0.077, 0.041, 0.315, 0.203, 0.161, 0.156, 0.217, 0.21, 0.149, 0.046, 0.217, 0.113, 0.099, 0.093, 0.12, 0.128, 0.085, 0.048, 0.159, 0.07, 0.069, 0.064, 0.083, 0.079, 0.063, 0.041, 0.128, 0.056, 0.059, 0.054, 0.066, 0.072, 0.058, 0.045]
+    }
+  ],
+  "check": {
+    "accepted": true,
+    "range": [0.313, 20],
+    "coefficients": [-0.975119829030918, 1.02311984232508, -0.053528434394241],
+    "conc": [5.10811133812925, 2.98263450910378, 2.20151578107052, 2.10905065540187, 3.24488189069482, 3.1136371900704, 1.97976773720484, 6.48976378138963, 2.63463833753788, 2.12031838613961, 1.8996526070229, 2.89180469849763, 3.18589568987059, 1.60483651874166, 8.65806944339101, null, null, null, 3.0619411157009, 2.76593043731522, null, 12.7435827594824, null, null, null, null, null, null]
+  }
+}
