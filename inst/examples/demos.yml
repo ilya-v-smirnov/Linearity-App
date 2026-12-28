@@ -5,6 +5,11 @@
   title:
     en: "IL-6 ELISA, 96-well plate (synthetic)"
     ru: "ELISA IL-6, 96-луночный планшет (синтетический)"
+- id: bca
+  file: demo_bca.json
+  title:
+    en: "BCA assay, purified proteins (real data)"
+    ru: "BCA, очищенные белки (реальные данные)"
 - id: smicb
   file: demo_smicb.json
   title:
