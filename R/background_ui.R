@@ -313,11 +313,12 @@ background_comparison <- function(bg) {
     if (length(tested) < 2) return(out)
     test <- test[test$role %in% tested, , drop = FALSE]
     test$role <- factor(test$role, levels = tested)
-    fit <- stats::aov(OD ~ role, data = test)
-    if (sum(stats::residuals(fit)^2) <= 0) {
+    # Checked on the OD: the residuals of equal values are not exactly 0 (rounding error)
+    if (all(tapply(test$OD, test$role, function(x) max(x) == min(x)))) {
         out$status <- 'no_variance'
         return(out)
     }
+    fit <- stats::aov(OD ~ role, data = test)
     hsd <- stats::TukeyHSD(fit, 'role')$role
     # The rows are named "role2-role1" (the roles have no hyphen)
     parts <- do.call(rbind, strsplit(rownames(hsd), '-', fixed = TRUE))
@@ -415,7 +416,8 @@ plot_background_comparison <- function(cmp, lang = 'en') {
                             stroke = 1) +
         ggplot2::scale_shape_manual(values = c(used = 16, untested = 1, excluded = 4)) +
         ggplot2::scale_colour_manual(values = c(used = 'grey30', untested = 'grey30', excluded = 'red')) +
-        ggplot2::scale_x_discrete(labels = stats::setNames(labels, roles), drop = FALSE) +
+        # The limits given: with single wells only, no layer has the roles as groups of x
+        ggplot2::scale_x_discrete(labels = stats::setNames(labels, roles), limits = roles, drop = FALSE) +
         ggplot2::labs(x = NULL, y = tr('bg.od_measured', lang)) +
         lin_theme() +
         # The kinds of wells (filled, open, red crosses) are told in the help of the plot
@@ -433,8 +435,10 @@ plot_background_comparison <- function(cmp, lang = 'en') {
                                        width = 0.15, colour = brand_green(), inherit.aes = FALSE)
         }
     }
-    sig <- cmp$pairs[!is.na(cmp$pairs$p) & cmp$pairs$p < 0.05, , drop = FALSE]
-    if (nrow(sig) > 0) {
+    # Without a test (too few wells, no scatter) there are no pairs: the wells are shown without brackets
+    sig <- cmp$pairs
+    if (!is.null(sig)) sig <- sig[!is.na(sig$p) & sig$p < 0.05, , drop = FALSE]
+    if (!is.null(sig) && nrow(sig) > 0) {
         sig$xmin <- pmin(match(sig$role1, roles), match(sig$role2, roles))
         sig$xmax <- pmax(match(sig$role1, roles), match(sig$role2, roles))
         # Narrow brackets lowest, each one a step above the previous

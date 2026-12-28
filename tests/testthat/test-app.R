@@ -1689,6 +1689,22 @@ test_that('the background roles of the plate are compared before the choice', {
     expect_equal(few$status, 'too_few')
     expect_null(few$pairs)
     expect_match(LinearityApp:::background_comparison_notes(few, 'en'), '^Not compared: fewer than two roles')
+    # without a test the wells are still drawn, each over the label of its role, without brackets
+    no_test_plot <- function(rows, od = plate$OD) {
+        d <- transform(plate, OD = od)[rows, ]
+        cmp <- LinearityApp:::background_comparison(LinearityApp:::background_summary(d, 'blank'))
+        expect_null(cmp$pairs)
+        p <- LinearityApp:::plot_background_comparison(cmp, 'en')
+        expect_false(any(vapply(p$layers, function(l) inherits(l$geom, 'GeomSignif'), TRUE)))
+        built <- ggplot2::ggplot_build(p)
+        expect_equal(nrow(built$data[[1]]), nrow(cmp$points))
+        expect_equal(built$layout$panel_params[[1]]$x$get_limits(), cmp$roles)
+        cmp$status
+    }
+    expect_equal(no_test_plot(c(1:3, 7, 10:11)), 'too_few')
+    # a single well of each role
+    expect_equal(no_test_plot(c(1, 7, 10:11)), 'too_few')
+    expect_equal(no_test_plot(c(1:6, 10:11), c(rep(0.05, 3), rep(0.09, 3), plate$OD[7:11])), 'no_variance')
     # a single role on the plate: no comparison planned
     expect_null(LinearityApp:::background_comparison(LinearityApp:::background_summary(plate[c(1:3, 10:11), ], 'blank')))
     data <- load_sample('bca')
