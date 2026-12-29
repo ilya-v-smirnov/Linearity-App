@@ -27,6 +27,11 @@ common:
   language: "Language"
 
 template:
+  mode_series: "Dilution series"
+  mode_values: "Set values"
+  values: "Values"
+  values_kept: "The last valid values are shown."
+  values_help: "Concentrations of the calibrator, separated by spaces or commas; the decimal mark is the point (2.5). The first value is S1, the second S2, and so on. The table and the layout follow the typing. Another number of values discards the edits of the layout."
   start: "Top concentration"
   step: "Dilution step"
   levels: "Standard levels"
@@ -876,6 +881,10 @@ error:
   template_levels: "At least 3 standard levels are required"
   template_levels_max: "No more than {max} standard levels are supported"
   template_counts: "The numbers of levels, series, samples and replicates must be non-negative numbers"
+  standard_values_comma: "A comma separates the values: write decimals with a point, e.g. 2.5, 1.25"
+  standard_values_number: "Not a number among the standard values: {values}"
+  standard_values_zero: "A standard value cannot be 0: choose the zero calibrator (Z) as the well after each standard series"
+  standard_values_repeated: "Repeated standard values: {values}. The repeats are set by the number of standard series"
   no_nc: "No valid OD values in the chosen background wells"
   unknown_model: "Unknown model: {model}. Use one of: {choices}"
   blank_rule: "Unknown rule for a signal at the background: {rule}. Use one of: {choices}"

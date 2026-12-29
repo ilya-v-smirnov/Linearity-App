@@ -31,6 +31,20 @@ Set the plate (96 or 384 wells), the standard series (top concentration, dilutio
 number of samples and their replicates, and the number of quality control (QC) levels. The layout is built from
 these parameters and can be edited on the plate: select wells and choose their type.
 
+The standard series stand side by side. Series longer than a column (or a row) go on together in the next ones.
+Samples placed after the standard start right after the blank of the first series and take the free wells in the
+filling direction, column-wise or row-wise, so every level added to the standard moves them.
+
+The standard is set in one of two ways:
+
+- **Dilution series**: the concentrations are calculated from the top concentration, the dilution step and the
+  number of levels.
+- **Set values**: type the concentrations separated by spaces or commas, with a point as the decimal mark
+  (`50, 20, 7.5, 2.5`). The first value is `S1`; the order is kept. At least 3 different positive values are needed.
+  The table and the layout follow the typing; until the text can be read, they show the last valid values.
+
+In both, **Standard series** is the number of times the standard is repeated on the plate.
+
 Changing the parameters of the plate, the standards or the sample replicates discards the edits of the layout.
 
 ### Fill in the plate in the app

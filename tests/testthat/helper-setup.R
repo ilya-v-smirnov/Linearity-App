@@ -39,3 +39,10 @@ report_values <- function(blocks) {
     }), recursive = FALSE)
     stats::setNames(vapply(items, `[[`, '', 'value'), vapply(items, `[[`, '', 'label'))
 }
+
+# 96-well layout with the standard series in the first columns and samples X1...Xn at the top of column `col`
+samples_apart <- function(n.levels, n.standard, n, col = n.standard + 1, ...) {
+    layout <- LinearityApp:::plate_layout_codes(96, n.levels, n.standard, 0, ...)
+    layout[seq_len(n), col] <- paste0('X', seq_len(n))
+    layout
+}

@@ -324,7 +324,9 @@ test_that('the layers are filled, move with the layout and go to the file and to
         expect_equal(value('sample.name', 'D', 4), 'b')
         session$setInputs(levels = 2)   # no such series: the values wait
         session$setInputs(levels = 5)
-        expect_equal(unname(session$returned$layers()$dilution[1:4, 4]), c('1', '10', '1', '10'))
+        # the samples stand under the standards: X1, X2 in G1:H2, X3, X4 in G3:H4
+        expect_equal(unname(session$returned$layers()$dilution[7:8, 1]), c('1', '10'))
+        expect_equal(unname(session$returned$layers()$dilution[7:8, 3]), c('1', '10'))
 
         # a value taken off the list leaves the plate, a deleted layer the data
         edit('layer_name', action = 'drop', wells = list(), value = 'b')

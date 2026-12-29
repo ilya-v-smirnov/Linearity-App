@@ -5,7 +5,7 @@ write_grid <- function(path, sheet, values) {
 }
 
 filled_plate_maps <- function() {
-    layout <- LinearityApp:::plate_layout_codes(96, 6, 2, 4)
+    layout <- samples_apart(6, 2, 4)
     conc <- c(32, 16, 8, 4, 2, 1)
     path <- tempfile(fileext = '.xlsx')
     make_plate_maps(path, layout, conc)
@@ -100,7 +100,7 @@ test_that('long table template follows the layout', {
 })
 
 test_that('quality controls are written with their nominal concentrations and read back', {
-    layout <- LinearityApp:::plate_layout_codes(96, 6, 2, 4)
+    layout <- samples_apart(6, 2, 4)
     layout <- LinearityApp:::edit_layout(layout, c('A4', 'B4'), 'qc', qc_level = 1)
     layout <- LinearityApp:::edit_layout(layout, c('C4', 'D4'), 'qc', qc_level = 2)
     conc <- c(32, 16, 8, 4, 2, 1)
@@ -148,7 +148,7 @@ sheet_formulas <- function(path, sheet = 1) {
 }
 
 no_capture_layout <- function() {
-    layout <- LinearityApp:::plate_layout_codes(96, 6, 1, 3, series_blank = 'Z')   # X1...X3 in A2:C2
+    layout <- samples_apart(6, 1, 3, series_blank = 'Z')   # X1...X3 in A2:C2
     edit <- function(g, wells, action, level = 1) LinearityApp:::edit_layout(g, wells, action, qc_level = level)
     layout <- edit(layout, 'A4', 'ncc_sample', 2)
     layout <- edit(layout, 'B4', 'ncc_standard', 3)

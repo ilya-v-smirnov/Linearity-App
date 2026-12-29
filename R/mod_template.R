@@ -93,15 +93,36 @@ mod_template_ui <- function(id, lang) {
         ),
         sidebar_group(
             t('template.standards'), 'vial',
-            shiny::fluidRow(
-                shiny::column(6, shiny::numericInput(ns('start'), t('template.start'),
-                                                     value = 100, min = 0, step = 10)),
-                shiny::column(6, shiny::numericInput(ns('step'), t('template.step'),
-                                                     value = 2, min = 1.1, step = 1))
+            shiny::radioButtons(ns('standard_mode'), NULL,
+                                choices = choices(c('series', 'values'),
+                                                  c('template.mode_series', 'template.mode_values')),
+                                selected = 'series', inline = TRUE),
+            shiny::conditionalPanel(
+                "input.standard_mode != 'values'", ns = ns,
+                shiny::fluidRow(
+                    shiny::column(6, shiny::numericInput(ns('start'), t('template.start'),
+                                                         value = 100, min = 0, step = 10)),
+                    shiny::column(6, shiny::numericInput(ns('step'), t('template.step'),
+                                                         value = 2, min = 1.1, step = 1))
+                )
+            ),
+            shiny::conditionalPanel(
+                "input.standard_mode == 'values'", ns = ns,
+                shiny::textInput(ns('standard_values'),
+                                 with_tooltip(t('template.values'), t('template.values_help')),
+                                 value = format_standard_values(standard_series(100, 2, 7)),
+                                 width = '100%'),
+                shiny::uiOutput(ns('standard_error'))
             ),
             shiny::fluidRow(
-                shiny::column(6, shiny::numericInput(ns('levels'), t('template.levels'),
-                                                     value = 7, min = 3, step = 1)),
+                shiny::conditionalPanel(
+                    "input.standard_mode != 'values'", ns = ns,
+                    # Not a direct child of the row, which would give it the space between the columns
+                    shiny::column(6, style = 'padding: 0 calc(var(--bs-gutter-x) * 0.5)',
+                                  shiny::numericInput(ns('levels'), t('template.levels'),
+                                                      value = 7, min = 3, step = 1))
+                ),
+                # The number of series is common to both modes
                 shiny::column(6, shiny::numericInput(ns('replicates'), t('template.replicates'),
                                                      value = 2, min = 1, step = 1))
             ),
@@ -243,22 +264,59 @@ mod_template_server <- function(id, lang, analysis = shiny::reactive(NULL), show
             shiny::showNotification(condition_text(e, lang), type = 'error')
             shiny::req(FALSE)
         }
+        # Standard: a dilution series or the values typed by the user -----------
+        by_values <- shiny::reactive(identical(input$standard_mode, 'values'))
+        typed <- shiny::reactive({
+            tryCatch(list(values = parse_standard_values(input$standard_values), error = NULL),
+                     error = function(e) list(values = NULL, error = e))
+        })
+        # While the values are being typed, the table and the layout show the last ones that could be read
+        last_values <- shiny::reactiveVal(NULL)
+        n_levels <- shiny::reactiveVal(NULL)
+        shiny::observe({
+            if (!is.null(typed()$values)) last_values(typed()$values)
+            n <- if (by_values()) length(last_values()) else input$levels
+            if (is.numeric(n) && !(by_values() && n == 0)) n_levels(as.numeric(n))
+        }, priority = 20)
+        output$standard_error <- shiny::renderUI({
+            shiny::req(by_values(), typed()$error)
+            shiny::div(class = 'text-danger small mb-2',
+                       paste0(condition_text(typed()$error, lang), '.',
+                              if (!is.null(last_values())) paste0(' ', tr('template.values_kept', lang))))
+        })
+        # The field of the values holds the current series until the user types in it
+        suggested <- format_standard_values(standard_series(100, 2, 7))
+        shiny::observe({
+            if (by_values()) return()
+            series <- tryCatch(standard_series(input$start, input$step, input$levels), error = function(e) NULL)
+            if (is.null(series) || !identical(shiny::isolate(input$standard_values), suggested)) return()
+            text <- format_standard_values(series)
+            # An update without a change could overwrite what is being typed
+            if (identical(text, suggested)) return()
+            suggested <<- text
+            shiny::updateTextInput(session, 'standard_values', value = text)
+        })
+
         params <- shiny::reactive({
-            shiny::req(is.numeric(input$start), is.numeric(input$step), is.numeric(input$levels),
-                       is.numeric(input$replicates), is.numeric(input$samples))
+            shiny::req(by_values() || (is.numeric(input$start) && is.numeric(input$step) && is.numeric(input$levels)),
+                       is.numeric(n_levels()), is.numeric(input$replicates), is.numeric(input$samples))
             reps <- input$sample_reps
             reps <- if (is.numeric(reps) && length(reps) == 1 && !is.na(reps) && reps >= 1) floor(reps) else 1
             list(size = as.numeric(or(input$size, 96)),
                  by = or(input$by, 'column'),
                  position = or(input$position, 'before'),
                  series_blank = or(input$series_blank, 'B'),
-                 start = input$start, step = input$step, levels = input$levels,
+                 start = input$start, step = input$step, levels = n_levels(),
                  replicates = input$replicates, samples = input$samples,
                  sample_reps = reps, sample_dir = or(input$sample_dir, 'horizontal'))
         })
 
         conc <- shiny::reactive({
             p <- params()
+            if (by_values()) {
+                return(with_validation(if (is.null(typed()$error)) typed()$values else stop(typed()$error),
+                                       'template.preview_error', lang))
+            }
             with_validation(standard_series(p$start, p$step, p$levels), 'template.preview_error', lang)
         })
 
@@ -274,7 +332,7 @@ mod_template_server <- function(id, lang, analysis = shiny::reactive(NULL), show
         })
         edited <- shiny::reactiveVal(NULL)
         # New structure of the layout discards the edits; the number of samples does not
-        shiny::observeEvent(list(input$size, input$by, input$position, input$series_blank, input$levels,
+        shiny::observeEvent(list(input$size, input$by, input$position, input$series_blank, n_levels(),
                                  input$replicates, input$sample_reps, input$sample_dir),
                             {
             edited(NULL)
@@ -623,7 +681,8 @@ mod_template_server <- function(id, lang, analysis = shiny::reactive(NULL), show
 
         # Preview ---------------------------------------------------------------
         output$standards <- shiny::renderTable({
-            values <- vapply(conc(), function(x) format(signif(x, 4)), '')
+            values <- if (by_values()) vapply(shiny::req(last_values()), format_standard_values, '') else
+                vapply(conc(), function(x) format(signif(x, 4)), '')
             stats::setNames(as.data.frame(as.list(values)), paste0('S', seq_along(values)))
         })
 

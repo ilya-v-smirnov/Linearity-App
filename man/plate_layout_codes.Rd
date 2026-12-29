@@ -43,7 +43,13 @@ A character matrix of well codes with row and column names.
 \description{
 Each standard series (levels \code{S1...Sn} followed by a wash-buffer blank \code{B} or
 a zero calibrator \code{Z}) starts in a new column (\code{by = "column"}) or row
-(\code{by = "row"}). The replicates of a sample stand side by side (see
-\code{\link[=place_samples]{place_samples()}}); samples are numbered \code{X1...XN} in the order of filling.
+(\code{by = "row"}), side by side. Series longer than a column (row) go on
+together in the next ones: with two series of 9 levels, \code{S1...S8} fill
+columns 1 and 2, \code{S9} and the blank go to columns 3 and 4. Samples placed
+after the standards take the free wells from
+the one after the first series on, also those left on the lines of the
+standards; standards placed after the samples start on a new line. The
+replicates of a sample stand side by side (see \code{\link[=place_samples]{place_samples()}}); samples
+are numbered \code{X1...XN} in the order of filling.
 }
 \keyword{internal}

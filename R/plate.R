@@ -413,8 +413,14 @@ read_plate <- function(path) {
 #'
 #' Each standard series (levels `S1...Sn` followed by a wash-buffer blank `B` or
 #' a zero calibrator `Z`) starts in a new column (`by = "column"`) or row
-#' (`by = "row"`). The replicates of a sample stand side by side (see
-#' [place_samples()]); samples are numbered `X1...XN` in the order of filling.
+#' (`by = "row"`), side by side. Series longer than a column (row) go on
+#' together in the next ones: with two series of 9 levels, `S1...S8` fill
+#' columns 1 and 2, `S9` and the blank go to columns 3 and 4. Samples placed
+#' after the standards take the free wells from
+#' the one after the first series on, also those left on the lines of the
+#' standards; standards placed after the samples start on a new line. The
+#' replicates of a sample stand side by side (see [place_samples()]); samples
+#' are numbered `X1...XN` in the order of filling.
 #'
 #' @param size Plate size: 96 or 384.
 #' @param n.levels Number of standard levels.
@@ -450,11 +456,17 @@ plate_layout_codes <- function(size, n.levels, n.standard, n.sample, sample_reps
     }
     if (any(counts > n_wells)) too_small()
     line <- if (by == 'column') length(dims$rows) else length(dims$cols)
-    pad <- function(x) c(x, rep(NA_character_, (-length(x)) %% line))
-    # sprintf(), unlike paste0(), gives no code for zero levels
-    std <- rep(pad(c(sprintf('S%d', seq_len(n.levels)), series_blank)), times = n.standard)
-    std_used <- max(c(0, which(!is.na(std))))
+    # The series stand side by side, a line each; a series longer than a line goes on in the lines after
+    # those of all the series. sprintf(), unlike paste0(), gives no code for zero levels
+    series <- c(sprintf('S%d', seq_len(n.levels)), series_blank)
+    k <- seq_along(series) - 1
+    # Positions of the first series in the order of filling; the other series are on the next lines
+    first <- (k %/% line) * n.standard * line + k %% line + 1
+    wells <- rep(first, times = n.standard) + rep((seq_len(n.standard) - 1) * line, each = length(series))
+    std_used <- max(c(0, wells))
     if (std_used > n_wells) too_small()
+    std <- rep(NA_character_, std_used)
+    std[wells] <- rep(series, times = n.standard)
     grid <- matrix(NA_character_, nrow = length(dims$rows), ncol = length(dims$cols),
                    dimnames = list(dims$rows, dims$cols))
     order <- fill_order(grid, by)
@@ -465,8 +477,9 @@ plate_layout_codes <- function(size, n.levels, n.standard, n.sample, sample_reps
     }
     if (standards == 'before') {
         grid[order[seq_len(std_used)]] <- std[seq_len(std_used)]
-        # the samples start on the line after the standards
-        grid <- place(grid, length(std) + 1)
+        # the samples take the free wells from the one after the blank of the first series, so that they move
+        # along the filling direction with every level added
+        grid <- place(grid, if (n.standard > 0) max(first) + 1 else 1)
     } else {
         grid <- place(grid, 1)
         used <- which(!is.na(grid[order]))

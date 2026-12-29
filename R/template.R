@@ -1,4 +1,5 @@
-# Table-format data template: standard dilution series and the template workbook (make_template()).
+# Table-format data template: concentrations of the standard (dilution series, typed values) and
+# the template workbook (make_template()).
 
 #' Concentrations of a Standard Dilution Series
 #'
@@ -21,6 +22,46 @@ standard_series <- function(start, step, n.levels) {
     # More levels than wells of the largest plate
     if (n.levels > 384) lin_abort('error.template_levels_max', max = 384)
     signif(start / step^(0:(n.levels - 1)), 3)
+}
+
+
+#' Concentrations of the Standard Typed by the User
+#'
+#' Numbers separated by spaces, commas or semicolons, in the order of the
+#' levels (`S1`, `S2`, ...). The decimal mark is the point: a comma always
+#' separates, and a text such as `2,5 1,25`, where it is evidently a decimal
+#' mark, is refused.
+#'
+#' @param text Text typed or pasted.
+#'
+#' @return `parse_standard_values()`: numeric vector, not rounded.
+#'   `format_standard_values()`: the text of the values.
+#' @keywords internal
+parse_standard_values <- function(text) {
+    text <- trimws(or(text, ''), whitespace = '[\\h\\v]')
+    # A comma inside a number while the numbers are separated by something else
+    if (grepl('[0-9],[0-9]', text) && grepl('[0-9.]([\\h\\v]+|[\\h\\v]*;[\\h\\v]*)[0-9.]', text, perl = TRUE)) {
+        lin_abort('error.standard_values_comma')
+    }
+    x <- strsplit(text, '[\\h\\v,;]+', perl = TRUE)[[1]]
+    x <- x[nzchar(x)]
+    values <- suppressWarnings(as.numeric(x))
+    bad <- !is.finite(values)
+    if (any(bad)) lin_abort('error.standard_values_number', values = paste(unique(x[bad]), collapse = ', '))
+    if (any(values == 0)) lin_abort('error.standard_values_zero')
+    if (any(values < 0)) lin_abort('error.std_conc_positive')
+    if (anyDuplicated(values)) {
+        lin_abort('error.standard_values_repeated', values = format_standard_values(unique(values[duplicated(values)])))
+    }
+    if (length(values) < 3) lin_abort('error.template_levels')
+    if (length(values) > 384) lin_abort('error.template_levels_max', max = 384)
+    values
+}
+
+#' @rdname parse_standard_values
+#' @param x Numeric vector.
+format_standard_values <- function(x) {
+    paste(vapply(x, format, '', digits = 15), collapse = ', ')
 }
 
 

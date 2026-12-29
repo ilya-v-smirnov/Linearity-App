@@ -43,3 +43,59 @@ test_that('the number of standard levels is limited', {
     expect_error(make_template(n.levels = 'many'), 'At least 3', class = 'lin_error')
     expect_length(LinearityApp:::standard_series(100, 2, 384), 384)
 })
+
+test_that('typed standard values are read in the order given', {
+    parse <- LinearityApp:::parse_standard_values
+    expect_equal(parse('100 50 12.3456'), c(100, 50, 12.3456))
+    expect_equal(parse(' 1, 2.5, 10;40\t80 '), c(1, 2.5, 10, 40, 80))
+    expect_equal(parse(LinearityApp:::format_standard_values(c(1000, 0.0123456, 7))), c(1000, 0.0123456, 7))
+    expect_error(parse('2,5 1,25 0,6'), 'with a point', class = 'lin_error')
+    expect_error(parse('2,5; 1,25; 0,6'), 'with a point', class = 'lin_error')
+    expect_error(parse('10 abc 5'), 'abc', class = 'lin_error')
+    expect_error(parse('10 5 0'), 'zero calibrator', class = 'lin_error')
+    expect_error(parse('10 5 -1'), 'positive', class = 'lin_error')
+    expect_error(parse('10 5 5 1'), 'Repeated standard values: 5', class = 'lin_error')
+    for (x in list(NULL, '', '10 5')) expect_error(parse(x), 'At least 3', class = 'lin_error')
+    expect_error(parse(paste(1:385, collapse = ' ')), 'No more than 384', class = 'lin_error')
+})
+
+test_that('the template is built from typed standard values', {
+    shiny::testServer(LinearityApp:::mod_template_server, args = list(lang = 'en'), {
+        session$setInputs(start = 100, step = 2, levels = 7, replicates = 2, samples = 4, standard_mode = 'series',
+                          standard_values = '100, 50, 25, 12.5, 6.25, 3.12, 1.56')
+        expect_equal(conc(), LinearityApp:::standard_series(100, 2, 7))
+        edit <- function(well) session$setInputs(edit = list(action = 'empty', wells = list(well), nonce = well))
+
+        # The same number of levels keeps the edits of the layout
+        edit('A1')
+        session$setInputs(standard_mode = 'values')
+        session$setInputs(standard_values = '70 60 50 40 30 20 10')
+        expect_equal(conc(), c(70, 60, 50, 40, 30, 20, 10))
+        expect_true(is.na(layout()['A', 1]))
+        # Values that cannot be read: an error, the table and the layout stay
+        session$setInputs(standard_values = '70 60 x')
+        expect_error(conc(), 'x')
+        expect_match(output$standard_error$html, 'x. The last valid values are shown', fixed = TRUE)
+        expect_match(output$standards, '70')
+        # also after a visit to the other mode with another number of levels
+        session$setInputs(standard_mode = 'series', levels = 5)
+        expect_equal(params()$levels, 5)
+        session$setInputs(standard_mode = 'values')
+        expect_equal(params()$levels, 7)
+        session$setInputs(standard_mode = 'series', levels = 7)
+        session$setInputs(standard_mode = 'values')
+        edit('A1')
+        expect_true(is.na(layout()['A', 1]))
+
+        # Another number of levels builds it again
+        session$setInputs(standard_values = '1.2345, 10, 5', replicates = 3, export = 'long')
+        expect_equal(sum(layout() == 'S1', na.rm = TRUE), 3)
+        expect_false('S4' %in% layout())
+        long <- LinearityApp:::read_table(output$download)
+        expect_equal(as.numeric(long$conc[long$type == 'standard']), rep(c(1.2345, 10, 5), 3))
+
+        session$setInputs(standard_mode = 'series')
+        expect_equal(params()$levels, 7)
+        expect_length(conc(), 7)
+    })
+})

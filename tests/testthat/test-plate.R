@@ -215,14 +215,56 @@ test_that('layouts are filled by column or row with the standards before or afte
 
     by_row <- LinearityApp:::plate_layout_codes(96, 7, 2, 10, by = 'row')
     expect_equal(unname(by_row['A', 1:8]), c(paste0('S', 1:7), 'B'))
-    expect_true(all(is.na(by_row['A', 9:12])))
-    expect_equal(unname(by_row['C', 1:10]), paste0('X', 1:10))
+    expect_equal(unname(by_row['A', 9:12]), paste0('X', 1:4))
+    expect_equal(unname(by_row['B', 9:12]), paste0('X', 5:8))
+    expect_equal(unname(by_row['C', 1:3]), c('X9', 'X10', NA))
 
     after <- LinearityApp:::plate_layout_codes(96, 7, 2, 10, standards = 'after')
     expect_equal(unname(after[, 1]), paste0('X', 1:8))
     expect_equal(unname(after[, 3]), c(paste0('S', 1:7), 'B'))
     expect_equal(sum(!is.na(after)), 26)
     expect_error(LinearityApp:::plate_layout_codes(96, 7, 2, 10, by = 'diagonal'))
+})
+
+test_that('the samples move along the filling direction with every level of the standard', {
+    codes <- function(n.levels, ...) LinearityApp:::plate_layout_codes(96, n.levels, 2, 10, 2, ...)
+    first <- function(grid, by) {
+        order <- LinearityApp:::fill_order(grid, by)
+        match('X1', grid[order])
+    }
+    for (by in c('column', 'row')) {
+        # the first sample stands right after the blank of the first series
+        for (n in 3:6) expect_equal(first(codes(n, by = by), by), n + 2)
+        for (n in c(3:9, 12)) {
+            grid <- codes(n, by = by)
+            expect_equal(as.vector(table(grid[grepl('^X', grid)])), rep(2, 10))
+            expect_equal(sum(grepl('^S', grid)), 2 * n)
+        }
+    }
+    expect_equal(unname(codes(5)[6:8, 1:2]), cbind(c('B', 'X1', 'X2'), c('B', 'X1', 'X2')))
+    expect_equal(unname(codes(5)['A', 3:4]), c('X3', 'X3'))
+    # series longer than a column or a row go on side by side, the samples right after them
+    long <- codes(9)
+    for (j in 1:2) {
+        expect_equal(unname(long[, j]), paste0('S', 1:8))
+        expect_equal(unname(long[, j + 2]), c('S9', 'B', paste0('X', 1:6)))
+        expect_equal(unname(long[1:5, j + 4]), c(paste0('X', 7:10), NA))
+    }
+    long <- codes(12, by = 'row')
+    for (i in 1:2) {
+        expect_equal(unname(long[i, ]), paste0('S', 1:12))
+        expect_equal(long[[i + 2, 1]], 'B')
+    }
+    expect_equal(unname(long['C', 2:5]), c('X1', 'X1', 'X2', 'X2'))
+    three <- LinearityApp:::plate_layout_codes(96, 17, 3, 0)
+    expect_equal(unname(three['A', 1:9]), rep(c('S1', 'S9', 'S17'), each = 3))
+    expect_equal(sum(!is.na(three)), 3 * 18)
+    after <- codes(9, standards = 'after')
+    expect_equal(unname(after['A', 5:8]), c('S1', 'S1', 'S9', 'S9'))
+    expect_equal(unname(after['B', 7:8]), c('B', 'B'))
+    expect_error(LinearityApp:::plate_layout_codes(96, 8, 7, 0), 'does not fit', class = 'lin_error')
+    # the standards after the samples do not move them
+    expect_equal(codes(5, standards = 'after')[, 1:4], codes(6, standards = 'after')[, 1:4])
 })
 
 test_that('layout edits assign levels in the filling order and renumber samples', {
@@ -235,7 +277,8 @@ test_that('layout edits assign levels in the filling order and renumber samples'
 
     smp <- LinearityApp:::edit_layout(grid, c('A1', 'H12'), 'sample')
     expect_equal(smp[['A', 1]], 'X1')
-    expect_equal(unname(smp[1:4, 2]), paste0('X', 2:5))
+    expect_equal(unname(smp[7:8, 1]), c('X2', 'X3'))
+    expect_equal(unname(smp[1:2, 2]), c('X4', 'X5'))
     expect_equal(smp[['H', 12]], 'X6')
     expect_true(is.na(LinearityApp:::edit_layout(grid, 'A1', 'empty')[['A', 1]]))
     expect_equal(LinearityApp:::edit_layout(grid, 'G1', 'blank')[['G', 1]], 'B')
@@ -385,7 +428,7 @@ test_that('the no-capture controls are placed and follow their sample', {
 })
 
 test_that('a plate workbook with no-capture controls is read with the sample and the level they name', {
-    grid <- LinearityApp:::plate_layout_codes(96, 6, 2, 3, series_blank = 'Z')
+    grid <- samples_apart(6, 2, 3, series_blank = 'Z')
     grid <- LinearityApp:::edit_layout(grid, c('A5', 'B5'), 'ncc_sample', qc_level = 2)
     grid <- LinearityApp:::edit_layout(grid, 'C5', 'ncc_standard', qc_level = 3)
     grid <- LinearityApp:::edit_layout(grid, 'D5', 'chromogen_blank')
@@ -425,8 +468,8 @@ test_that('the replicates of a sample stand side by side, horizontally or vertic
     expect_equal(unname(v[1:4, 3]), c('X1', 'X1', 'X2', 'X2'))
     expect_equal(unname(v[1:4, 5]), c('X9', 'X9', 'X10', 'X10'))
     by_row <- codes(96, 7, 2, 10, 2, by = 'row')
-    expect_equal(unname(by_row['C', 1:4]), c('X1', 'X1', 'X2', 'X2'))
-    expect_equal(unname(by_row['D', 1:2]), c('X7', 'X7'))
+    expect_equal(unname(by_row['A', 9:12]), c('X1', 'X1', 'X2', 'X2'))
+    expect_equal(unname(by_row['C', 1:2]), c('X5', 'X5'))
     after <- codes(96, 7, 2, 10, 2, standards = 'after')
     expect_equal(unname(after['A', 1:6]), c('X1', 'X1', 'X9', 'X9', 'S1', 'S1'))
     # a pair never wraps over the edge of the plate: 3 series leave 9 columns, 4 pairs per row
