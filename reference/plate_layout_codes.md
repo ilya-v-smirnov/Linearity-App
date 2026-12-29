@@ -2,8 +2,13 @@
 
 Each standard series (levels `S1...Sn` followed by a wash-buffer blank
 `B` or a zero calibrator `Z`) starts in a new column (`by = "column"`)
-or row (`by = "row"`). The replicates of a sample stand side by side
-(see
+or row (`by = "row"`), side by side. Series longer than a column (row)
+go on together in the next ones: with two series of 9 levels, `S1...S8`
+fill columns 1 and 2, `S9` and the blank go to columns 3 and 4. Samples
+placed after the standards take the free wells from the one after the
+first series on, also those left on the lines of the standards;
+standards placed after the samples start on a new line. The replicates
+of a sample stand side by side (see
 [`place_samples()`](https://ilya-v-smirnov.github.io/Linearity-App/reference/place_samples.md));
 samples are numbered `X1...XN` in the order of filling.
 
